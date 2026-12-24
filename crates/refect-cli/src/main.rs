@@ -1,19 +1,15 @@
-//! `refect-cli`: control a running Refect through its local socket, and create, import,
-//! inspect, export or delete saved presets offline.
+//! `refect-cli`: controls a running Refect over its local channel, and edits saved presets offline.
 
-#[path = "../../../app/src/autoeq_data.rs"]
-mod autoeq_data;
-#[path = "../../../app/src/presets.rs"]
-mod presets;
-
-use presets::{Entry, Group};
+use refect_core::control;
+use refect_core::instance::Instance;
+use refect_core::presets::{self, Entry, Group};
+use refect_core::settings::Settings;
 use refect_dsp::preset::{parse_any, to_easyeffects};
 use refect_dsp::{Band, BandKind, Preset, DEFAULT_Q};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
 const HELP: &str = r#"Refect control and preset tool
@@ -32,7 +28,7 @@ Live control (talks to the running Refect):
   bypass [on|off]                Toggle or set bypass
   reset [name]                   Discard edits to the current preset, or one named preset
   preamp <db>                    Set preamp gain (-24..24 dB)
-  auto-preamp [on|off]           Trim preamp automatically to keep peaks at 0 dB
+  auto-preamp [on|off]           Trim preamp automatically to curve peak (min -24 dB)
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -45,7 +41,7 @@ Live control (talks to the running Refect):
   app-mute <id> [on|off]         Mute/unmute (toggle without argument)
   app-volume <id> <percent>      Set an app's volume (0..100)
   save [name]                    Save the current working copy as a My preset
-  open                           Launch Refect detached if it is not running
+  open                           Launch Refect, or open its window if already running
 
 Presets on disk (work offline; notify a running Refect to rescan):
   create <name> [--preamp dB] [--band freq,gain[,q[,kind]]]...
@@ -59,38 +55,16 @@ Add --json anywhere for machine-readable output: {"ok":true,"data":...} or
 {"ok":false,"error":"..."}.
 "#;
 
-fn uid() -> String {
-    std::fs::read_to_string("/proc/self/status")
-        .ok()
-        .and_then(|s| {
-            s.lines()
-                .find_map(|l| l.strip_prefix("Uid:"))
-                .and_then(|rest| rest.split_whitespace().next().map(str::to_string))
-        })
-        .unwrap_or_else(|| "0".into())
-}
-
-fn socket_path() -> PathBuf {
-    match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir).join("refect.sock"),
-        None => std::env::temp_dir().join(format!("refect-{}.sock", uid())),
-    }
-}
-
 fn rpc(cmd: Value) -> Result<Value, String> {
-    let path = socket_path();
-    let mut stream = UnixStream::connect(&path).map_err(|_| {
-        "Refect is not running. Start it with `refect-cli open` or launch Refect.".to_string()
+    let response = control::request(&cmd.to_string(), control::ANSWER_TIMEOUT).map_err(|e| match e.kind() {
+        ErrorKind::NotFound | ErrorKind::ConnectionRefused => {
+            "Refect is not running. Start it with `refect-cli open` or launch Refect.".to_string()
+        }
+        ErrorKind::TimedOut => {
+            "Refect did not reply in time. The command may still take effect; run refect-cli status before retrying.".to_string()
+        }
+        _ => e.to_string(),
     })?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(4)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-    let mut line = cmd.to_string();
-    line.push('\n');
-    stream.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
-    stream.flush().map_err(|e| e.to_string())?;
-    let mut reader = BufReader::new(stream);
-    let mut response = String::new();
-    reader.read_line(&mut response).map_err(|e| e.to_string())?;
     let value: Value = serde_json::from_str(&response).map_err(|e| format!("bad response from Refect: {e}"))?;
     if value.get("ok").and_then(Value::as_bool) == Some(true) {
         Ok(value.get("data").cloned().unwrap_or(Value::Null))
@@ -103,8 +77,21 @@ fn rpc(cmd: Value) -> Result<Value, String> {
     }
 }
 
-fn app_running() -> bool {
-    rpc(json!({"cmd": "status"})).is_ok()
+/// The process id of the running Refect, asked before `deadline`; nothing when none listens.
+fn running_process(deadline: Instant) -> std::io::Result<Option<u64>> {
+    let limit = control::ANSWER_TIMEOUT.min(deadline.saturating_duration_since(Instant::now()));
+    match control::request(&json!({"cmd": "ping"}).to_string(), limit) {
+        Ok(reply) => {
+            let reply: Value = serde_json::from_str(&reply)?;
+            match reply["data"]["pid"].as_u64() {
+                None if reply["ok"] == true => Err(std::io::Error::other("running Refect is an older version whose reply has no pid")),
+                None => Err(ErrorKind::InvalidData.into()),
+                process => Ok(process),
+            }
+        }
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Write a line without panicking when the reader closes the pipe early (for example `| head`).
@@ -318,7 +305,7 @@ fn write_new_preset(mut preset: Preset) -> Result<(String, PathBuf), String> {
     }
     preset.name = name.clone();
     let preset = presets::normalize(preset);
-    if let Some(other) = presets::load_library()
+    if let Some(other) = library()?
         .into_iter()
         .find(|e| e.group != Group::Saved && e.preset.name.eq_ignore_ascii_case(&preset.name))
     {
@@ -337,7 +324,7 @@ fn notify_app(select: Option<&str>) -> Result<Option<Value>, String> {
     if rpc(json!({"cmd": "ping"})).is_err() {
         return Ok(None);
     }
-    let mut status = rpc(json!({"cmd": "rescan"}))?;
+    let mut status = rpc(json!({"cmd": "rescan", "notify": true}))?;
     if let Some(name) = select {
         status = rpc(json!({"cmd": "select", "name": name}))?;
     }
@@ -446,69 +433,151 @@ fn import_from_args(file: &str, name: Option<&str>, select: bool) -> Result<(Val
     Ok((data, human))
 }
 
-fn launch_refect() -> Result<(Value, String), String> {
-    if app_running() {
-        return Ok((json!({"running": true, "launched": false}), "Refect is already running.".into()));
-    }
-    let bin = if let Some(custom) = std::env::var_os("REFECT_BIN") {
-        PathBuf::from(custom)
-    } else {
-        let sibling = std::env::current_exe().ok().and_then(|exe| {
-            let candidate = exe.parent()?.join("refect");
-            candidate.exists().then_some(candidate)
-        });
-        sibling
-            .or_else(|| {
-                std::env::var_os("PATH").and_then(|paths| {
-                    std::env::split_paths(&paths)
-                        .map(|dir| dir.join("refect"))
-                        .find(|p| p.is_file())
-                })
-            })
-            .ok_or("cannot find the Refect executable (set REFECT_BIN or use `cargo run -p refect`)")?
+/// Starts Refect, or asks the one that runs to show its window; `open` finishes by itself.
+#[cfg(target_os = "macos")]
+fn start_refect() -> Result<Child, String> {
+    let mut command = Command::new("open");
+    match std::env::var_os("REFECT_BIN") {
+        Some(app) => command.arg(app),
+        None => command.args(["-b", "io.github.wixisse.refect"]),
     };
-    let mut command = if std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).any(|d| d.join("setsid").is_file()))
-        .unwrap_or(false)
-    {
-        let mut c = Command::new("setsid");
-        c.arg(&bin);
-        c
-    } else {
-        Command::new(&bin)
-    };
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("launch {}: {e}", bin.display()))?;
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if rpc(json!({"cmd": "ping"})).is_ok() {
-            return Ok((json!({"running": true, "launched": true}), "Launched Refect.".into()));
-        }
-        std::thread::sleep(Duration::from_millis(80));
-    }
-    Err("started Refect but its control socket did not answer within 8 seconds".into())
+    let null = std::process::Stdio::null;
+    command.stdin(null()).stdout(null()).stderr(std::process::Stdio::piped()).spawn().map_err(|e| format!("open: {e}"))
 }
 
-fn installed_set() -> std::collections::BTreeSet<String> {
-    // Must match the app: ~/.config/refect/settings.json (or $XDG_CONFIG_HOME/refect/settings.json).
-    let path = match std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir).join("refect/settings.json"),
-        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            Some(home) => PathBuf::from(home).join(".config/refect/settings.json"),
-            None => return std::collections::BTreeSet::new(),
-        },
+/// Why the started process failed; `open` says it itself.
+#[cfg(target_os = "macos")]
+fn failure(child: &mut Child, _: ExitStatus) -> String {
+    match std::io::read_to_string(child.stderr.take().unwrap()) {
+        Ok(cause) => format!("open: {}", cause.trim()),
+        Err(e) => format!("open: {e}"),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn failure(_: &mut Child, status: ExitStatus) -> String {
+    format!("Refect exited early ({status}).")
+}
+
+/// The names of the app: a release ships `Refect`, `install.sh` links it as `refect`.
+#[cfg(target_os = "linux")]
+const APP_NAMES: [&str; 2] = ["Refect", "refect"];
+#[cfg(windows)]
+const APP_NAMES: [&str; 1] = ["Refect.exe"];
+
+/// Starts Refect, or asks the one that runs to show its window.
+#[cfg(not(target_os = "macos"))]
+fn start_refect() -> Result<Child, String> {
+    let find = |dir: PathBuf| APP_NAMES.iter().map(|name| dir.join(name)).find(|p| p.is_file());
+    let bin = match std::env::var_os("REFECT_BIN") {
+        Some(custom) => PathBuf::from(custom),
+        None => std::env::current_exe()
+            .ok()
+            .and_then(|exe| find(exe.parent()?.to_path_buf()))
+            .or_else(|| std::env::split_paths(&std::env::var_os("PATH")?).find_map(find))
+            .ok_or("cannot find the Refect executable (set REFECT_BIN or run nsh run)")?,
     };
-    let Ok(text) = std::fs::read_to_string(path) else { return std::collections::BTreeSet::new() };
-    let Ok(value) = serde_json::from_str::<Value>(&text) else { return std::collections::BTreeSet::new() };
-    value
-        .get("installed_presets")
-        .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
-        .unwrap_or_default()
+    let mut command = Command::new(&bin);
+    #[cfg(target_os = "linux")]
+    unsafe {
+        use std::os::unix::process::CommandExt;
+        command.pre_exec(|| if libc::setsid() < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) });
+    }
+    let null = std::process::Stdio::null;
+    command.stdin(null()).stdout(null()).stderr(null()).spawn().map_err(|e| format!("launch {}: {e}", bin.display()))
+}
+
+const OPEN_TIMEOUT: Duration = Duration::from_secs(8);
+const OPEN_CHECK: Duration = Duration::from_millis(80);
+
+/// Lets a failure pass that may be gone when asked again; any other ends `open`.
+fn passing(e: std::io::Error) -> Result<(), String> {
+    match e.kind() {
+        ErrorKind::TimedOut | ErrorKind::InvalidData => Ok(()),
+        // One that quits cuts its clients off.
+        ErrorKind::UnexpectedEof | ErrorKind::BrokenPipe | ErrorKind::ConnectionReset => Ok(()),
+        _ => Err(format!("Could not query Refect's control channel: {e}.")),
+    }
+}
+
+/// Waits before asking again; false once `deadline` has passed.
+fn again(deadline: Instant) -> bool {
+    std::thread::sleep(OPEN_CHECK.min(deadline.saturating_duration_since(Instant::now())));
+    Instant::now() < deadline
+}
+
+/// Whether a Refect holds the lock, also one that does not answer.
+fn locked() -> Result<bool, String> {
+    Instance::held(&refect_core::paths::run_dir()?).map_err(|e| e.to_string())
+}
+
+/// The Refect that runs before another is started, once it is certain whether one does.
+fn already_running(deadline: Instant) -> Result<Option<u64>, String> {
+    loop {
+        match running_process(deadline) {
+            Ok(Some(process)) => return Ok(Some(process)),
+            // One that starts, quits or lost its channel holds the lock and does not answer.
+            Ok(None) if !locked()? => return Ok(None),
+            Ok(None) => {}
+            Err(e) => passing(e)?,
+        }
+        if !again(deadline) {
+            return Err("Could not confirm whether Refect is running within 8 seconds; did not start a new instance or open the window.".into());
+        }
+    }
+}
+
+fn launch_refect() -> Result<(Value, String), String> {
+    let deadline = Instant::now() + OPEN_TIMEOUT;
+    let before = already_running(deadline)?;
+    let mut child = start_refect()?;
+    let gone = || Err("Refect exited while opening and is no longer running.".into());
+    loop {
+        let now = running_process(deadline);
+        // Read after the answer, which may have taken long enough for the child to exit.
+        let exited = child.try_wait().map_err(|e| format!("wait for Refect: {e}"))?;
+        if let Some(status) = exited.filter(|status| !status.success()) {
+            return Err(failure(&mut child, status));
+        }
+        match now {
+            Ok(Some(process)) => {
+                let own = process == u64::from(child.id());
+                // On macOS the child is `open`, which does not name the process it started.
+                let new = if cfg!(target_os = "macos") { exited.is_some() && Some(process) != before } else { own && exited.is_none() };
+                if new {
+                    return Ok((json!({"running": true, "launched": true}), "Launched Refect.".into()));
+                }
+                // It was Refect itself, and has quit since it answered.
+                if own {
+                    return gone();
+                }
+                // The child exits well once the Refect that runs has its request.
+                if exited.is_some() {
+                    return Ok((json!({"running": true, "launched": false}), "Asked running Refect to open its window.".into()));
+                }
+            }
+            // `open` ends before the app it starts takes the lock.
+            Ok(None) if !cfg!(target_os = "macos") && exited.is_some() && !locked()? => return gone(),
+            Ok(None) => {}
+            Err(e) => passing(e)?,
+        }
+        if !again(deadline) {
+            return Err("Could not confirm that Refect is ready within 8 seconds.".into());
+        }
+    }
+}
+
+/// The preset library; files that could not be read are named on stderr.
+fn library() -> Result<Vec<Entry>, String> {
+    let library = presets::load_library()?;
+    for error in &library.errors {
+        eprintln!("{error}");
+    }
+    Ok(library.entries)
+}
+
+fn installed_set() -> Result<std::collections::BTreeSet<String>, String> {
+    Ok(Settings::load(&refect_core::paths::config_dir()?.join("settings.json"))?.installed)
 }
 
 fn main() {
@@ -533,8 +602,8 @@ fn main() {
             let data = match rpc(json!({"cmd": "status"})) {
                 Ok(status) => json!({"presets": status["library"]}),
                 Err(_) => {
-                    let installed = installed_set();
-                    let list: Vec<Value> = presets::load_library()
+                    let installed = installed_set()?;
+                    let list: Vec<Value> = library()?
                         .into_iter()
                         .enumerate()
                         .filter(|(_, e)| e.group == Group::Saved || installed.contains(&e.preset.name))
@@ -845,7 +914,7 @@ fn main() {
         }
         "show" => {
             let name = rest.first().ok_or("usage: refect-cli show <name>")?;
-            let entries = presets::load_library();
+            let entries = library()?;
             let entry = find_entry(&entries, name)?;
             let value = serde_json::to_value(&entry.preset).map_err(|e| e.to_string())?;
             let human = serde_json::to_string_pretty(&entry.preset).map_err(|e| e.to_string())?;
@@ -855,7 +924,7 @@ fn main() {
             let name = rest.first().ok_or("usage: refect-cli export <name> <file> [--raw]")?;
             let file = rest.get(1).ok_or("usage: refect-cli export <name> <file> [--raw]")?;
             let raw = rest.iter().any(|a| a == "--raw");
-            let entries = presets::load_library();
+            let entries = library()?;
             let entry = find_entry(&entries, name)?;
             let text = if raw {
                 serde_json::to_string_pretty(&entry.preset).map_err(|e| e.to_string())? + "\n"

@@ -1,0 +1,82 @@
+name: Test
+
+on:
+  push:
+    branches: [elynsh-rewrite, "ci-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PipeWire and build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libpipewire-0.3-dev pkg-config pipewire pipewire-pulse wireplumber pulseaudio-utils dbus
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build tests
+        run: cargo test --locked -p refect-audio -p refect-core -p refect-dsp -p refect-cli -p refect-native --no-run
+      - name: Drive a session with the command-line client
+        run: |
+          cargo build --locked -p refect-cli
+          REFECT_CLI="$PWD/target/debug/refect-cli" cargo test --locked -p refect-native --test cli -- --ignored the_client
+      - name: Test against a headless PipeWire session
+        run: |
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime" && mkdir -m 700 "$XDG_RUNTIME_DIR"
+          dbus-run-session -- bash -eu <<'SESSION'
+          pipewire & export REFECT_TEST_PIPEWIRE=$!
+          wireplumber & pipewire-pulse &
+          timeout 20 bash -c 'until pactl info >/dev/null 2>&1; do sleep 0.2; done'
+          for name in speaker hdmi; do
+            pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$name node.description=$name media.class=Audio/Sink device.class=sound object.linger=true audio.position=[FL FR] }"
+          done
+          timeout 20 bash -c 'until pactl set-default-sink speaker 2>/dev/null; do sleep 0.2; done'
+          pactl list short sinks
+          cargo test --locked -p refect-audio -p refect-core -p refect-dsp -p refect-cli -p refect-native
+          cargo test --locked -p refect-audio --test pipewire -- --ignored looking_is
+          cargo test --locked -p refect-audio --test pipewire -- --ignored system_audio
+          REFECT_CLI="$PWD/target/debug/refect-cli" cargo test --locked -p refect-native --test cli -- --ignored a_chosen_output
+          cargo test --locked -p refect-audio --test pipewire -- --ignored a_lost_server
+          SESSION
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked -p refect-audio -p refect-core -p refect-dsp -p refect-cli -p refect-native
+      - name: Drive a session with the command-line client
+        shell: bash
+        run: |
+          cargo build --locked -p refect-cli
+          REFECT_CLI="$PWD/target/debug/refect-cli" cargo test --locked -p refect-native --test cli -- --ignored
+
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked -p refect-audio -p refect-core -p refect-dsp -p refect-cli -p refect-native
+      - name: Drive a session with the command-line client
+        run: |
+          cargo build --locked -p refect-cli
+          REFECT_CLI="$PWD/target/debug/refect-cli" cargo test --locked -p refect-native --test cli -- --ignored
+      - name: Test against the runner's silent output
+        run: |
+          DB="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+          for client in /bin/bash /usr/local/opt/runner/provisioner/provisioner /opt/hca/hosted-compute-agent; do
+            sqlite3 "$DB" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) values ('kTCCServiceAudioCapture', '$client', 1, 2, 3, 1, 'UNUSED', 0)"
+          done
+          cargo test --locked -p refect-audio --test core_audio -- --ignored --nocapture system_audio
+          sqlite3 "$DB" "update access set auth_value = 0 where service = 'kTCCServiceAudioCapture'"
+          killall tccd
+          cargo test --locked -p refect-audio --test core_audio -- --ignored --nocapture missing_permission

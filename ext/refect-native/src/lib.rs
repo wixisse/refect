@@ -130,6 +130,11 @@ impl Session {
         running().as_ref().map_or(0.0, |running| f64::from(running.view().rate()))
     }
 
+    /// How much room is left before the output clips, in dB; 60 before it runs or while quiet.
+    pub fn headroom() -> f64 {
+        running().as_ref().map_or(60.0, |running| f64::from(running.view().headroom()))
+    }
+
     /// Gives the system its sound back. Not `async`: a quitting app waits only 200 ms for promises.
     pub fn stop() {
         drop(running().take());

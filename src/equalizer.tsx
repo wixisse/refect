@@ -1,18 +1,22 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
-import { Button } from "ely/ui";
-import { DropdownMenu, Fader, Icon, IconButton, Knob, SegmentedControl, VolumeControl } from "ely/ui";
+import { Button, DropdownMenu, Fader, Knob, SegmentedControl, SegmentDisplay, Sparkline, VolumeControl } from "ely/ui";
+import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
+import { DotIcon, DotIconButton } from "./icons";
 import { Library } from "./library";
 import { CheckItem, Dropdown } from "./menu";
 import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, editBand, failuresOf, refused, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status } from "./session";
+import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status, undoEdit } from "./session";
+import { NoticeHost } from "./notice";
+import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
+import { DottedLoader } from "./pixel";
 import type { App, Band, Output, Status } from "./session";
 import { Settings } from "./settings";
-import { drawer, deleting, page, show } from "./window";
+import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
 
 /** The least room, in points, that the faders and the dials fit in side by side, and the curve and the apps. */
@@ -57,7 +61,10 @@ function AbControl(props: { status: Status }) {
       {ab() ? (
         <>
           <SegmentedControl label={copy.ab} items={["A", "B"]} value={ab()!.slot} onChange={(e) => setAb({ slot: e.index === 1 ? "b" : "a" })} />
-          <IconButton glyph="close" label={copy.abStop} variant="quiet" size="small" onPress={() => setAb({ stop: true })} />
+          <View role="button" accessibilityLabel={copy.abMatch} class="size-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted" onPress={() => setAb({ match: !untracked(() => ab()!.match) })}>
+            <DotIcon glyph="check" class={ab()!.match ? "text-accent" : "text-muted-foreground"} />
+          </View>
+          <DotIconButton glyph="close" label={copy.abStop} onPress={() => setAb({ stop: true })} />
         </>
       ) : (
         <Button label={copy.ab} variant="outline" size="small" onPress={() => setAb({ active: true })} />
@@ -68,53 +75,120 @@ function AbControl(props: { status: Status }) {
 
 function OutputMenu(props: { status: Status }) {
   const names = computed(() => JSON.stringify(props.status.outputs.map((output) => output.name)));
+  const none = computed(() => props.status.outputs.length === 0);
+  const many = computed(() => props.status.outputs.length > 1);
   const named = (name: string) => props.status.outputs.find((output) => output.name === name);
   const chosen = () => props.status.outputs.find((output) => output.selected)?.label ?? (props.status.outputs.length ? copy.output : copy.outputsEmpty);
+  const choose = (name: string) => {
+    const now = untracked(() => props.status);
+    if (now.auto_output) setAutoOutput(false);
+    setOutput(name);
+  };
   return (
     <Dropdown
       align="end"
       trigger={
         <View role="button" accessibilityLabel={copy.output} accessibilityValue={{ text: chosen() }} class="h-12 max-w-[240px] flex-row items-center gap-3 px-3 rounded-lg hover:bg-muted focus-visible:bg-muted">
           <Text class="shrink text-sm font-semibold text-foreground truncate">{chosen()}</Text>
-          <Icon glyph="chevronDown" variant="muted" size="small" />
+          <View class="text-muted-foreground">
+            <DotIcon glyph="chevronDown" />
+          </View>
         </View>
       }
     >
-      {(JSON.parse(names()) as string[]).map((name) => {
-        const output = computed<Output>((last) => named(name) ?? last ?? untracked(() => named(name)!));
-        return <CheckItem role="menuitemradio" label={output().label} checked={output().selected} onSelect={() => setOutput(name)} />;
-      })}
-      <CheckItem class="mt-3" label={copy.followOutput} checked={props.status.auto_output} onSelect={() => setAutoOutput(!untracked(() => props.status.auto_output))} />
+      {none() ? (
+        <Text class="px-3 py-2 text-[13px] text-muted-foreground">{copy.outputsEmpty}</Text>
+      ) : many() ? (
+        (JSON.parse(names()) as string[]).map((name) => {
+          const output = computed<Output>((last) => named(name) ?? last ?? untracked(() => named(name)!));
+          return <CheckItem role="menuitemradio" label={output().label} detail={output().detail} checked={output().selected} onSelect={() => choose(name)} />;
+        })
+      ) : null}
+      <CheckItem
+        class={many() ? "mt-1" : ""}
+        closeOnSelect={false}
+        label={copy.followOutput}
+        detail={copy.followOutputHint}
+        checked={props.status.auto_output}
+        onSelect={() => setAutoOutput(!untracked(() => props.status.auto_output))}
+      />
     </Dropdown>
+  );
+}
+
+const HISTORY = 16;
+const HEADROOM_FRAME = 100;
+
+/** The output's headroom left before clipping, in dB, on an LED readout with its recent level beside it. */
+export function Headroom() {
+  const level = signal(60);
+  const held = signal(60);
+  const history = signal<number[]>([]);
+  effect(() => {
+    let live = true;
+    const sample = () => {
+      const read = (Session as { headroom?: () => number }).headroom;
+      const db = read ? read() : 60;
+      level.set(db);
+      if (db < untracked(held)) held.set(db);
+      history.set([...untracked(history).slice(-(HISTORY - 1)), Math.min(60, Math.max(0, db))]);
+    };
+    queueMicrotask(() => live && sample());
+    const meter = setInterval(sample, HEADROOM_FRAME);
+    cleanup(() => {
+      live = false;
+      clearInterval(meter);
+    });
+  });
+  const reset = () => held.set(untracked(level));
+  const db = () => level().toFixed(1);
+  const clipping = () => held() < 0;
+  return (
+    <View class="flex-row items-center gap-3" testID="headroom">
+      <SegmentDisplay label={copy.headroom} value={db()} unit="dB" places={4} size="small" />
+      <View class="gap-1">
+        <Sparkline label={copy.headroom} values={history()} unit="dB" variant="bars" size="small" />
+        <View role="button" accessibilityLabel={copy.resetPeak} class="flex-row items-center gap-2 hover:text-foreground" onPress={reset}>
+          {clipping() && <DottedLoader count={3} class="text-destructive" />}
+          <Text class={clipping() ? "text-xs text-destructive tabular-nums" : "text-xs text-muted-foreground tabular-nums"}>{clipping() ? copy.clippingDb((-held()).toFixed(1)) : copy.peakDb((-held()).toFixed(1))}</Text>
+        </View>
+      </View>
+    </View>
   );
 }
 
 function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void) | null }) {
   const creating = computed(() => props.status.creating);
   const playing = () => (
-    <View class={props.narrow ? "flex-row items-center justify-between gap-6" : "flex-row items-start gap-9"}>
-      <View class={props.narrow ? "-ml-3 shrink" : ""}>
-        <OutputMenu status={props.status} />
+    <View class={props.narrow ? "gap-4" : "gap-3 items-end"}>
+      <View class={props.narrow ? "flex-row items-center justify-between gap-6" : "flex-row items-start gap-6"}>
+        <View class={props.narrow ? "-ml-3 shrink" : "shrink-0"}>
+          <OutputMenu status={props.status} />
+        </View>
+        <View class={props.narrow ? "w-40 shrink-0" : "shrink-0"}>
+          <BypassToggle name="Refect" checked={!props.status.bypass} onChange={(e) => setBypass(!e.active)} />
+        </View>
+        <AbControl status={props.status} />
+        <View class="h-12 justify-center">
+          <DotIconButton glyph="mini" label={copy.miniMode} onPress={() => setMini(true)} />
+        </View>
       </View>
-      <View class={props.narrow ? "w-40 shrink-0" : "w-56"}>
-        <BypassToggle name="Refect" checked={!props.status.bypass} onChange={(e) => setBypass(!e.active)} />
-      </View>
-      <AbControl status={props.status} />
+      <Headroom />
     </View>
   );
   return (
     <View class={props.narrow ? "group gap-6" : "group min-h-24 flex-row items-start gap-9"}>
       <View class={props.narrow ? "flex-row items-start gap-3" : "flex-1 flex-row items-start gap-3"}>
         {props.onSidebar && (
-          <View class="h-12 justify-center">
-            <IconButton glyph="menu" label={copy.showSidebar} variant="quiet" size="small" onPress={props.onSidebar} />
+          <View class="h-8 justify-center">
+            <DotIconButton glyph="menu" label={copy.showSidebar} onPress={props.onSidebar} />
           </View>
         )}
         {creating() ? (
           <Naming />
         ) : (
           <View class={props.narrow ? "flex-1 flex-row gap-3" : "flex-1 gap-3"}>
-            <Text class={`text-4xl leading-[48px] font-bold text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
+            <Text class={`font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
             <PresetActions status={props.status} narrow={props.narrow} />
           </View>
         )}
@@ -253,15 +327,20 @@ function Controls(props: { status: Status; oneRow: boolean; selected: number; on
         ))}
       </View>
       <View class="gap-6">
-        <DropdownMenu
-          label={copy.kind}
-          trigger={KINDS.find((kind) => kind.key === band().kind_key)?.name}
-          variant="quiet"
-          size="small"
-          items={KINDS.map((kind) => kind.name)}
-          value={KINDS.findIndex((kind) => kind.key === band().kind_key)}
-          onChange={(e) => editBand(props.selected, { kind: KINDS[e.index].key })}
-        />
+        <View class="flex-row items-center gap-3">
+          <DropdownMenu
+            label={copy.kind}
+            trigger={KINDS.find((kind) => kind.key === band().kind_key)?.name}
+            variant="quiet"
+            size="small"
+            items={KINDS.map((kind) => kind.name)}
+            value={KINDS.findIndex((kind) => kind.key === band().kind_key)}
+            onChange={(e) => editBand(props.selected, { kind: KINDS[e.index].key })}
+          />
+          <Button label={copy.resetGain} variant="link" size="small" onPress={() => resetBandGain(props.selected)} />
+          {canUndo() && <DotIconButton glyph="undo" label={copy.undo} onPress={() => undoEdit()} />}
+          {canRedo() && <DotIconButton glyph="redo" label={copy.redo} onPress={() => redoEdit()} />}
+        </View>
         <View class={props.oneRow ? "flex-row gap-6" : "flex-row justify-between"}>
           {!props.oneRow && preamp()}
           <Dial label={copy.frequency} value={Math.log10(band().freq)} min={LOG_LOW} max={LOG_HIGH} step={0} wheel={0.02} shown={hertz(band().freq)} onChange={(v) => editBand(props.selected, { freq: Math.round(10 ** v) })} />
@@ -307,11 +386,51 @@ export function EqualizerScreen() {
   const problems = computed(() => [...new Set([status()?.error, ...Object.values(refused())])].filter(Boolean).join("\n"));
   /** Escape backs out of whatever is over the equalizer: the drawer first, then the other pages. */
   const goBack = () => {
+    if (untracked(paletteOpen) || untracked(shortcutsOpen)) return;
     if (untracked(deleting) !== null || untracked(creating)) return;
     if (untracked(drawer)) drawer.set(false);
     else if (untracked(page) !== "equalizer") show("equalizer");
   };
   effect(() => cleanup(keymap.bind("escape", goBack, { when: "always" })));
+  effect(() => {
+    const band = () => status()?.preset.bands.find((b) => b.index === untracked(selected));
+    const shift = (delta: number) => {
+      const now = untracked(band);
+      if (!now || now.kind_key === "off") return;
+      const gain = Math.min(GAIN, Math.max(-GAIN, Math.round((now.gain + delta) * 10) / 10));
+      if (gain !== now.gain) editBand(now.index, { gain });
+    };
+    const chooseBand = (delta: number) => {
+      const count = status()?.preset.bands.length ?? 10;
+      selected.set(((untracked(selected) - 1 + delta + count) % count) + 1);
+    };
+    const blocked = () => untracked(paletteOpen) || untracked(shortcutsOpen);
+    const remove = [
+      keymap.bind("mod+k", togglePalette, { when: "always" }),
+      keymap.bind("shift+/", () => !blocked() && toggleShortcuts(), { when: "notEditing" }),
+      keymap.bind(
+        {
+          space: () => !blocked() && setBypass(!untracked(status)!.bypass),
+          "[": () => !blocked() && chooseBand(-1),
+          "]": () => !blocked() && chooseBand(1),
+          plus: () => !blocked() && shift(0.5),
+          minus: () => !blocked() && shift(-0.5),
+          "0": () => !blocked() && resetBandGain(untracked(selected)),
+          d: () => {
+            if (blocked()) return;
+            const now = untracked(band);
+            if (now) editBand(now.index, { kind: now.kind_key === "off" ? "bell" : "off" });
+          },
+          a: () => !blocked() && untracked(status)?.ab && setAb({ slot: "a" }),
+          b: () => !blocked() && untracked(status)?.ab && setAb({ slot: "b" }),
+          "mod+z": () => !blocked() && undoEdit(),
+          "mod+shift+z": () => !blocked() && redoEdit(),
+        },
+        { when: "notEditing" },
+      ),
+    ];
+    cleanup(() => remove.forEach((unbind) => unbind()));
+  });
   return (
     <View class="flex-1">
       {ready() ? (
@@ -327,11 +446,11 @@ export function EqualizerScreen() {
             ) : page() === "settings" ? (
               <Settings status={now()} onBack={home} />
             ) : (
-              <Scroll class={problems() !== "" ? "flex-1" : narrow() ? "flex-1 -mb-8" : "flex-1 -mb-12"} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8" : "pb-12"}`}>
+              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
                 {!plain() && (
                   <View class={beside() ? "flex-1 min-h-[216px] flex-row gap-12" : "flex-1 min-h-[200px]"}>
-                    <Curve selected={selected()} onSelect={(index) => selected.set(index)} />
+                    <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />
                     {beside() && <Apps status={now()} beside />}
                   </View>
                 )}
@@ -348,6 +467,8 @@ export function EqualizerScreen() {
         </View>
       )}
       <DeleteDialog />
+      <NoticeHost />
+      <Palette />
     </View>
   );
 }

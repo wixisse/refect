@@ -67,11 +67,10 @@ A named theme replaces the window and plugin color roles: page, panel, raised su
 - **Accent**: `Amber`, `Blue`, `Teal`, or `Rose` when using `Default`; displays the theme's accent and `From <theme>` when a named theme is active.
 - **Font**: `Sans` or `Mono`.
 - **Text size**: `Small`, `Default`, or `Large`.
-- **App style**: `Default` or `Pixel` (switches the window to `Doto` and sharp `0px` corners).
-- **Corners**: `Sharp`, `Soft`, or `Round`. Shown on Linux only, and affects only the Omarchy panel.
-- **Equalizer**: toggles for `Grid`, `Preamp line`, `Curve fill`, `Spectrum`, spectrum style (`Bars`, `Line`, `Mirror`), and `Auto preamp`.
+- **Equalizer**: toggles for `Grid`, `Preamp line`, `Curve fill`, `Spectrum`, spectrum style (`Bars`, `Line`, `Mirror`, `Dots`), and `Auto preamp`.
 - **Sidebar animation**: toggles animated sidebar and drawer transitions.
 - **Reduced motion**: follows the system reduced-motion preference and propagates it to the Omarchy plugin.
+- Older settings files may still contain `corner` and `app_style`; Refect keeps reading them for compatibility, while the appearance controls are no longer shown.
 
 ## Appearance data contract
 

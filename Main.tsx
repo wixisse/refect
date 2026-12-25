@@ -5,14 +5,15 @@ import "./assets/fonts/InterVariable.ttf";
 import "./assets/fonts/InterVariable-Italic.ttf";
 import { EqualizerScreen } from "./src/equalizer";
 import { followLook } from "./src/look";
-import { shown } from "./src/window";
+import { MiniScreen } from "./src/mini";
+import { mini, shown } from "./src/window";
 
 followLook();
 
 mount(() => (
   <Window id="main" open={shown()} onOpenChange={(e) => shown.set(e.open)}>
-    <View class="flex-1 bg-background text-foreground">
-      <EqualizerScreen />
+    <View class={`${mini() ? "" : "flex-1 "}bg-background text-foreground`}>
+      {mini() ? <MiniScreen /> : <EqualizerScreen />}
     </View>
   </Window>
 ));

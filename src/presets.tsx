@@ -1,11 +1,15 @@
-import { cleanup, computed, effect, List, Picker, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, LayoutAnimation, List, Picker, reduceMotion, signal, Text, untracked, View } from "nsh";
 import type { MouseEvent, ViewRef } from "nsh";
 import { FileDialog } from "nsh/desktop";
-import { Button, Dialog, Icon, IconButton, TextField } from "ely/ui";
+import { Button, Dialog, TextField } from "ely/ui";
 import { copy } from "./copy";
 import { signed } from "./format";
 import { ActionItem, Dropdown, OptionsMenu } from "./menu";
 import { Search } from "./search";
+import { DotButton, DotIcon, DotIconButton } from "./icons";
+import { css } from "./look";
+import { openPalette } from "./palette";
+import { BreathingBar } from "./pixel";
 import { clear, command, message, opened, preview, reject, setPresetList } from "./session";
 import type { Listed, PresetList, Status } from "./session";
 import { deleting } from "./window";
@@ -27,33 +31,34 @@ const act = (cmd: "select" | "revert" | "delete" | "remove-community", { name, f
 /** Acts on the open preset, or not at all once another is open. */
 const actOnOpen = (cmd: "save" | "revert", name?: string) => command(`${cmd}-${opened()}`, { cmd, name, opened: opened() });
 
-type Row = { key: string; group: GroupKey; title: string; count: number } | { key: string; preset: Listed };
+const GROUPS = ["saved", "autoeq", "listening", "community"] as const;
 
 type GroupKey = (typeof GROUPS)[number];
+type Row = { key: GroupKey; title: string; count: number; folded: boolean } | { key: string; preset: Listed };
+/** Groups the user folded out of the list, by key. */
+const foldedGroups = signal<GroupKey[]>([]);
+/** The group heading the pointer or keyboard focus is on. */
+const activeGroup = signal<GroupKey | null>(null);
 
-/** One theme hue per group, from the appearance JSON; the tags that say what a group holds. */
+/** A theme color at another alpha, as CSS writes it. */
+const tint = (color: string, alpha: string) => `#${color.slice(3)}${alpha}`;
+
+/** One theme hue per group, so each list reads apart at a glance. */
 const GROUP_TINT: Record<GroupKey, keyof Status["appearance"]["colors"]> = {
+  saved: "tint2",
   autoeq: "accent",
   listening: "ok",
   community: "warn",
-  saved: "tint1",
 };
 
-/** The window's colours arrive as QML `#aarrggbb`; CSS wants `#rrggbbaa`. */
-const css = (color: string, alpha = "ff") => `#${color.slice(3)}${alpha}`;
-/** Tints a theme colour down to a veil for chips and quiet text. */
-const veil = (color: string, alpha: string) => css(color, alpha);
-
-const GROUPS = ["autoeq", "listening", "community", "saved"] as const;
-
-function rowsOf({ library: installed, preset_list }: Status, query: string): Row[] {
+function rowsOf({ library: installed, preset_list }: Status, query: string, folded: GroupKey[]): Row[] {
   const wanted = query.trim().toLowerCase();
   const library = preset_list.shown.flatMap((index) => installed.find((preset) => preset.index === index) ?? []);
-  const header = (group: GroupKey, count: number): Row => ({ key: group, group, title: copy[group], count });
-  return GROUPS.flatMap((group): Row[] => {
+  return GROUPS.flatMap((group) => {
     const found = library.filter((preset) => preset.group_key === group && [preset.name, copy[group]].some((text) => text.toLowerCase().includes(wanted)));
     if (!found.length) return [];
-    return [header(group, found.length), ...found.map((preset): Row => ({ key: preset.file ?? preset.name, preset }))];
+    const closed = wanted === "" && folded.includes(group);
+    return [{ key: group, title: copy[group], count: found.length, folded: closed }, ...(closed ? [] : found.map((preset): Row => ({ key: preset.file ?? preset.name, preset })))];
   });
 }
 
@@ -75,12 +80,13 @@ const ROWS = [
   { key: "detailed", label: copy.rowsDetailed },
 ];
 
-function ListOptions(props: { list: Status["preset_list"] }) {
+function ListOptions(props: { list: Status["preset_list"]; drawn: boolean; onHide: () => void }) {
   const open = signal(false);
   return (
     <View class={open() ? "" : REVEALED}>
       <OptionsMenu
         onOpenChange={(now) => open.set(now)}
+        actions={[{ label: props.drawn ? copy.closeSidebar : copy.hideSidebar, glyph: props.drawn ? "close" : "arrowLeft", onSelect: props.onHide }]}
         options={[
           { key: "show", label: copy.listShow, value: props.list.filter, choices: FILTERS, counts: props.list.counts, onChoose: (filter) => setPresetList({ filter: filter as PresetList["filter"] }) },
           { key: "sort", label: copy.listSort, value: props.list.sort, choices: SORTS, onChoose: (sort) => setPresetList({ sort: sort as PresetList["sort"] }) },
@@ -88,7 +94,7 @@ function ListOptions(props: { list: Status["preset_list"] }) {
         ]}
         trigger={
           <View role="button" accessibilityLabel={copy.listOptions} class="w-8 h-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted">
-            <Icon glyph="more" size="small" />
+            <DotIcon glyph="more" />
           </View>
         }
       />
@@ -102,9 +108,10 @@ function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void
   const decibels = () => `${signed(props.preset.preamp)} dB`;
   const preamp = () => copy.rowPreamp(decibels());
   return (
-    <View class={`group ${height()} flex-row items-center gap-3`}>
+    <View class={`group ${height()} relative flex-row items-center gap-2`}>
+      <View class="w-1 shrink-0 items-center">{props.preset.active && <BreathingBar class="h-4 w-1 rounded-full bg-accent" />}</View>
       <View
-        class={`flex-1 ${height()} flex-row items-center gap-3 group-hover:pr-20 group-focus-within:pr-20`}
+        class={`flex-1 ${height()} flex-row items-center gap-3 group-hover:pr-[56px] group-focus-within:pr-[56px]`}
         role="button"
         accessibilityDescription={preamp()}
         accessibilityLabel={props.preset.modified ? copy.edited(props.preset.name) : props.preset.name}
@@ -114,20 +121,19 @@ function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void
           props.onOpen();
         }}
       >
-        <View class="shrink gap-1">
+        <View class="shrink min-w-0 gap-1">
           <Text class={props.preset.active ? "text-base font-semibold text-foreground truncate" : "text-base text-muted-foreground group-hover:text-foreground truncate"}>{props.preset.name}</Text>
           {!props.compact && <Text class="text-xs text-muted-foreground tabular-nums">{preamp()}</Text>}
         </View>
-        {props.preset.modified && <Icon glyph="edit" variant="accent" size="small" />}
+        {props.preset.modified && <DotIcon glyph="edit" small class="text-accent" />}
         {props.compact && <Text class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums group-hover:hidden group-focus-within:hidden">{decibels()}</Text>}
       </View>
-      <View class={`absolute right-0 ${height()} flex-row items-center gap-2 ${REVEALED}`}>
-        {props.preset.modified && <IconButton glyph="undo" label={copy.revertNamed(props.preset.name)} variant="quiet" size="small" onPress={() => act("revert", props.preset)} />}
-        <IconButton
+      <View class={`absolute right-0 w-[52px] ${height()} flex-row items-center justify-end gap-1 ${REVEALED}`}>
+        {props.preset.modified && <DotIconButton small glyph="undo" label={copy.revertNamed(props.preset.name)} onPress={() => act("revert", props.preset)} />}
+        <DotIconButton
+          small
           glyph={saved() ? "trash" : "minus"}
           label={(saved() ? copy.deleteNamed : copy.removeNamed)(props.preset.name)}
-          variant="quiet"
-          size="small"
           onPress={() => {
             if (saved()) props.onDelete();
             else if (props.preset.group_key === "community") act("remove-community", props.preset);
@@ -163,7 +169,12 @@ export function DeleteDialog() {
 export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () => void; onSettings: () => void; onOpen: () => void; onHide: () => void; onEscape: () => void }) {
   const query = signal("");
   /** Rows stay as they are, under the pointer too, until one of them changes. */
-  const rows = computed(() => JSON.stringify(rowsOf(props.status, query())));
+  const rows = computed(() => JSON.stringify(rowsOf(props.status, query(), foldedGroups())));
+  const toggleGroup = (group: GroupKey) => {
+    const folded = untracked(foldedGroups);
+    if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    foldedGroups.set(folded.includes(group) ? folded.filter((key) => key !== group) : [...folded, group]);
+  };
   /** The row under the pointer, by its key: the row may be drawn anew there. */
   const pointed = signal<string | null>(null);
   const leave = (key: string) => {
@@ -200,15 +211,12 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
     if (!untracked(() => props.status.creating)) start("flat");
   };
   return (
-    <View class="w-72 h-full p-9 gap-6 bg-card">
+    <View class="w-72 h-full p-6 gap-5 bg-card">
       <View class="group h-8 flex-row items-center gap-1">
-        <Text class="flex-1 text-lg font-semibold text-foreground">{copy.presets}</Text>
-        <ListOptions list={props.status.preset_list} />
-        <View class={props.drawn ? "" : REVEALED}>
-          <IconButton glyph={props.drawn ? "close" : "menu"} label={props.drawn ? copy.closeSidebar : copy.hideSidebar} variant="quiet" size="small" onPress={props.onHide} />
-        </View>
+        <Text class="flex-1 font-dot text-xl leading-6 font-black tracking-[0.02em] text-foreground truncate">{copy.presets}</Text>
+        <ListOptions list={props.status.preset_list} drawn={props.drawn} onHide={props.onHide} />
       </View>
-      <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} />
+      <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} onCommand={openPalette} />
       <View class="flex-1" onMouseMove={(e) => (pointer = e.pagePosition)} onMouseLeave={left}>
         <List
           class="flex-1"
@@ -235,26 +243,34 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
               <View ref={drawn} onMouseEnter={point} onMouseMove={point} onMouseLeave={() => leave(untracked(key))}>
                 {[JSON.parse(shown()) as Row].map((now) =>
                   "title" in now ? (
-                    untracked(query) === "" ? (
-                      (() => {
-                        const tint = props.status.appearance.colors[GROUP_TINT[now.group]];
-                        return (
-                          <View
-                            class="mt-6 mb-3 h-9 -mx-9 px-9 flex-row items-center gap-3"
-                            style={{ backgroundColor: veil(tint, "30") }}
-                          >
-                            <Text class="flex-1 text-sm font-semibold truncate" style={{ color: css(tint) }}>
-                              {now.title}
-                            </Text>
-                            <Text class="text-xs tabular-nums shrink-0" style={{ color: veil(tint, "b4") }}>
-                              {now.count}
-                            </Text>
-                          </View>
-                        );
-                      })()
-                    ) : (
-                      <Text class="mt-6 mb-3 text-sm font-medium text-muted-foreground">{now.title}</Text>
-                    )
+                    <View
+                      role="button"
+                      accessibilityLabel={now.title}
+                      class="group flex-row items-center gap-2 pt-3 pb-1"
+                      onMouseEnter={() => activeGroup.set(now.key)}
+                      onMouseLeave={() => {
+                        if (untracked(activeGroup) === now.key) activeGroup.set(null);
+                      }}
+                      onFocusIn={() => activeGroup.set(now.key)}
+                      onFocusOut={() => {
+                        if (untracked(activeGroup) === now.key) activeGroup.set(null);
+                      }}
+                      onPress={() => toggleGroup(now.key)}
+                    >
+                      <View
+                        class="flex-row items-center gap-1 rounded-md border px-1.5 py-0.5"
+                        style={{
+                          backgroundColor: activeGroup() === now.key ? tint(props.status.appearance.colors[GROUP_TINT[now.key]], "26") : "transparent",
+                          borderColor: activeGroup() === now.key ? tint(props.status.appearance.colors[GROUP_TINT[now.key]], "99") : "transparent",
+                        }}
+                      >
+                        <View class={`transition duration-150 ease-out ${now.folded ? "-rotate-90" : ""}`}>
+                          <DotIcon glyph="chevronDown" small class="text-muted-foreground group-hover:text-foreground" />
+                        </View>
+                        <Text class="text-xs font-medium" style={{ color: css(props.status.appearance.colors[GROUP_TINT[now.key]]) }}>{now.title}</Text>
+                      </View>
+                      <Text class="ml-auto text-xs text-muted-foreground tabular-nums group-hover:text-foreground">{now.count}</Text>
+                    </View>
                   ) : (
                     <PresetRow preset={now.preset} compact={props.status.preset_list.compact} onOpen={props.onOpen} onDelete={() => deleting.set(now.preset)} />
                   ),
@@ -264,10 +280,12 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
           }}
         </List>
       </View>
-      <View class="gap-3">
-        <Button label={copy.newPreset} variant="primary" onPress={create} />
-        <Button label={copy.library} variant="quiet" onPress={props.onBrowse} />
-        <Button label={copy.settings} variant="quiet" onPress={props.onSettings} />
+      <View class="gap-2">
+        <DotButton label={copy.newPreset} glyph="plus" variant="primary" onPress={create} class="w-full" />
+        <View class="flex-row gap-2">
+          <DotButton label={copy.library} glyph="library" variant="quiet" size="small" onPress={props.onBrowse} class="flex-1" />
+          <DotButton label={copy.settings} glyph="settings" variant="quiet" size="small" onPress={props.onSettings} class="flex-1" />
+        </View>
       </View>
     </View>
   );
@@ -319,7 +337,7 @@ export function PresetActions(props: { status: Status; narrow: boolean }) {
             align="end"
             trigger={
               <View role="button" accessibilityLabel={copy.presetOptions} class="w-8 h-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted">
-                <Icon glyph="more" size="small" />
+                <DotIcon glyph="more" />
               </View>
             }
           >

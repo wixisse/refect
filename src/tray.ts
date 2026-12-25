@@ -5,7 +5,7 @@ import updateIcon from "../assets/refect-tray-update.svg";
 import { copy } from "./copy";
 import { setBypass, status } from "./session";
 import { update } from "./updates";
-import { openAbout, openWindow } from "./window";
+import { mini, openAbout, openWindow, setMini } from "./window";
 
 /** The longest tooltip Windows shows, in UTF-16 units. */
 const TIP = 127;
@@ -38,6 +38,7 @@ export function stayInTray() {
       onClick: openWindow,
       menu: [
         { label: copy.trayOpen, onSelect: openWindow },
+        { label: copy.miniMode, checked: mini(), onSelect: () => setMini(!mini()) },
         name !== undefined && { label: copy.trayBypass, checked: bypass(), onSelect: () => setBypass(!bypass()) },
         found && { label: copy.trayUpdate(found.version), onSelect: openAbout },
         { type: "separator" },

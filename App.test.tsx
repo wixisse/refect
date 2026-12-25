@@ -446,16 +446,6 @@ test("a theme is found by name and chosen", async () => {
   expect(sent).toEqual([{ cmd: "settings", set: { theme_pack: "dracula" } }]);
 });
 
-test("switching app style to pixel sends the setting", async () => {
-  const sent: Command[] = [];
-  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
-  await app.press("SETTINGS");
-  await app.waitFor("PIXEL");
-  await app.press("PIXEL");
-  await new Promise((done) => setTimeout(done, 200));
-  expect(sent).toEqual([{ cmd: "settings", set: { app_style: "pixel" } }]);
-});
-
 test("the title bar asks for an A/B comparison of the open preset", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
@@ -665,6 +655,7 @@ test("a submenu the keyboard opens outlasts the pointer that left another", asyn
   await app.wait(200);
   await app.hover("32 Hz");
   await app.keyboard.press("up");
+  await app.keyboard.press("up");
   await app.keyboard.press("right");
   await app.wait(600);
   expect(app.shows("Detailed")).toBe(true);
@@ -698,8 +689,9 @@ test("the keyboard keeps its place in the menus while the status changes", async
   for (const key of ["down", "down"]) await app.keyboard.press(key);
   await app.wait(300);
   await app.keyboard.press("enter");
-  await app.waitUntil(() => sent.length === 2);
-  expect(sent[1]).toEqual({ cmd: "output", name: "b" });
+  await app.waitUntil(() => sent.length >= 2);
+  expect(sent.some((command) => command.cmd === "auto-output" && command.on === false)).toBe(true);
+  expect(sent.some((command) => command.cmd === "output" && command.name === "b")).toBe(true);
 });
 
 test("a preset under the pointer is asked for its bands, the open one is not", async () => {
@@ -816,7 +808,7 @@ test("a drawer closes as the window grows and stays closed", async () => {
   await app.press("label:Show presets sidebar");
   await app.waitFor("Desk Speakers");
   await app.setViewport(1360, 820);
-  await app.waitFor("label:Hide presets sidebar");
+  await app.wait(300);
   await app.setViewport(780, 740);
   await app.wait(500);
   expect(app.shows("Desk Speakers")).toBe(false);
@@ -826,6 +818,7 @@ test("hiding the sidebar is kept as a setting", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.hover("Presets");
+  await app.press("label:Preset list options");
   await app.press("label:Hide presets sidebar");
   await app.waitUntil(() => sent.length === 1);
   expect(sent[0]).toEqual({ cmd: "settings", set: { sidebar_pinned: false } });
@@ -849,6 +842,7 @@ test("the drawer slides, or comes and goes at once with the animation off", asyn
     await app.press("label:Show presets sidebar");
     await app.clock!.runFor(400);
     expect(app.shows("Desk Speakers")).toBe(true);
+    await app.press("label:Preset list options");
     await app.press("label:Close presets drawer");
     await app.clock!.runFor(32);
     expect(app.shows("Desk Speakers")).toBe(slides);
@@ -868,6 +862,7 @@ test("the sidebar gives way at once when the window is resized", async () => {
   await app.clock!.runFor(400);
   await app.setViewport(1360, 820);
   await app.clock!.runFor(32);
+  await app.press("label:Preset list options");
   expect(app.shows("label:Close presets drawer")).toBe(false);
   expect(app.shows("label:Hide presets sidebar")).toBe(true);
 });
@@ -884,6 +879,7 @@ test("the button slides the docked sidebar away", async () => {
   const app = await open("./test/Taken.tsx", { ...wide, clock: {}, modules: presets([]) });
   await app.hover("Presets");
   app.clock!.pause();
+  await app.press("label:Preset list options");
   await app.press("label:Hide presets sidebar");
   await app.clock!.runFor(32);
   expect(app.shows("Desk Speakers")).toBe(true);
@@ -895,6 +891,7 @@ test("a resize ends the slide of the docked sidebar", async () => {
   const app = await open("./test/Taken.tsx", { ...wide, clock: {}, modules: presets([]) });
   await app.hover("Presets");
   app.clock!.pause();
+  await app.press("label:Preset list options");
   await app.press("label:Hide presets sidebar");
   await app.clock!.runFor(32);
   await app.setViewport(1300, 820);
@@ -906,15 +903,58 @@ test("hiding a sidebar that is on its way out asks for nothing", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Taken.tsx", { ...wide, clock: {}, modules: presets(sent) });
   await app.waitFor("Desk Speakers");
-  await app.keyboard.press("tab");
-  await app.keyboard.press("tab");
+  await app.press("label:Preset list options");
   app.clock!.pause();
-  await app.keyboard.press("enter");
+  await app.press("label:Hide presets sidebar");
   await app.clock!.runFor(80);
   expect(sent.length).toBe(1);
-  await app.keyboard.press("enter");
+  await app.press("label:Hide presets sidebar");
   await app.clock!.runFor(400);
   expect(sent).toEqual([{ cmd: "settings", set: { sidebar_pinned: false } }]);
+});
+
+test("mini mode shows a compact set of controls and returns to the full view", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.waitFor("Late Night");
+  await app.press("label:Mini mode");
+  await app.waitFor("FULL MODE");
+  expect(app.shows("Apps")).toBe(false);
+  await app.press("label:Increase preamp");
+  await app.waitUntil(() => sent.some((command) => command.cmd === "preamp"));
+  await app.press("label:FULL MODE");
+  await app.waitFor("Apps");
+});
+
+test("the selected band gain resets and undoes", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.waitFor("Late Night");
+  await app.press("RESET GAIN");
+  await app.waitUntil(() => sent.length === 1);
+  expect(sent[0].cmd).toBe("band");
+  expect(sent[0].gain).toBe(0);
+  await app.press("label:Undo");
+  await app.waitUntil(() => sent.length === 2);
+  expect(sent[1].cmd).toBe("band");
+  expect(sent[1].gain).toBe(6);
+});
+
+test("the command palette finds pages and opens presets", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.waitFor("Late Night");
+  await app.press("label:Command palette");
+  await app.type("label:Search presets, outputs, actions…", "library");
+  await app.waitFor("label:Library");
+  await app.keyboard.press("enter");
+  await app.waitFor("Search library");
+  await app.press("label:Command palette");
+  await app.type("label:Search presets, outputs, actions…", "desk");
+  await app.keyboard.press("enter");
+  await app.waitUntil(() => sent.length === 1);
+  expect(sent[0].cmd).toBe("select");
+  expect(sent[0].name).toBe("Desk Speakers");
 });
 
 test("closing the window leaves Refect running until it is opened again", async () => {

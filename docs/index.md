@@ -6,7 +6,7 @@ description: Build, use and customize Refect.
 
 # Refect
 
-Refect is a 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). This site is the manual for the desktop app, preset files, `refect-cli`, and the Omarchy panel plugin.
+Refect is a 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The interface is built with NSH 0.11.0 and ELY NSH UI, with a Rust audio engine and state. Originally created by Raiden-MeixElysia (雷电芽衣), this NSH + ELY release builds on that foundation. This site is the manual for the desktop app, preset files, `refect-cli`, and the Omarchy panel plugin.
 
 The preset library combines local saved presets, bundled AutoEQ profiles, and an optional online OPRA catalog with 12,594 community headphone profiles loaded in batches of 100.
 

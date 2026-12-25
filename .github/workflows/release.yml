@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  NSH_VERSION: v0.10.1
+  NSH_VERSION: v0.11.0
 
 jobs:
   build:
@@ -36,7 +36,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libpipewire-0.3-dev pkg-config libgtk-4-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libpipewire-0.3-dev pkg-config libgtk-4-dev libxkbcommon-dev
       - name: Install NSH
         if: runner.os != 'Windows'
         run: |

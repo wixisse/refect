@@ -1,11 +1,11 @@
-import { cleanup, computed, effect, keymap, signal, View } from "nsh";
+import { cleanup, computed, effect, keymap, signal, Text, View } from "nsh";
 import type { InputRef } from "nsh";
 import { Input } from "nsh/base";
-import { Icon, IconButton } from "ely/ui";
+import { DotIcon, DotIconButton } from "./icons";
 import { copy } from "./copy";
 
 /** ELY's quiet SearchField, except that a press anywhere on the row focuses the text. */
-export function Search(props: { label: string; value: string; large?: boolean; onChange: (query: string) => void; onEscape?: () => void }) {
+export function Search(props: { label: string; value: string; large?: boolean; onChange: (query: string) => void; onEscape?: () => void; onCommand?: () => void }) {
   let input: InputRef | undefined;
   const clear = () => {
     props.onChange("");
@@ -29,7 +29,9 @@ export function Search(props: { label: string; value: string; large?: boolean; o
       onFocusIn={() => focused.set(true)}
       onFocusOut={() => focused.set(false)}
     >
-      <Icon glyph="search" variant="muted" size="small" />
+      <View class="text-muted-foreground">
+        <DotIcon glyph="search" />
+      </View>
       <Input
         ref={(node: InputRef) => (input = node)}
         class="flex-1 min-w-0 h-full font-mono text-sm text-card-foreground placeholder:text-muted-foreground caret-ring"
@@ -41,7 +43,12 @@ export function Search(props: { label: string; value: string; large?: boolean; o
         autoCorrect={false}
         onChange={(e) => props.onChange(e.value)}
       />
-      {props.value !== "" && <IconButton glyph="close" label={copy.clearSearch} variant="quiet" size="small" onPress={clear} />}
+      {props.value === "" && props.onCommand && (
+        <View role="button" accessibilityLabel={copy.commandPalette} class="rounded-[4px] border border-border px-1.5 py-0.5 hover:bg-muted focus-visible:border-ring" onPress={props.onCommand}>
+          <Text class="font-mono text-[10px] text-muted-foreground">{keymap.label("mod+k")}</Text>
+        </View>
+      )}
+      {props.value !== "" && <DotIconButton glyph="close" label={copy.clearSearch} onPress={clear} />}
     </View>
   );
 }

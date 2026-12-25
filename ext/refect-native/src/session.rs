@@ -88,6 +88,14 @@ impl View {
     pub fn rate(&self) -> u32 {
         self.meters.get().map_or(0, |meters| meters.rate())
     }
+
+    /// How much room is left before the output clips, in dB; 60 while the engine is quiet or not running.
+    pub fn headroom(&self) -> f32 {
+        let running = self.meters.get().filter(|meters| meters.status().state == 1);
+        let peak = running.map_or(0.0, |meters| meters.levels().out_peak);
+        let peak_db = if peak > 1e-5 { (20.0 * peak.log10()).max(-60.0) } else { -60.0 };
+        (-peak_db).clamp(-120.0, 60.0)
+    }
 }
 
 /// What decides where the playback stream should go: the output to take, the system's default, whether the stream was moved, and the outputs.

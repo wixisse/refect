@@ -2,7 +2,7 @@ name: Test
 
 on:
   push:
-    branches: [elynsh-rewrite, "ci-*"]
+    branches: [main, "ci-*"]
 
 permissions:
   contents: read

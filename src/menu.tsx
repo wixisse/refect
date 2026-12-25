@@ -2,7 +2,8 @@ import { cleanup, signal, Text, untracked, View } from "nsh";
 import type { JSX, MouseEvent, ViewProps, ViewRef } from "nsh";
 import { Menu, MenuItem, Submenu } from "nsh/base";
 import type { OpenChangeReason } from "nsh/base";
-import { Icon } from "ely/ui";
+import { DotIcon } from "./icons";
+import type { DotGlyph } from "./icons";
 
 /** How long the pointer may rest on its way to a submenu before the item under it opens instead. */
 const REST = 300;
@@ -13,7 +14,7 @@ const STRIDE = 6;
 
 /** An item with the space around it, so that the pointer is on some item wherever it is in a menu. */
 const ITEM = "group p-1";
-const ROW = "h-10 flex-row items-center gap-3 px-3 rounded-lg group-hover:bg-muted group-focus:bg-muted";
+const ROW = "h-8 flex-row items-center gap-2 px-2.5 rounded-md transition duration-100 ease-out group-hover:bg-muted group-focus:bg-muted";
 interface Point {
   x: number;
   y: number;
@@ -129,6 +130,12 @@ export interface Choice {
   label: string;
 }
 
+export interface MenuAction {
+  label: string;
+  glyph?: DotGlyph;
+  onSelect: () => void;
+}
+
 export interface Options {
   key: string;
   label: string;
@@ -141,26 +148,35 @@ export interface Options {
 }
 
 /** An item that shows a check while it is on. */
-export function CheckItem(props: { label: string; checked: boolean; count?: number; role?: "menuitemradio"; class?: string; onFocusIn?: () => void; onSelect: () => void }) {
+export function CheckItem(props: { label: string; checked: boolean; count?: number; detail?: string; closeOnSelect?: boolean; role?: "menuitemradio"; class?: string; onFocusIn?: () => void; onSelect: () => void }) {
+  const row = props.detail ? "h-10 flex-row items-center gap-2 px-2.5 rounded-md group-hover:bg-muted group-focus:bg-muted" : ROW;
+  const labelClass = props.checked ? "text-[13px] font-medium text-foreground truncate" : "text-[13px] text-muted-foreground truncate";
   return (
-    <MenuItem class={`${ITEM} ${props.class ?? ""}`} role={props.role} checked={props.checked} accessibilityLabel={props.label} accessibilityDescription={props.count?.toString()} onFocusIn={props.onFocusIn} onSelect={props.onSelect}>
-      <View class={ROW}>
+    <MenuItem class={`${ITEM} ${props.class ?? ""}`} role={props.role} checked={props.checked} closeOnSelect={props.closeOnSelect ?? true} accessibilityLabel={props.label} accessibilityDescription={props.count?.toString()} onFocusIn={props.onFocusIn} onSelect={props.onSelect}>
+      <View class={row}>
         <View class={props.checked ? "" : "opacity-0"}>
-          <Icon glyph="check" variant="accent" size="small" />
+          <DotIcon glyph="check" class="text-accent" />
         </View>
-        <Text class={props.checked ? "flex-1 text-sm font-semibold text-foreground truncate" : "flex-1 text-sm text-muted-foreground truncate"}>{props.label}</Text>
-        {props.count !== undefined && <Text class="text-sm text-muted-foreground tabular-nums">{props.count}</Text>}
+        {props.detail ? (
+          <View class="min-w-0 flex-1 gap-0">
+            <Text class={`${labelClass} flex-none`}>{props.label}</Text>
+            <Text class="text-[11px] text-muted-foreground truncate">{props.detail}</Text>
+          </View>
+        ) : (
+          <Text class={`${labelClass} flex-1`}>{props.label}</Text>
+        )}
+        {props.count !== undefined && <Text class="text-[13px] text-muted-foreground tabular-nums">{props.count}</Text>}
       </View>
     </MenuItem>
   );
 }
 
-export function ActionItem(props: { label: string; glyph?: "copy" | "download" | "undo" | "trash"; onSelect: () => void }) {
+export function ActionItem(props: { label: string; glyph?: DotGlyph; class?: string; onSelect: () => void }) {
   return (
-    <MenuItem class={ITEM} accessibilityLabel={props.label} onSelect={props.onSelect}>
+    <MenuItem class={`${ITEM} ${props.class ?? ""}`} accessibilityLabel={props.label} onSelect={props.onSelect}>
       <View class={ROW}>
-        {props.glyph && <Icon glyph={props.glyph} variant="muted" size="small" />}
-        <Text class="flex-1 text-sm text-foreground truncate">{props.label}</Text>
+        {props.glyph && <DotIcon glyph={props.glyph} class="text-muted-foreground" />}
+        <Text class="flex-1 text-[13px] text-foreground truncate">{props.label}</Text>
       </View>
     </MenuItem>
   );
@@ -173,7 +189,7 @@ export function Dropdown(props: { trigger: JSX.Element; align?: "start" | "end";
       placement="bottom"
       align={props.align}
       offset={6}
-      popupClass="min-w-[216px] rounded-xl bg-popover border border-border shadow-lg transition duration-150 ease-out"
+      popupClass="min-w-[196px] rounded-lg bg-popover border border-border shadow-lg transition duration-150 ease-out"
       popupStartingClass="opacity-0 -translate-y-1"
       popupEndingClass="opacity-0"
       trigger={props.trigger}
@@ -187,7 +203,7 @@ export function Dropdown(props: { trigger: JSX.Element; align?: "start" | "end";
 }
 
 /** A menu of settings, each with its choices in a submenu. */
-export function OptionsMenu(props: { trigger: JSX.Element; options: Options[]; onOpenChange: (open: boolean) => void }) {
+export function OptionsMenu(props: { trigger: JSX.Element; options: Options[]; actions?: MenuAction[]; onOpenChange: (open: boolean) => void }) {
   const aim = safeTriangle();
   const keys = untracked(() => props.options.map((option) => option.key));
   const changed = (open: boolean) => {
@@ -202,15 +218,15 @@ export function OptionsMenu(props: { trigger: JSX.Element; options: Options[]; o
         return (
           <Submenu
             open={aim.open() === key}
-            offset={0}
+            offset={6}
             onOpenChange={(e) => aim.ask(key, e.open, e.reason)}
             trigger={
               <MenuItem class={ITEM} accessibilityLabel={option().label} onFocusIn={() => aim.focus(key)} onMouseLeave={aim.drop}>
                 <View class={`${ROW} ${aim.open() === key ? "bg-muted" : ""}`}>
-                  <Text class="flex-1 text-sm text-foreground">{option().label}</Text>
-                  <Text class="text-sm text-muted-foreground">{option().choices.find((choice) => choice.key === option().value)?.label}</Text>
-                  <View testID={`${key}-arrow`} class="-rotate-90">
-                    <Icon glyph="chevronDown" variant="muted" size="small" />
+                  <Text class="flex-1 text-[13px] text-foreground">{option().label}</Text>
+                  <Text class="text-[13px] text-muted-foreground">{option().choices.find((choice) => choice.key === option().value)?.label}</Text>
+                  <View testID={`${key}-arrow`} class="text-muted-foreground">
+                    <DotIcon glyph="chevronRight" />
                   </View>
                 </View>
               </MenuItem>
@@ -224,6 +240,9 @@ export function OptionsMenu(props: { trigger: JSX.Element; options: Options[]; o
           </Submenu>
         );
       })}
+      {(props.actions ?? []).map((action, i) => (
+        <ActionItem class={i === 0 ? "mt-1" : ""} label={action.label} glyph={action.glyph} onSelect={action.onSelect} />
+      ))}
     </Dropdown>
   );
 }

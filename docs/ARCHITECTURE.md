@@ -7,7 +7,7 @@ Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+
 | Path | Role |
 | --- | --- |
 | `App.tsx`, `Main.tsx` | Session startup and main window entry |
-| `src/` | UI modules: `curve.tsx`, `equalizer.tsx`, `presets.tsx`, `menu.tsx`, `session.ts`, `tray.ts`, `updates.ts`, `copy.ts` |
+| `src/` | UI modules: `curve.tsx`, `equalizer.tsx`, `mini.tsx`, `palette.tsx`, `presets.tsx`, `library.tsx`, `settings.tsx`, `menu.tsx`, `icons.tsx`, `pixel.tsx`, `session.ts`, `tray.ts`, `updates.ts`, `copy.ts` |
 | `ext/refect-native/` | Rust native module exported to TSX: session thread, commands, online catalog |
 | `crates/refect-core/` | Preset library, settings, state machine, themes, and local control channel |
 | `crates/refect-dsp/` | Filter math, response curve calculation, and preset formats |
@@ -64,14 +64,16 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 
 - Settings is a single page with Appearance, Equalizer, Presets, and About sections.
 - A searchable ribbon gallery lists `Default` and 46 named themes (`Vercel` on first run). When a named theme is active, the accent row shows its color and `From <theme>`.
-- Interface fonts are `Sans` and `Mono`. `Omarchy` color scheme and corner radius controls appear only on Linux, where corner radius affects only the Omarchy panel.
+- Interface fonts are `Sans` and `Mono`; headings use Doto and controls use the dotted icon set. `Omarchy` color scheme appears only on Linux and follows the active Omarchy theme live.
 - Window surfaces use flat theme colors without glow or gradients. See [THEMES.md](THEMES.md).
 
 ## Responsive layout and motion
 
-- Wide windows show the collapsible preset sidebar; the title row includes a show/hide button. Secondary controls appear on hover or focus. There is no left dock and no settings tab bar.
+- Wide windows show the collapsible preset sidebar with color-coded groups, counts, an active-preset marker, and hover curve preview; secondary controls appear on hover or focus.
+- **Mini mode** switches the main window to a compact 420×240 floating layout with preset switching, bypass, A/B, output, preamp, headroom, and a Full mode control.
+- A **command palette** (`Ctrl/Cmd+K`) and keyboard shortcut sheet (`?`) expose navigation, preset, output, theme, and EQ actions; band/preamp edits have undo/redo.
 - Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. Minimum window width is 480 px.
-- Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. All animations respect system reduced motion.
+- Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. Dotted spectrum columns, sidebar group collapse, active-preset breathing marker, palette fade, toast rise, and menu transitions use the NSH animation system and respect reduced motion.
 
 ## Omarchy plugin and install
 

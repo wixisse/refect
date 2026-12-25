@@ -2,6 +2,7 @@ import { batch, cleanup, computed, signal, untracked } from "nsh";
 import type { Signal } from "nsh";
 import { Catalog, Session } from "refect-native";
 import { copy } from "./copy";
+import { showNotice } from "./notice";
 
 export interface Band {
   index: number;
@@ -15,6 +16,8 @@ export interface Output {
   name: string;
   label: string;
   selected: boolean;
+  detail?: string;
+  running?: boolean;
 }
 
 export interface App {
@@ -259,8 +262,58 @@ type BandChange = Partial<Pick<Band, "freq" | "gain" | "q">> & { kind?: string }
 /** The preset that is open now, which the user's changes are meant for. */
 export const opened = () => untracked(status)?.preset.opened;
 
-export function editBand(index: number, change: BandChange) {
-  const target = opened();
+/** Presets opened most recently, newest first. */
+export const recent = signal<{ name: string; file: string | null; catalog_id: string | null }[]>([]);
+
+type BandValues = Pick<Band, "freq" | "gain" | "q" | "kind_key">;
+type Step =
+  | { kind: "band"; opened: number | undefined; index: number; before: BandValues; after: BandValues }
+  | { kind: "preamp"; opened: number | undefined; before: number; after: number };
+
+const past = signal<Step[]>([]);
+const future = signal<Step[]>([]);
+let lastKey = "";
+let lastAt = 0;
+
+export const canUndo = computed(() => {
+  const steps = past();
+  const top = steps[steps.length - 1];
+  return top !== undefined && top.opened === opened();
+});
+export const canRedo = computed(() => {
+  const steps = future();
+  const top = steps[steps.length - 1];
+  return top !== undefined && top.opened === opened();
+});
+
+function clearHistory() {
+  past.set([]);
+  future.set([]);
+  lastKey = "";
+  lastAt = 0;
+}
+
+function sameValues(a: BandValues, b: BandValues) {
+  return a.freq === b.freq && a.gain === b.gain && a.q === b.q && a.kind_key === b.kind_key;
+}
+
+function recordBand(target: number | undefined, index: number, before: BandValues, after: BandValues) {
+  if (sameValues(before, after)) return;
+  const key = `band-${target}-${index}`;
+  const now = Date.now();
+  const steps = untracked(past);
+  const top = steps[steps.length - 1];
+  future.set([]);
+  if (lastKey === key && now - lastAt < 600 && top?.kind === "band" && top.index === index && top.opened === target) {
+    past.set([...steps.slice(0, -1), { ...top, after }]);
+  } else {
+    past.set([...steps, { kind: "band", opened: target, index, before, after }]);
+  }
+  lastKey = key;
+  lastAt = now;
+}
+
+function sendBand(index: number, change: BandChange, target: number | undefined) {
   const plan: Plan<BandChange> = {
     show: (s, { kind, ...numbers }) => {
       if (s.preset.opened !== target) return s;
@@ -270,6 +323,30 @@ export function editBand(index: number, change: BandChange) {
     next: (edits) => [{ cmd: "band", index, ...edits, opened: target }, null],
   };
   send(`band-${target}-${index}`, plan, change);
+}
+
+export function editBand(index: number, change: BandChange) {
+  const target = opened();
+  const band = untracked(status)?.preset.bands.find((b) => b.index === index);
+  if (band) {
+    const before: BandValues = { freq: band.freq, gain: band.gain, q: band.q, kind_key: band.kind_key };
+    const after: BandValues = {
+      freq: change.freq ?? before.freq,
+      gain: change.gain ?? before.gain,
+      q: change.q ?? before.q,
+      kind_key: change.kind ?? before.kind_key,
+    };
+    recordBand(target, index, before, after);
+  }
+  sendBand(index, change, target);
+}
+
+/** Clears the selected band's gain to 0 dB. */
+export function resetBandGain(index: number) {
+  const band = untracked(status)?.preset.bands.find((b) => b.index === index);
+  if (!band || band.gain === 0) return;
+  editBand(index, { gain: 0 });
+  showNotice(copy.bandReset(index), { label: copy.undo, run: undoEdit });
 }
 
 /** Whether the user is changing a band now. */
@@ -306,7 +383,69 @@ const preampPlan: Plan<PreampChange> = {
   next: ({ guarded, preamp, opened }) => [preamp === undefined ? { cmd: "auto-preamp", on: guarded } : { cmd: "preamp", db: preamp, opened }, null],
 };
 
-export const setPreamp = (preamp: number) => send("preamp", preampPlan, { guarded: false, preamp, opened: opened() });
+function recordPreamp(target: number | undefined, before: number, after: number) {
+  if (before === after) return;
+  const key = `preamp-${target}`;
+  const now = Date.now();
+  const steps = untracked(past);
+  const top = steps[steps.length - 1];
+  future.set([]);
+  if (lastKey === key && now - lastAt < 600 && top?.kind === "preamp" && top.opened === target) {
+    past.set([...steps.slice(0, -1), { ...top, after }]);
+  } else {
+    past.set([...steps, { kind: "preamp", opened: target, before, after }]);
+  }
+  lastKey = key;
+  lastAt = now;
+}
+
+function sendPreamp(preamp: number, target: number | undefined) {
+  send("preamp", preampPlan, { guarded: false, preamp, opened: target });
+}
+
+export const setPreamp = (preamp: number) => {
+  const target = opened();
+  const before = untracked(status)?.preset.preamp;
+  if (before !== undefined) recordPreamp(target, before, preamp);
+  sendPreamp(preamp, target);
+};
+
+function applyStep(step: Step, direction: "undo" | "redo") {
+  if (opened() !== step.opened) return false;
+  if (step.kind === "band") {
+    const values = direction === "undo" ? step.before : step.after;
+    sendBand(step.index, { freq: values.freq, gain: values.gain, q: values.q, kind: values.kind_key }, step.opened);
+  } else {
+    sendPreamp(direction === "undo" ? step.before : step.after, step.opened);
+  }
+  return true;
+}
+
+/** Undoes the last band or preamp change of this preset. */
+export function undoEdit() {
+  const steps = untracked(past);
+  const top = steps[steps.length - 1];
+  if (!top || !applyStep(top, "undo")) return false;
+  past.set(steps.slice(0, -1));
+  future.set([...untracked(future), top]);
+  lastKey = "";
+  lastAt = 0;
+  showNotice(copy.undone, { label: copy.redo, run: redoEdit });
+  return true;
+}
+
+/** Redoes the last undone change of this preset. */
+export function redoEdit() {
+  const steps = untracked(future);
+  const top = steps[steps.length - 1];
+  if (!top || !applyStep(top, "redo")) return false;
+  future.set(steps.slice(0, -1));
+  past.set([...untracked(past), top]);
+  lastKey = "";
+  lastAt = 0;
+  showNotice(copy.redone, { label: copy.undo, run: undoEdit });
+  return true;
+}
 
 /** Runs the A/B comparison: start, stop, which slot plays, or whether the engine matches their loudness. */
 export function setAb(change: { slot?: "a" | "b"; stop?: boolean; active?: boolean; match?: boolean }) {
@@ -422,6 +561,12 @@ let last: Promise<unknown> = Promise.resolve();
 
 /** Carries out preset commands in the order they were given, after the edits made before them. */
 export function command(key: string, asked: object) {
+  const cmd = "cmd" in asked ? (asked as { cmd?: string; name?: string; file?: string | null; catalog_id?: string | null }) : null;
+  if (cmd && ["select", "new", "import", "delete", "remove-community", "uninstall", "revert", "reset", "ab"].includes(cmd.cmd ?? "")) clearHistory();
+  if (cmd?.cmd === "select" && cmd.name) {
+    const entry = { name: cmd.name, file: cmd.file ?? null, catalog_id: cmd.catalog_id ?? null };
+    recent.set([entry, ...untracked(recent).filter((item) => item.name !== entry.name || item.file !== entry.file)].slice(0, 5));
+  }
   const turn = last.then(async () => {
     await Promise.all(sending.values());
     return attempt(key, () => Session.ask(JSON.stringify(asked)));

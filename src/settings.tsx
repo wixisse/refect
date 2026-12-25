@@ -1,9 +1,10 @@
 import { appInfo, computed, effect, platform, Scroll, signal, Text, untracked, View } from "nsh";
 import type { ViewRef } from "nsh";
 import type { JSX } from "nsh/jsx-runtime";
-import { Button, IconButton, SegmentedControl, Switch } from "ely/ui";
+import { Button, SegmentedControl, Switch } from "ely/ui";
 import { Session } from "refect-native";
 import { copy } from "./copy";
+import { DotButton, DotIconButton } from "./icons";
 import { css } from "./look";
 import { Search } from "./search";
 import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook } from "./session";
@@ -29,17 +30,19 @@ const FONTS: Choice[] = [["sans", copy.fontSans], ["mono", copy.fontMono]];
 /** Fonts Refect does not ship, which older settings may name. */
 const OTHER_FONTS: Choice[] = [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
 const SIZES: Choice[] = [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
-const CORNERS: Choice[] = [["sharp", copy.cornerSharp], ["default", copy.cornerDefault], ["round", copy.cornerRound]];
-const APP_STYLES: Choice[] = [["default", copy.appStyleDefault], ["pixel", copy.appStylePixel]];
-const STYLES: Choice[] = [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror]];
+const STYLES: Choice[] = [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
 
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
-    <View class={narrow() ? "gap-9" : "flex-row gap-12"}>
-      <Text class="-mt-1.5 w-36 text-lg font-semibold text-foreground">{props.title}</Text>
-      <View class={narrow() ? "gap-9" : "flex-1 gap-9"}>{props.children}</View>
+    <View class={narrow() ? "gap-4" : "flex-row items-start gap-12"}>
+      <Text class={narrow() ? "text-lg font-semibold text-foreground" : "w-36 shrink-0 pt-1 text-lg font-semibold text-foreground"}>{props.title}</Text>
+      <View class={narrow() ? "min-w-0 gap-6 rounded-sm border border-foreground bg-card p-6" : "min-w-0 flex-1 gap-6 rounded-sm border border-foreground bg-card p-6"}>{props.children}</View>
     </View>
   );
+}
+
+function Controls(props: { children?: JSX.Element }) {
+  return <View class="flex-row flex-wrap items-start gap-x-8 gap-y-6">{props.children}</View>;
 }
 
 function Choose(props: { label: string; choices: Choice[]; value: string; onChoose: (value: string) => void }) {
@@ -113,9 +116,11 @@ function Themes(props: { status: Status }) {
     return themes().filter(({ id, name }) => [id, name || copy.themeDefault].some((text) => text.toLowerCase().includes(wanted)));
   });
   return (
-    <View class="gap-6">
-      <Search label={copy.themePlaceholder} value={query()} onChange={(wanted) => query.set(wanted)} />
-      <View class="-mx-1.5 flex-row flex-wrap gap-x-4 gap-y-6" role="radiogroup" accessibilityLabel={copy.theme}>
+    <View class="gap-5">
+      <View class="w-72 max-w-full">
+        <Search label={copy.themePlaceholder} value={query()} onChange={(wanted) => query.set(wanted)} />
+      </View>
+      <View class="flex-row flex-wrap gap-x-4 gap-y-5" role="radiogroup" accessibilityLabel={copy.theme}>
         {found().map((theme) => <ThemeTile theme={theme} chosen={props.status.look.theme_pack === theme.id} />)}
         {found().length === 0 && <Text class="text-sm text-muted-foreground">{copy.themeEmpty}</Text>}
       </View>
@@ -129,17 +134,19 @@ function AppearanceSettings(props: { look: Look; status: Status }) {
   const fonts = () => [...FONTS, ...OTHER_FONTS.filter(([font]) => font === props.look.font)];
   return (
     <Section title={copy.appearance}>
-      <View class="flex-row flex-wrap gap-9">
+      <Controls>
         <Choose label={copy.scheme} choices={schemes()} value={props.look.theme} onChoose={(theme) => setLook({ theme: theme as Look["theme"] })} />
         <Accent status={props.status} />
         <Choose label={copy.font} choices={fonts()} value={props.look.font} onChoose={(font) => setLook({ font })} />
         <Choose label={copy.textSize} choices={SIZES} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
-        <Choose label={copy.appStyle} choices={APP_STYLES} value={props.look.app_style} onChoose={(app_style) => setLook({ app_style: app_style as Look["app_style"] })} />
         <Toggle label={copy.sidebarAnimation} on={props.look.sidebar_animation} onChange={(sidebar_animation) => setLook({ sidebar_animation })} />
-        <Choose label={copy.corner} choices={CORNERS} value={props.look.corner} onChoose={(corner) => setLook({ corner })} />
-      </View>
-      {!omarchy() && <Themes status={props.status} />}
-      <View class="items-start">
+      </Controls>
+      {!omarchy() && (
+        <View class="border-t border-border pt-6">
+          <Themes status={props.status} />
+        </View>
+      )}
+      <View class="flex-row items-center justify-end border-t border-border pt-5">
         <Button label={copy.resetLook} variant="outline" size="small" onPress={() => setLook(JSON.parse(Session.defaultLook()))} />
       </View>
     </Section>
@@ -148,13 +155,13 @@ function AppearanceSettings(props: { look: Look; status: Status }) {
 
 function GraphSettings(props: { look: Look }) {
   return (
-    <View class="flex-row flex-wrap gap-9">
+    <Controls>
       <Toggle label={copy.grid} on={props.look.show_grid} onChange={(show_grid) => setLook({ show_grid })} />
       <Toggle label={copy.preampLine} on={props.look.show_preamp} onChange={(show_preamp) => setLook({ show_preamp })} />
       <Toggle label={copy.curveFill} on={props.look.fill_curve} onChange={(fill_curve) => setLook({ fill_curve })} />
       <Toggle label={copy.spectrum} on={props.look.show_spectrum} onChange={(show_spectrum) => setLook({ show_spectrum })} />
       {props.look.show_spectrum && <Choose label={copy.spectrumStyle} choices={STYLES} value={props.look.viz} onChoose={(viz) => setLook({ viz })} />}
-    </View>
+    </Controls>
   );
 }
 
@@ -172,20 +179,25 @@ function PresetSettings(props: { status: Status }) {
   const links = computed(() => Object.entries<string>(JSON.parse(saved())));
   return (
     <Section title={copy.presetSettings}>
-      {output() !== "" && [output()].map((name) => <LinkToggle output={name} status={props.status} />)}
+      {output() !== "" && (
+        <View class="gap-6">
+          {[output()].map((name) => <LinkToggle output={name} status={props.status} />)}
+          <View class="border-t border-border" />
+        </View>
+      )}
       <View class="gap-3">
         <Text class="text-sm text-muted-foreground">{links().length ? copy.autoloadList : copy.autoloadEmpty}</Text>
         {links().map(([name, preset]) => (
-          <View class="group h-10 flex-row items-center gap-6">
+          <View class="group h-10 flex-row items-center gap-6 rounded-lg px-2 -mx-2 hover:bg-muted">
             <Text class={`text-base font-semibold text-foreground truncate ${narrow() ? "flex-1" : "w-60"}`}>{labelOf(name)}</Text>
             <Text class="flex-1 text-base text-muted-foreground truncate">{preset}</Text>
             <View class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-              <IconButton glyph="minus" label={copy.autoloadRemove(labelOf(name))} variant="quiet" size="small" onPress={() => setAutoload(name, false)} />
+              <DotIconButton glyph="minus" label={copy.autoloadRemove(labelOf(name))} onPress={() => setAutoload(name, false)} />
             </View>
           </View>
         ))}
       </View>
-      <View class="flex-row gap-6">
+      <View class="flex-row flex-wrap items-center gap-3 border-t border-border pt-5">
         <Button label={copy.rescan} variant="outline" size="small" onPress={() => command("rescan", { cmd: "rescan" })} />
         {links().length > 0 && <Button label={copy.autoloadClear} variant="link" size="small" onPress={clearAutoload} />}
       </View>
@@ -215,13 +227,13 @@ function UpdateButton() {
 function Updates() {
   const news = () => (update() ? copy.updateAvailable(update()!.version) : step() === "current" ? copy.updateCurrent : "");
   return (
-    <View class="gap-6">
-      <View class="-mt-1 flex-row flex-wrap items-baseline gap-x-6 gap-y-2">
-        <Text class="text-base text-muted-foreground tabular-nums">{copy.version(appInfo().version ?? "")}</Text>
-        {news() !== "" && <Text class="text-base font-semibold text-foreground tabular-nums">{news()}</Text>}
+    <View class="gap-5">
+      <View class="flex-row flex-wrap items-baseline gap-x-4 gap-y-1">
+        <Text class="text-sm text-muted-foreground tabular-nums">{copy.version(appInfo().version ?? "")}</Text>
+        {news() !== "" && <Text class="text-sm font-semibold text-foreground tabular-nums">{news()}</Text>}
       </View>
       {updateError() !== "" && <Text role="alert" class="text-sm text-destructive">{updateError()}</Text>}
-      <View class="flex-row flex-wrap gap-6">
+      <View class="flex-row flex-wrap items-center gap-3">
         {[step()].map(() => <UpdateButton />)}
         <Button label={copy.openFolder} variant="outline" size="small" onPress={openFolder} />
       </View>
@@ -241,18 +253,20 @@ export function Settings(props: { status: Status; onBack: () => void }) {
     });
   });
   return (
-    <View class="flex-1 gap-9">
+    <View class="w-full max-w-[1024px] flex-1 gap-8">
       <View class="flex-row items-center gap-9">
-        <Text class="flex-1 text-4xl leading-[48px] font-bold text-foreground">{copy.settings}</Text>
-        <Button label={copy.back} variant="quiet" onPress={props.onBack} />
+        <Text class="flex-1 font-dot text-4xl leading-[48px] font-black tracking-[0.02em] text-foreground">{copy.settings}</Text>
+        <DotButton label={copy.back} glyph="arrowLeft" variant="quiet" onPress={props.onBack} />
       </View>
       <Scroll class="flex-1" fadingEdgeLength={24}>
-        <View class="gap-24 pt-2 pb-12 pr-6">
+        <View class="gap-10 pt-1 pb-12 pr-6">
           {[lookFailures()].map(() => <AppearanceSettings look={props.status.look} status={props.status} />)}
           <Section title={copy.equalizer}>
             {[lookFailures()].map(() => <GraphSettings look={props.status.look} />)}
-            {[preampFailures()].map(() => <Toggle label={copy.autoPreamp} on={props.status.auto_preamp} onChange={setAutoPreamp} />)}
-            {props.status.ab && <Toggle label={copy.abMatch} on={props.status.ab.match} onChange={(match) => setAb({ match })} />}
+            <View class="flex-row flex-wrap items-start gap-x-8 gap-y-6 border-t border-border pt-6">
+              {[preampFailures()].map(() => <Toggle label={copy.autoPreamp} on={props.status.auto_preamp} onChange={setAutoPreamp} />)}
+              {props.status.ab && <Toggle label={copy.abMatch} on={props.status.ab.match} onChange={(match) => setAb({ match })} />}
+            </View>
           </Section>
           <PresetSettings status={props.status} />
           <View ref={(view) => (about = view)}>

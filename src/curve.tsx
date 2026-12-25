@@ -2,7 +2,7 @@ import { Canvas, cleanup, computed, createAnimatedValue, effect, reduceMotion, s
 import type { AnimatedValue } from "nsh";
 import { Equalizer, Session } from "refect-native";
 import { copy, KINDS } from "./copy";
-import { shortHertz } from "./format";
+import { shortHertz, signed } from "./format";
 import { editBand, editing, opened, previewed, rate, status } from "./session";
 import type { Band } from "./session";
 
@@ -44,7 +44,7 @@ const depthOf = (db: number) => (1 - clamp(db, -RANGE, RANGE) / RANGE) / 2;
 const gainOf = (band: Band) => (GAINLESS.includes(band.kind_key) ? 0 : band.gain);
 
 /** The response over the live spectrum; its points are the bands. */
-export function Curve(props: { selected: number; onSelect: (index: number) => void }) {
+export function Curve(props: { selected: number; onSelect: (index: number) => void; onReset?: () => void }) {
   const depths = Array.from({ length: POINTS }, () => createAnimatedValue(0.5));
   /** Nothing sounds above half the sample rate, so the curve ends there. */
   const end = () => Math.min(1, shareOf(rate() / 2));
@@ -186,13 +186,40 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
         onResponderMove={(e) => drag(e.locationX, e.locationY)}
         onResponderRelease={release}
         onResponderTerminate={letGo}
+        onPress={(e) => {
+          if (e.clickCount === 2 && props.onReset) props.onReset();
+        }}
       >
         <Canvas
           class="absolute inset-0"
           draw={(cx, { width, height }) => {
             const step = (barAt(1) - barAt(0)) * width;
             const viz = look()?.viz;
-            if (metered() && viz === "line") {
+            if (metered() && viz === "dots") {
+              const rows = 14;
+              const pitchY = height / rows;
+              const dot = Math.max(2, Math.min(4, Math.min(step * 0.34, pitchY * 0.48)));
+              cx.fillStyle = token("muted-foreground");
+              cx.globalAlpha = 0.22;
+              bars.forEach((bar, i) => {
+                const x = barAt(i) * width;
+                for (let row = 0; row < rows; row++) {
+                  const y = height - (row + 0.5) * pitchY;
+                  cx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+                }
+              });
+              cx.globalAlpha = 1;
+              bars.forEach((bar, i) => {
+                const x = barAt(i) * width;
+                cx.fillStyle = token("accent");
+                for (let row = 0; row < rows; row++) {
+                  const y = height - (row + 0.5) * pitchY;
+                  cx.globalAlpha = bar.interpolate({ inputRange: [row / rows, (row + 1) / rows], outputRange: [0, 1], extrapolate: "clamp" });
+                  cx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+                }
+              });
+              cx.globalAlpha = 1;
+            } else if (metered() && viz === "line") {
               cx.strokeStyle = token("chart-4");
               cx.lineWidth = 2;
               cx.beginPath();
@@ -266,6 +293,34 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
             cx.font = `12px ${token("font-sans")}`;
             cx.textBaseline = "top";
             cx.fillText(`+${RANGE}`, 0, 0);
+          }}
+        />
+        <Canvas
+          class="absolute inset-0"
+          style={{ pointerEvents: "none" }}
+          draw={(cx, { width, height }) => {
+            const band = (status()?.preset.bands ?? []).find((b) => b.index === props.selected);
+            if (!band) return;
+            const x = shareOf(band.freq) * width;
+            const y = depthOf(gainOf(band)) * height;
+            const text = `${band.index} · ${shortHertz(band.freq)} · ${signed(gainOf(band))} dB · Q ${band.q.toFixed(2)}`;
+            cx.font = `11px ${token("font-mono")}`;
+            const boxW = cx.measureText(text).width + 16;
+            const boxH = 22;
+            const left = Math.min(Math.max(4, x - boxW / 2), Math.max(4, width - boxW - 4));
+            const top = y - 34 < 4 ? y + 16 : y - 34;
+            cx.fillStyle = token("popover");
+            cx.strokeStyle = token("border");
+            cx.lineWidth = 1;
+            cx.beginPath();
+            cx.roundRect(left, top, boxW, boxH, 4);
+            cx.fill();
+            cx.stroke();
+            cx.fillStyle = token("foreground");
+            cx.textAlign = "left";
+            cx.textBaseline = "middle";
+            cx.fillText(text, left + 8, top + boxH / 2);
+            cx.textBaseline = "top";
           }}
         />
       </View>

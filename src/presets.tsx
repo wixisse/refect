@@ -252,7 +252,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                       <View
                         role="button"
                         accessibilityLabel={now.title}
-                        class="pt-6 pb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2"
+                        class="mt-6 mb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2"
                         style={{ backgroundColor: veil(tint, now.collapsed ? "1e" : "30") }}
                         hoverStyle={{ backgroundColor: veil(tint, "4b") }}
                         focusStyle={{ backgroundColor: veil(tint, "4b") }}
@@ -271,7 +271,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                         );
                       })()
                     ) : (
-                      <Text class="pt-6 pb-3 text-sm font-medium text-muted-foreground">{now.title}</Text>
+                      <Text class="mt-6 mb-3 text-sm font-medium text-muted-foreground">{now.title}</Text>
                     )
                   ) : (
                     <PresetRow preset={now.preset} compact={props.status.preset_list.compact} onOpen={props.onOpen} onDelete={() => deleting.set(now.preset)} />

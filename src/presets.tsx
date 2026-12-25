@@ -236,10 +236,10 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                       <View
                         role="button"
                         accessibilityLabel={now.title}
-                        class={`${now.collapsed ? "mb-3" : "pb-3"} pt-6 h-8 flex-row items-center gap-2 rounded-lg px-2 bg-muted`}
+                        class="pt-6 pb-3 h-8 flex-row items-center gap-2 rounded-lg px-2 -mx-2 hover:bg-muted focus-visible:bg-muted"
                         onPress={() => toggleGroup(now.group)}
                       >
-                        <Text class="flex-1 text-xs font-semibold text-foreground truncate">{now.title}</Text>
+                        <Text class="flex-1 text-xs font-semibold text-muted-foreground truncate">{now.title}</Text>
                         <Text class="text-xs text-muted-foreground tabular-nums">{now.count}</Text>
                         <View class={now.collapsed ? "-rotate-90" : ""}>
                           <Icon glyph="chevronDown" variant="muted" size="small" />

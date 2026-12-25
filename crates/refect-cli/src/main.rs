@@ -198,10 +198,11 @@ fn appearance_summary(a: &Value) -> String {
     let dark = if a["dark"].as_bool().unwrap_or(true) { "dark" } else { "light" };
     let swatch = |key: &str| css_hex(c[key].as_str().unwrap_or("?"));
     format!(
-        "Theme   {} ({dark})\nAccent  {} · {}\nCorner  {} ({:.2})\nFont    {} · text {} ({:.2})\nColors  bg {} · panel {} · raised {} · text {} · muted {} · accent {} · border {}\nDither  {} → {}",
+        "Theme   {} ({dark})\nAccent  {} · {}\nStyle   {}\nCorner  {} ({:.2})\nFont    {} · text {} ({:.2})\nColors  bg {} · panel {} · raised {} · text {} · muted {} · accent {} · border {}",
         a["theme"].as_str().unwrap_or("?"),
         a["accent_choice"].as_str().unwrap_or("?"),
         swatch("accent"),
+        a["app_style"].as_str().unwrap_or("default"),
         a["corner"].as_str().unwrap_or("?"),
         a["corner_factor"].as_f64().unwrap_or(1.0),
         a["font"].as_str().unwrap_or("?"),
@@ -214,8 +215,6 @@ fn appearance_summary(a: &Value) -> String {
         swatch("muted"),
         swatch("accent"),
         swatch("border"),
-        swatch("bg"),
-        swatch("dither"),
     )
 }
 
@@ -899,6 +898,14 @@ fn main() {
         }
         "delete" | "rm" => {
             let name = rest.first().ok_or("usage: refect-cli delete <name>")?;
+            if let Some(entry) = presets::load_library()?.entries.into_iter().find(|e| {
+                e.group == Group::Community && e.preset.name.eq_ignore_ascii_case(name.trim())
+            }) {
+                return Err(format!(
+                    "Community preset \"{}\" is read-only; remove it from Preset library in the app",
+                    entry.preset.name
+                ));
+            }
             match presets::delete_saved(name) {
                 Ok(path) => {
                     let status = notify_app(None)?;

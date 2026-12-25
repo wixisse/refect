@@ -8,10 +8,10 @@ Refect is a desktop 10-band parametric equalizer for Windows, macOS 14.4+, and L
 
 - 10-band parametric EQ with response curve, faders, band controls, preamp, bypass, and auto preamp
 - Live output routing and per-app volume/mute on Linux (PipeWire virtual sink `Refect`), Windows (loopback from muted default output to a second output), and macOS 14.4+ (Core Audio process tap)
-- Preset library with bundled AutoEQ presets and an optional online OPRA catalog of 12,594 headphone profiles loaded in batches of 100
-- Per-preset drafts with revert, save changes, save as copy, delete confirmation, and EasyEffects JSON export
+- Preset library with bundled `AutoEQ` and `Listening` packs plus an optional online OPRA `Community` catalog of 12,594 headphone profiles loaded in batches of 100, kept separate from `My presets`
+- Per-preset drafts with revert, save changes, save copy (for read-only originals or new names), delete confirmation for `My presets`, and EasyEffects JSON export
 - Collapsible preset sidebar that becomes a floating drawer below 1100 px width, with overflow preset actions and a 480 px minimum width
-- Single-page Settings with searchable theme gallery (`Default` and 46 themes, `Vercel` on first run), color scheme, accent, Sans/Mono font, text size, equalizer display toggles, and reduced motion
+- Single-page Settings with searchable theme gallery (`Default` and 46 themes, `Vercel` on first run), color scheme, accent, Sans/Mono font, `Default`/`Pixel` app style, text size, equalizer display toggles, and reduced motion
 - Optional Omarchy bar plugin and live Omarchy theme following on Linux
 - `refect-cli` for live control and offline preset editing
 - Automatic GitHub Releases update checks with SHA-256 verification and tray indicators
@@ -106,6 +106,10 @@ Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on L
 - `plugins/othmane.refect/` — Omarchy bar plugin source
 - `skills/refect/` — agent skill for `refect-cli`
 - `docs/` — manual and screenshots
+
+## Credits
+
+- [Raiden-MeixElysia](https://github.com/Raiden-MeixElysia) (雷电芽衣)
 
 ## License
 

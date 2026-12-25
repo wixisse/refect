@@ -4,12 +4,12 @@ use crate::running;
 use nsh_core::element::blocking;
 use nsh_core::prelude::*;
 use refect_core::paths::{cache_dir, write_atomic};
-use refect_core::presets::{autoeq_entries, check_catalog_id, normalize};
+use refect_core::presets::{autoeq_entries, check_catalog_id, listening_entries, mark_community_downloads, normalize};
 use refect_dsp::Preset;
 use refect_dsp::preset::parse_any;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -150,13 +150,30 @@ pub struct Catalog;
 impl Catalog {
     /// The names of the presets Refect comes with.
     pub fn bundled() -> Vec<String> {
-        autoeq_entries().into_iter().map(|entry| entry.preset.name).collect()
+        autoeq_entries()
+            .into_iter()
+            .chain(listening_entries())
+            .map(|entry| entry.preset.name)
+            .collect()
     }
 
     /// Loads the index; gives what the user should know about it, or nothing.
     pub async fn load() -> Result<String, String> {
-        let loaded = blocking(|| Source::online()?.load()).await.map_err(|e| e.to_string())??;
+        let (loaded, migrated) = blocking(|| {
+            let loaded = Source::online()?.load()?;
+            let names: BTreeSet<String> = loaded.profiles.iter().map(|profile| profile.name.clone()).collect();
+            let migrated = mark_community_downloads(&names);
+            Ok::<_, String>((loaded, migrated))
+        })
+        .await
+        .map_err(|e| e.to_string())??;
         *profiles() = Some(Arc::new(loaded.profiles));
+        if migrated > 0 {
+            let rescan = running().as_ref().map(|running| running.ask(json!({"cmd": "rescan"}).to_string()));
+            if let Some(rescan) = rescan {
+                let _ = blocking(rescan).await;
+            }
+        }
         Ok(loaded.warning.unwrap_or_default())
     }
 

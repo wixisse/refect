@@ -1,5 +1,5 @@
 use refect_core::presets::Group;
-use refect_core::settings::{Accent, PresetFilter, PresetSort, Settings, ThemeMode};
+use refect_core::settings::{Accent, AppStyle, PresetFilter, PresetSort, Settings, ThemeMode};
 use refect_core::state::State;
 use refect_dsp::BandKind;
 use std::path::PathBuf;
@@ -479,15 +479,122 @@ fn a_copy_that_takes_the_file_of_its_deleted_preset_loses_nothing() {
 fn a_new_preset_saved_over_the_one_before_it_replaces_its_edits_without_a_report() {
     let mut s = State::open(folder("state-overwrite-edited"));
     s.save_as("Acme").unwrap();
-    let preset = s.preset().clone();
-    s.delete(s.current().unwrap()).unwrap();
-    s.add_community("a", &preset).unwrap();
-    open(&mut s, "Acme");
     s.edit_band(0, |b| b.gain = 3.0);
     s.start_new();
     s.save_as("Acme").unwrap();
     assert_eq!(s.entries()[s.current().unwrap()].catalog_id, None);
     assert_eq!((s.preset().bands[0].gain, s.errors().count()), (0.0, 0));
+}
+
+#[test]
+fn community_presets_are_read_only_and_copy_to_my_presets() {
+    let dir = folder("state-community-copy");
+    let mut s = State::open(dir.clone());
+    s.save_as("Acme").unwrap();
+    s.edit_band(0, |b| b.gain = 2.0);
+    let preset = s.preset().clone();
+    s.delete(s.current().unwrap()).unwrap();
+    s.add_community("c1", &preset).unwrap();
+    let community = index(&s, "Acme");
+    assert_eq!(s.entries()[community].group, Group::Community);
+    assert_eq!(s.entries()[community].catalog_id.as_deref(), Some("c1"));
+    assert_eq!((s.listed(Group::Community, "").len(), s.listed(Group::Saved, "").len()), (1, 0));
+    assert_eq!(s.filter_count(PresetFilter::Community), 1);
+    assert_eq!(s.filter_count(PresetFilter::Mine), 0);
+
+    s.select(community);
+    s.edit_band(0, |b| b.gain = 5.0);
+    assert!(s.is_modified(community));
+    assert_eq!(
+        s.save_changes().unwrap_err(),
+        "Community presets are read-only; use Save copy to make one you can edit."
+    );
+    assert_eq!(
+        s.delete(community).unwrap_err(),
+        "Community preset \"Acme\" is read-only; remove it from the preset library instead."
+    );
+
+    s.start_copy();
+    assert_eq!(s.preset().bands[0].gain, 5.0);
+    assert!(s.save_as("Acme").unwrap_err().contains("Community"));
+    s.save_as("Acme copy").unwrap();
+    let saved = index(&s, "Acme copy");
+    assert_eq!(s.entries()[saved].group, Group::Saved);
+    assert_eq!(s.preset().bands[0].gain, 5.0);
+    assert_eq!(s.listed(Group::Community, "").len(), 1);
+    assert_eq!(s.listed(Group::Saved, "").len(), 1);
+
+    s.remove_community(community).unwrap();
+    assert!(s.entries().iter().all(|e| e.preset.name != "Acme"));
+    assert_eq!(s.listed(Group::Saved, "").len(), 1);
+    assert!(!dir.join("presets").join("acme.json").exists());
+    assert_eq!(s.errors().count(), 0);
+}
+
+#[test]
+fn installing_a_community_preset_rejects_same_name_my_preset_and_overwrites_community() {
+    let dir = folder("state-community-collision");
+    let mut s = State::open(dir);
+    s.save_as("Desk").unwrap();
+    let mut preset = s.preset().clone();
+    assert_eq!(
+        s.add_community("c1", &preset).unwrap_err(),
+        "A My preset is already named \"Desk\". Choose another name or remove it before installing this Community preset."
+    );
+    assert!(s.entries().iter().all(|e| e.group != Group::Community));
+    s.delete(s.current().unwrap()).unwrap();
+
+    s.add_community("c1", &preset).unwrap();
+    let file = s.entries()[index(&s, "Desk")].file().map(str::to_string);
+    assert_eq!(file.as_deref(), Some("desk.json"));
+    assert_eq!(s.entries()[index(&s, "Desk")].catalog_id.as_deref(), Some("c1"));
+    s.add_community("c1", &preset).unwrap();
+    assert_eq!(s.listed(Group::Community, "").len(), 1);
+
+    preset.bands[0].gain = 4.0;
+    s.add_community("c2", &preset).unwrap();
+    assert_eq!(s.listed(Group::Community, "").len(), 1);
+    let i = index(&s, "Desk");
+    assert_eq!(s.entries()[i].catalog_id.as_deref(), Some("c2"));
+    assert_eq!(s.entries()[i].preset.bands[0].gain, 4.0);
+    assert_eq!(s.entries()[i].file(), Some("desk.json"));
+}
+
+#[test]
+fn listening_packs_install_and_filter_alongside_the_other_sources() {
+    let mut s = State::open(folder("state-listening"));
+    s.set_installed(HD600, true).unwrap();
+    s.set_installed("Warm Vinyl", true).unwrap();
+    s.save_as("Desk").unwrap();
+    let mut online = s.preset().clone();
+    online.name = "Online".into();
+    s.add_community("c1", &online).unwrap();
+    let listening = index(&s, "Warm Vinyl");
+    assert_eq!(s.entries()[listening].group, Group::Listening);
+    assert_eq!(s.listed(Group::Listening, ""), [listening]);
+    assert_eq!(s.filter_count(PresetFilter::All), 4);
+    assert_eq!(s.filter_count(PresetFilter::Listening), 1);
+    assert_eq!(s.filter_count(PresetFilter::AutoEq), 1);
+    assert_eq!(s.filter_count(PresetFilter::Mine), 1);
+    assert_eq!(s.filter_count(PresetFilter::Community), 1);
+    assert_eq!(s.filter_count(PresetFilter::InUse), 1);
+    s.set_installed("Warm Vinyl", false).unwrap();
+    assert_eq!(s.filter_count(PresetFilter::Listening), 0);
+    assert_eq!(s.filter_count(PresetFilter::All), 3);
+}
+
+#[test]
+fn app_style_defaults_for_old_settings_and_round_trips() {
+    let dir = folder("state-app-style");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("settings.json"), r#"{"theme":"dark"}"#).unwrap();
+    let mut s = State::open(dir.clone());
+    assert_eq!(s.settings().app_style, AppStyle::Default);
+    s.change_settings(|settings| settings.app_style = AppStyle::Pixel).unwrap();
+    let reopened = State::open(dir.clone());
+    assert_eq!(reopened.settings().app_style, AppStyle::Pixel);
+    let raw: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(raw["app_style"], "pixel");
 }
 
 #[test]

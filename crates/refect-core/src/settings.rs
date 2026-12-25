@@ -24,6 +24,7 @@ choices! {
     UiFont { Sans, Poppins, Noto, Mono }
     TextSize { Default, Small, Large }
     CornerStyle { Default, Sharp, Round }
+    AppStyle { Default, Pixel }
     VizStyle { Bars, Line, Mirror }
     PresetSort { Library, Name, Preamp }
 }
@@ -36,8 +37,21 @@ pub enum PresetFilter {
     All,
     InUse,
     Mine,
+    Community,
     #[serde(rename = "autoeq")]
     AutoEq,
+    Listening,
+}
+
+impl PresetFilter {
+    pub const ALL: [PresetFilter; 6] = [
+        PresetFilter::All,
+        PresetFilter::InUse,
+        PresetFilter::Mine,
+        PresetFilter::Community,
+        PresetFilter::AutoEq,
+        PresetFilter::Listening,
+    ];
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -51,6 +65,7 @@ pub struct Settings {
     pub text_size: TextSize,
     pub user_scale: f32,
     pub corner: CornerStyle,
+    pub app_style: AppStyle,
     pub show_grid: bool,
     pub show_preamp: bool,
     pub fill_curve: bool,
@@ -82,6 +97,7 @@ impl Default for Settings {
             text_size: TextSize::default(),
             user_scale: 1.0,
             corner: CornerStyle::default(),
+            app_style: AppStyle::default(),
             show_grid: true,
             show_preamp: true,
             fill_curve: true,

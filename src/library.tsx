@@ -1,11 +1,10 @@
 import { computed, List, signal, Text, untracked, View } from "nsh";
 import { Button } from "ely/ui";
-import { Catalog } from "refect-native";
+import { Catalog, Session } from "refect-native";
 import { copy } from "./copy";
 import { Search } from "./search";
 import { clear, command, download, message, reject } from "./session";
 import type { Listed, Status } from "./session";
-import { deleting } from "./window";
 
 const CATALOG = "catalog";
 const PAGE = 100;
@@ -13,11 +12,13 @@ const PAGE = 100;
 interface Offer {
   name: string;
   installed: boolean;
-  /** The saved copy of a community preset. */
-  saved?: Listed;
+  /** The installed community entry. */
+  community?: Listed;
   /** The catalog's id; bundled presets have none. */
   id?: string;
 }
+
+type BundledEntry = { name: string; group_key: "autoeq" | "listening" };
 
 type Row = { key: string; title: string; count?: string } | { key: string; offer: Offer };
 
@@ -28,6 +29,18 @@ const loading = signal(false);
 const loads = signal(0);
 const failed = signal(false);
 const busy = signal<string[]>([]);
+const bundledCatalog = signal<BundledEntry[] | null>(null);
+
+async function loadBundled() {
+  try {
+    const answer = JSON.parse(await Session.ask(JSON.stringify({ cmd: "catalog" })));
+    if (answer.ok && Array.isArray(answer.data?.presets)) {
+      bundledCatalog.set(answer.data.presets.map((p: { name: string; group_key: "autoeq" | "listening" }) => ({ name: p.name, group_key: p.group_key })));
+    }
+  } catch {
+    // Fall back to Catalog.bundled() when catalog command is unavailable.
+  }
+}
 
 async function load() {
   if (untracked(loading)) return;
@@ -53,12 +66,12 @@ async function install({ name, id }: Offer) {
   busy.set(untracked(busy).filter((other) => other !== key));
 }
 
-function OfferRow(props: { offer: Offer; onDelete: (preset: Listed) => void }) {
+function OfferRow(props: { offer: Offer }) {
   const installing = () => busy().includes(props.offer.id ?? props.offer.name);
   const change = () => {
     const { offer } = props;
     if (!offer.installed) install(offer);
-    else if (offer.saved) props.onDelete(offer.saved);
+    else if (offer.community) command(`remove-community-${offer.community.file ?? offer.community.name}`, { cmd: "remove-community", name: offer.community.name, file: offer.community.file, catalog_id: offer.community.catalog_id });
     else command(`uninstall-${offer.name}`, { cmd: "uninstall", name: offer.name });
   };
   return (
@@ -84,17 +97,25 @@ export function Library(props: { status: Status; onBack: () => void }) {
   const limit = signal(PAGE);
   const bundled = Catalog.bundled();
   if (untracked(loads) === 0) load();
+  if (untracked(bundledCatalog) === null) void loadBundled();
 
   const found = computed<Found>(() => (loads() === 0 ? { total: 0, profiles: [] } : JSON.parse(Catalog.search(query(), limit()))));
   const rows = computed<Row[]>(() => {
-    const installed = new Set(props.status.library.filter((preset) => preset.group_key === "autoeq").map((preset) => preset.name));
-    // Of files copied by hand, the first listed counts as the installed one.
-    const saved = new Map([...props.status.library].reverse().map((preset) => [preset.catalog_id, preset]));
+    const autoeqInstalled = new Set(props.status.library.filter((preset) => preset.group_key === "autoeq").map((preset) => preset.name));
+    const listeningInstalled = new Set(props.status.library.filter((preset) => preset.group_key === "listening").map((preset) => preset.name));
+    const community = new Map([...props.status.library].filter((preset) => preset.group_key === "community").reverse().map((preset) => [preset.catalog_id, preset]));
     const wanted = query().trim().toLowerCase();
-    const own = bundled.filter((name) => name.toLowerCase().includes(wanted)).map((name) => ({ key: name, offer: { name, installed: installed.has(name) } }));
-    const others = found().profiles.map(({ id, name }) => ({ key: id, offer: { id, name, installed: saved.has(id), saved: saved.get(id) } }));
+    const entries = bundledCatalog() ?? bundled.map((name) => ({ name, group_key: "autoeq" as const }));
+    const autoeq = entries
+      .filter((entry) => entry.group_key === "autoeq" && entry.name.toLowerCase().includes(wanted))
+      .map(({ name }) => ({ key: `autoeq:${name}`, offer: { name, installed: autoeqInstalled.has(name) } }));
+    const listening = entries
+      .filter((entry) => entry.group_key === "listening" && entry.name.toLowerCase().includes(wanted))
+      .map(({ name }) => ({ key: `listening:${name}`, offer: { name, installed: listeningInstalled.has(name) } }));
+    const others = found().profiles.map(({ id, name }) => ({ key: id, offer: { id, name, installed: community.has(id), community: community.get(id) } }));
     return [
-      ...(own.length ? [{ key: "bundled", title: copy.bundled, count: copy.installedCount(installed.size) }, ...own] : []),
+      ...(autoeq.length ? [{ key: "autoeq", title: copy.autoeq, count: copy.installedCount(autoeqInstalled.size) }, ...autoeq] : []),
+      ...(listening.length ? [{ key: "listening", title: copy.listening, count: copy.installedCount(listeningInstalled.size) }, ...listening] : []),
       ...(others.length ? [{ key: "community", title: copy.community }, ...others] : []),
     ];
   });
@@ -135,7 +156,7 @@ export function Library(props: { status: Status; onBack: () => void }) {
                       {now.count && <Text class="text-sm text-muted-foreground tabular-nums">{now.count}</Text>}
                     </View>
                   ) : (
-                    <OfferRow offer={now.offer} onDelete={(preset) => deleting.set(preset)} />
+                    <OfferRow offer={now.offer} />
                   ),
                 )}
               </View>

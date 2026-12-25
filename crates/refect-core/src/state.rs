@@ -1,8 +1,8 @@
 //! The equalizer's state: the open preset, its unsaved edits, bypass, preamp guard and output links.
 
 use crate::presets::{
-    BANDS, Entry, GAIN_RANGE, Group, Library, autoeq_entries, check_catalog_id, clamp_band, finite, flat, free_file, library_in, normalize, parse_import, read_saved, remove_preset,
-    save_preset_in, write_preset,
+    BANDS, Entry, GAIN_RANGE, Group, Library, SOURCE_COMMUNITY, autoeq_entries, check_catalog_id, clamp_band, finite, flat, free_file, library_in,
+    listening_entries, normalize, parse_import, read_saved, remove_preset, save_preset_in, write_preset,
 };
 use crate::paths::write_atomic;
 use crate::settings::{PresetFilter, PresetSort, Settings};
@@ -83,10 +83,13 @@ impl State {
             Ok(settings) => (settings, None),
             Err(error) => (Settings::default(), Some(error)),
         };
-        let library = library_in(&dir.join("presets"))
-            .unwrap_or_else(|error| Library { entries: autoeq_entries(), errors: vec![error] });
+        let library = library_in(&dir.join("presets")).unwrap_or_else(|error| {
+            let mut entries = autoeq_entries();
+            entries.extend(listening_entries());
+            Library { entries, errors: vec![error] }
+        });
         settings.installed.retain(|name| {
-            library.entries.iter().any(|e| e.group == Group::AutoEq && e.preset.name == *name)
+            library.entries.iter().any(|e| e.group.is_installable() && e.preset.name == *name)
         });
         let preset = flat("Flat");
         State {
@@ -185,7 +188,7 @@ impl State {
     }
 
     fn bundled(&self, name: &str) -> Option<usize> {
-        self.entries.iter().position(|e| e.group == Group::AutoEq && e.preset.name.eq_ignore_ascii_case(name.trim()))
+        self.entries.iter().position(|e| e.group.is_installable() && e.preset.name.eq_ignore_ascii_case(name.trim()))
     }
 
     fn open_preset(&mut self, current: Option<usize>, preset: Preset) {
@@ -324,7 +327,7 @@ impl State {
     }
 
     pub fn is_installed(&self, e: &Entry) -> bool {
-        e.group == Group::Saved || self.settings.installed.contains(&e.preset.name)
+        e.group.is_saved_file() || self.settings.installed.contains(&e.preset.name)
     }
 
     /// Settings without a leaving preset; links stay while another listed preset has its name.
@@ -333,7 +336,7 @@ impl State {
         let leaving = &self.entries[i];
         let namesake = self.entries.iter().enumerate().any(|(j, e)| j != i && self.is_installed(e) && e.preset.name == leaving.preset.name);
         settings.autoload.retain(|_, linked| namesake || self.named(linked) != Some(Linked::Entry(i)));
-        if leaving.group == Group::AutoEq {
+        if leaving.group.is_installable() {
             settings.installed.remove(&leaving.preset.name);
         }
         settings
@@ -350,7 +353,7 @@ impl State {
         }
     }
 
-    /// Adds a bundled AutoEQ preset to the user's list, or takes it out.
+    /// Adds a bundled AutoEQ or Listening preset to the user's list, or takes it out.
     pub fn set_installed(&mut self, name: &str, on: bool) -> Result<(), String> {
         let i = self.bundled(name).ok_or_else(|| format!("no bundled preset matching \"{name}\""))?;
         let name = self.entries[i].preset.name.clone();
@@ -377,7 +380,9 @@ impl State {
                 PresetFilter::All => true,
                 PresetFilter::InUse => self.is_used(i),
                 PresetFilter::Mine => e.group == Group::Saved,
+                PresetFilter::Community => e.group == Group::Community,
                 PresetFilter::AutoEq => e.group == Group::AutoEq,
+                PresetFilter::Listening => e.group == Group::Listening,
             }
     }
 
@@ -500,7 +505,7 @@ impl State {
             .map_err(|cause| format!("Could not export preset to {}: {cause}.", path.display()))
     }
 
-    /// Saves the community preset `id` in a new file of My presets under a name of its own, without opening it.
+    /// Saves the Community preset `id` in the preset folder as a Community download, without opening it.
     pub fn add_community(&mut self, id: &str, preset: &Preset) -> Result<(), String> {
         let failed = |e: String| format!("Could not save preset: {e}");
         check_catalog_id(id)?;
@@ -508,17 +513,26 @@ impl State {
         if self.entries.iter().any(|e| e.catalog_id.as_deref() == Some(id)) {
             return Ok(());
         }
-        let taken = |name: &str| self.entries.iter().any(|e| e.preset.name.eq_ignore_ascii_case(name));
-        let mut name = preset.name.clone();
-        let mut n = 2;
-        while taken(&name) {
-            name = format!("{} ({n})", preset.name);
-            n += 1;
-        }
-        let path = free_file(&self.dir.join("presets"), &name).map_err(failed)?;
-        let preset = normalize(Preset { name, ..preset.clone() });
-        write_preset(&path, &preset, Some(id)).map_err(failed)?;
-        self.list(Entry { group: Group::Saved, preset, path: Some(path), catalog_id: Some(id.into()) });
+        let preset = normalize(preset.clone());
+        let existing = self.entries.iter().find(|e| {
+            e.group.is_saved_file() && e.preset.name.eq_ignore_ascii_case(&preset.name)
+        });
+        let path = match existing.map(|e| (e.group, e.path.clone())) {
+            Some((Group::Saved, _)) => {
+                return Err(format!(
+                    "A My preset is already named \"{}\". Choose another name or remove it before installing this Community preset.",
+                    preset.name
+                ));
+            }
+            Some((_, path)) => path,
+            None => None,
+        };
+        let path = match path {
+            Some(path) => path,
+            None => free_file(&self.dir.join("presets"), &preset.name).map_err(failed)?,
+        };
+        write_preset(&path, &preset, Some(id), Some(SOURCE_COMMUNITY)).map_err(failed)?;
+        self.list(Entry { group: Group::Community, preset, path: Some(path), catalog_id: Some(id.into()) });
         // `errors` keeps why the folder could not be read.
         let _ = self.reread();
         Ok(())
@@ -546,10 +560,13 @@ impl State {
         if name.is_empty() {
             return Err("Give your preset a name first.".into());
         }
-        if let Some(i) = self.bundled(name) {
-            let taken = &self.entries[i];
+        if let Some(taken) = self
+            .entries
+            .iter()
+            .find(|e| e.group != Group::Saved && e.preset.name.eq_ignore_ascii_case(name))
+        {
             return Err(format!(
-                "An {} preset is already named \"{}\". Choose another name.",
+                "The {} preset \"{}\" already uses that name. Choose another name.",
                 taken.group.title(),
                 taken.preset.name
             ));
@@ -564,9 +581,15 @@ impl State {
         let gone = format!("Preset {} is no longer available.", self.preset.name);
         let failed = |e: String| format!("Could not save changes: {e}");
         let Some(entry) = self.current.map(|i| &self.entries[i]) else { return Err(gone) };
+        if entry.group != Group::Saved {
+            return Err(format!(
+                "{} presets are read-only; use Save copy to make one you can edit.",
+                entry.group.title()
+            ));
+        }
         let Some(path) = entry.path.clone() else { return Err(gone) };
         let is_there = match read_saved(&path) {
-            Ok(Ok((preset, id))) => preset.name == entry.preset.name && id == entry.catalog_id,
+            Ok(Ok((preset, id, group))) => preset.name == entry.preset.name && id == entry.catalog_id && group == entry.group,
             // What cannot be understood is mended by saving.
             Ok(Err(_)) => true,
             Err(e) if e.kind() == ErrorKind::NotFound => false,
@@ -577,7 +600,7 @@ impl State {
             return Err(gone);
         }
         let preset = normalize(Preset { name: entry.preset.name.clone(), ..self.preset.clone() });
-        write_preset(&path, &preset, entry.catalog_id.as_deref()).map_err(failed)?;
+        write_preset(&path, &preset, entry.catalog_id.as_deref(), None).map_err(failed)?;
         let saved = Entry { preset, ..entry.clone() };
         self.open_saved(saved)
     }
@@ -585,7 +608,9 @@ impl State {
     /// Lists a preset just written where the folder has its file, as links open the first of a name.
     fn list(&mut self, saved: Entry) {
         let mut listed = self.entries.clone();
-        match listed.iter().position(|e| e.path >= saved.path) {
+        let order = |e: &Entry| (e.group, e.path.clone());
+        let key = order(&saved);
+        match listed.iter().position(|e| order(e) >= key) {
             Some(i) if listed[i].path == saved.path => listed[i] = saved,
             Some(i) => listed.insert(i, saved),
             None => listed.push(saved),
@@ -625,11 +650,39 @@ impl State {
         Ok(())
     }
 
-    /// Deletes a saved preset's file; bundled presets stay.
+    /// Deletes a My preset's file; bundled and Community presets stay.
     pub fn delete(&mut self, i: usize) -> Result<(), String> {
+        let Some(entry) = self.entries.get(i) else { return Ok(()) };
+        if entry.group.is_installable() {
+            return Ok(());
+        }
+        if entry.group != Group::Saved {
+            return Err(format!(
+                "{} preset \"{}\" is read-only; remove it from the preset library instead.",
+                entry.group.title(),
+                entry.preset.name
+            ));
+        }
+        self.remove_file_entry(i, "delete")
+    }
+
+    /// Removes a Community download's file from the preset folder.
+    pub fn remove_community(&mut self, i: usize) -> Result<(), String> {
+        let Some(entry) = self.entries.get(i) else { return Ok(()) };
+        if entry.group != Group::Community {
+            return Err(format!(
+                "{} preset \"{}\" is not a Community download.",
+                entry.group.title(),
+                entry.preset.name
+            ));
+        }
+        self.remove_file_entry(i, "remove")
+    }
+
+    fn remove_file_entry(&mut self, i: usize, action: &str) -> Result<(), String> {
         let Some(path) = self.entries.get(i).and_then(|e| e.path.clone()) else { return Ok(()) };
         let name = self.entries[i].preset.name.clone();
-        let failed = |e: String| format!("Could not delete \"{name}\": {e}");
+        let failed = |e: String| format!("Could not {action} \"{name}\": {e}");
         let without = self.settings_without(i);
         if let Some(error) = self.settings_error.as_ref().filter(|_| without != self.settings) {
             return Err(failed(error.clone()));
@@ -642,7 +695,8 @@ impl State {
         self.relist(left);
         // `errors` keeps why the folder could not be read.
         let _ = self.reread();
-        unlinked.map_err(|cause| format!("Deleted preset {name}, but could not clear output links. {cause}"))
+        let done = if action == "delete" { "Deleted" } else { "Removed" };
+        unlinked.map_err(|cause| format!("{done} preset {name}, but could not clear output links. {cause}"))
     }
 
     /// Links an output to the preset it loads, or unlinks it when the name is missing or blank.

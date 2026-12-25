@@ -1,6 +1,6 @@
 import { cleanup, computed, effect, List, Picker, signal, Text, untracked, View } from "nsh";
 import type { MouseEvent, ViewRef } from "nsh";
-import { pickSavePath } from "nsh/desktop";
+import { FileDialog } from "nsh/desktop";
 import { Button, Dialog, Icon, IconButton, TextField } from "ely/ui";
 import { copy } from "./copy";
 import { signed } from "./format";
@@ -23,7 +23,7 @@ export function endNaming() {
 }
 
 const start = (from: "flat" | "copy") => command(`new-${opened()}`, { cmd: "new", from });
-const act = (cmd: "select" | "revert" | "delete", { name, file, catalog_id }: Listed) => command(`${cmd}-${file ?? name}`, { cmd, name, file, catalog_id });
+const act = (cmd: "select" | "revert" | "delete" | "remove-community", { name, file, catalog_id }: Listed) => command(`${cmd}-${file ?? name}`, { cmd, name, file, catalog_id });
 /** Acts on the open preset, or not at all once another is open. */
 const actOnOpen = (cmd: "save" | "revert", name?: string) => command(`${cmd}-${opened()}`, { cmd, name, opened: opened() });
 
@@ -32,7 +32,7 @@ type Row = { key: string; title: string } | { key: string; preset: Listed };
 function rowsOf({ library: installed, preset_list }: Status, query: string): Row[] {
   const wanted = query.trim().toLowerCase();
   const library = preset_list.shown.flatMap((index) => installed.find((preset) => preset.index === index) ?? []);
-  return (["saved", "autoeq"] as const).flatMap((group) => {
+  return (["autoeq", "listening", "community", "saved"] as const).flatMap((group) => {
     const found = library.filter((preset) => preset.group_key === group && [preset.name, copy[group]].some((text) => text.toLowerCase().includes(wanted)));
     return found.length ? [{ key: group, title: copy[group] }, ...found.map((preset) => ({ key: preset.file ?? preset.name, preset }))] : [];
   });
@@ -42,7 +42,9 @@ const FILTERS: { key: PresetList["filter"]; label: string }[] = [
   { key: "all", label: copy.showAll },
   { key: "in-use", label: copy.showInUse },
   { key: "mine", label: copy.showMine },
+  { key: "community", label: copy.showCommunity },
   { key: "autoeq", label: copy.showAutoeq },
+  { key: "listening", label: copy.showListening },
 ];
 const SORTS: { key: PresetList["sort"]; label: string }[] = [
   { key: "library", label: copy.sortLibrary },
@@ -107,7 +109,11 @@ function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void
           label={(saved() ? copy.deleteNamed : copy.removeNamed)(props.preset.name)}
           variant="quiet"
           size="small"
-          onPress={() => (saved() ? props.onDelete() : command(`uninstall-${props.preset.name}`, { cmd: "uninstall", name: props.preset.name }))}
+          onPress={() => {
+            if (saved()) props.onDelete();
+            else if (props.preset.group_key === "community") act("remove-community", props.preset);
+            else command(`uninstall-${props.preset.name}`, { cmd: "uninstall", name: props.preset.name });
+          }}
         />
       </View>
     </View>
@@ -236,7 +242,7 @@ async function exportFile(name: string) {
   const key = `export-${target}`;
   clear(key);
   try {
-    const path = await pickSavePath({ fileName: `${name}.json`, filters: filters(["json"]) });
+    const path = await FileDialog.saveFile({ fileName: `${name}.json`, filters: filters(["json"]) });
     if (path !== null) await command(key, { cmd: "export", path, opened: target });
   } catch (error) {
     unopened(key, error);

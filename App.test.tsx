@@ -42,6 +42,8 @@ test("a refused mute and a refused output leave the controls at the real values"
   await app.press("label:Output");
   await app.press("Headphones");
   await app.waitFor("Studio Monitors");
+  // NSH keeps a closing popup mounted through its exit transition (~150 ms).
+  await new Promise((done) => setTimeout(done, 200));
   expect(app.shows("Headphones")).toBe(false);
 });
 
@@ -187,6 +189,18 @@ function presets(sent: Command[], load: () => string = () => "") {
         await new Promise((done) => setTimeout(done, 40));
         const command = JSON.parse(line);
         if (command.cmd === "preview") return JSON.stringify({ ok: true, data: { bands: [] } });
+        if (command.cmd === "catalog") {
+          return JSON.stringify({
+            ok: true,
+            data: {
+              presets: [
+                { index: 0, name: "AKG K371", group: "AutoEQ", group_key: "autoeq", subjective: false, installed: false, modified: false },
+                { index: 1, name: "Sennheiser HD 600", group: "AutoEQ", group_key: "autoeq", subjective: false, installed: true, modified: false },
+                { index: 2, name: "Warmth", group: "Listening", group_key: "listening", subjective: true, installed: false, modified: false },
+              ],
+            },
+          });
+        }
         sent.push(command);
         return answer;
       },
@@ -251,7 +265,7 @@ test("the library lists bundled and community presets, searches and downloads on
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.press("LIBRARY");
   await app.waitFor("Bravo Two · oratory1990");
-  for (const text of ["AKG K371", "2 installed", "SHOW 100 MORE"]) expect(app.shows(text)).toBe(true);
+  for (const text of ["AKG K371", "Warmth", "2 installed", "SHOW 100 MORE"]) expect(app.shows(text)).toBe(true);
   await app.type("label:Search library", "bravo");
   await app.waitFor("Bravo Two · oratory1990");
   expect(app.shows("AKG K371")).toBe(false);
@@ -347,18 +361,15 @@ test("a failed import stays on screen while another new preset is imported", asy
   expect(app.shows("Could not import warm.json: file is not valid UTF-8 text.")).toBe(true);
 });
 
-test("a community preset is removed only once confirmed", async () => {
+test("a community preset is removed directly without deleting a My preset", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Community.tsx", { ...wide, modules: presets(sent) });
   await app.press("LIBRARY");
   await app.waitFor("Bravo Two · oratory1990");
   expect(app.shows("label:Install Acme One · AutoEQ")).toBe(true);
   await app.press("label:Remove Bravo Two · oratory1990");
-  await app.waitFor("This deletes the preset file permanently and cannot be undone.");
-  expect(sent.length).toBe(0);
-  await app.press("DELETE");
   await new Promise((done) => setTimeout(done, 200));
-  expect(sent).toEqual([{ cmd: "delete", name: "Bravo Two · oratory1990", file: "bravo.json", catalog_id: "p1" }]);
+  expect(sent).toEqual([{ cmd: "remove-community", name: "Bravo Two · oratory1990", file: "bravo.json", catalog_id: "p1" }]);
 });
 
 test("one failed install stays on screen when another succeeds", async () => {
@@ -433,6 +444,16 @@ test("a theme is found by name and chosen", async () => {
   await app.press("label:Dracula");
   await new Promise((done) => setTimeout(done, 200));
   expect(sent).toEqual([{ cmd: "settings", set: { theme_pack: "dracula" } }]);
+});
+
+test("switching app style to pixel sends the setting", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.press("SETTINGS");
+  await app.waitFor("PIXEL");
+  await app.press("PIXEL");
+  await new Promise((done) => setTimeout(done, 200));
+  expect(sent).toEqual([{ cmd: "settings", set: { app_style: "pixel" } }]);
 });
 
 test("a refused setting leaves its switch at the real value", async () => {

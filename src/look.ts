@@ -9,13 +9,13 @@ const FONTS: Record<string, string> = { sans: "Inter", poppins: "Poppins", noto:
 export const css = (color: string) => `#${color.slice(3)}${color.slice(1, 3)}`;
 
 /** The design tokens of the window and ELY's controls in these colors. */
-function tokensOf({ dark, font, colors }: Appearance) {
+function tokensOf({ dark, font, app_style, colors }: Appearance) {
   const [page, panel, raised, border, text, faint, accent, ink, ok, err] = (["page", "panel", "panel_hi", "border", "text", "faint", "accent", "ink", "ok", "err"] as const).map((name) => css(colors[name]));
   const [inverse, onInverse] = dark ? [panel, text] : [text, page];
   // Several themes give secondary text the color of titles.
   const quiet = `color-mix(in srgb, ${text} 35%, ${faint})`;
   return {
-    "font-sans": FONTS[font],
+    "font-sans": app_style === "pixel" ? "Doto" : FONTS[font],
     background: page,
     foreground: text,
     card: panel,
@@ -59,7 +59,8 @@ export function followLook() {
     untracked(() => {
       try {
         const tokens = tokensOf(look);
-        setTheme({ cssVars: { theme: { radius: "12px", "font-mono": "ELY Mono", "font-dot": "Doto" }, light: tokens, dark: tokens } });
+        const radius = look.app_style === "pixel" ? "0px" : "12px";
+        setTheme({ cssVars: { theme: { radius, "font-mono": "ELY Mono", "font-dot": "Doto" }, light: tokens, dark: tokens } });
         setColorScheme(look.theme === "system" ? "system" : look.dark ? "dark" : "light");
         const scale = look.text_scale * look.user_scale;
         setFontScale(scale === 1 ? "system" : scale);

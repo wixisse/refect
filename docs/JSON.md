@@ -65,7 +65,8 @@ In addition to `engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, `outp
 - `linked`: whether the current output's autoload link matches the open preset
 - `creating`: whether the preset creation view is active
 - `look`: saved appearance and equalizer display settings
-- `preset_list`: `{ "filter", "sort", "compact", "shown", "counts" }`, where `shown` lists each displayed item's `index` field from `library[]` in display order
+- `library[]`: `{ index, name, group, group_key, subjective, file, catalog_id, preamp, active, modified, revision }`
+- `preset_list`: `{ "filter", "sort", "compact", "shown", "counts" }`, where `filter` is one of `all`, `in-use`, `mine`, `community`, `autoeq`, `listening`, and `shown` lists each displayed item's `index` field from `library[]` in display order
 - `library[]`: includes `file`, `catalog_id`, and `preamp`
 - `library[]` entries include `revision`, an opaque string that changes when a preset's saved contents change (unsaved edits do not affect it).
 - `preset.opened`: counter incremented whenever the open preset changes, including saving a copy or saving a new preset; saving changes to the current preset and reverting do not increment it.

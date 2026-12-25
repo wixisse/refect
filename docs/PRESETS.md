@@ -4,9 +4,9 @@ Presets are parametric equalizer settings: one preamp value and up to 10 editabl
 
 ## Browse and install
 
-The **Preset library** lists bundled AutoEQ presets. Choose **Install** to add a preset to the sidebar (and the Omarchy plugin on Linux). **Remove** removes a bundled preset from the installed list while keeping it available in the library. `My presets` holds saved and imported presets.
+The **Preset library** lists bundled `AutoEQ` and `Listening` presets. Choose **Install** to add a preset to the sidebar (and the Omarchy plugin on Linux). **Remove** removes a bundled preset from the installed list while keeping it available in the library. `My presets` holds saved and imported presets.
 
-The app also includes a downloadable OPRA community catalog containing **12,594 headphone and in-ear EQ profiles across 6,230 products**. Opening the library fetches the searchable index; choosing **Install** downloads that profile and saves it under `My presets` with a `catalog_id` linking it to the catalog record.
+The app also includes a downloadable OPRA community catalog containing **12,594 headphone and in-ear EQ profiles across 6,230 products**. Opening the library fetches the searchable index; choosing **Install** downloads that profile under `Community` with `"source": "community"` and a `catalog_id` linking it to the catalog record, separate from `My presets`.
 
 The library shows how many bundled presets are installed. Community results load in batches of 100; choose **Show 100 more** at the bottom of the list to load the next batch, or search by product, brand, creator, or measurement details. Installed community presets can be removed from the same row.
 
@@ -31,11 +31,11 @@ Descriptions, authorship, and categories are not separate fields in saved Refect
 
 ## Edit and revert
 
-Selecting a preset opens a working copy. Edits apply to the live audio immediately and are tracked per preset while you switch between presets. **Save changes** overwrites only the currently open saved preset; choose **Revert** to discard unsaved edits for the active preset.
+Selecting a preset opens a working copy. Edits apply to the live audio immediately and are tracked per preset while you switch between presets. **Save changes** overwrites only the currently open preset in `My presets`; bundled `AutoEQ`, `Listening`, and `Community` originals are read-only, so choose **Revert** to discard unsaved edits or **Save copy** to save an edited copy into `My presets`.
 
-To save a modified preset under a new name, choose **Save as copy** or **New preset → Copy current**. Using a name that already exists in `My presets` overwrites that file without prompting. Saved presets can be deleted from their sidebar row (the delete button appears on hover or focus) after confirmation; installed community presets can also be removed from their row in **Library**. Exports write EasyEffects JSON.
+To save a modified preset under a new name, choose **Save copy** or **New preset → Copy current**. Using a name that already exists in `My presets` overwrites that file without prompting. Saved presets in `My presets` can be deleted from their sidebar row (the delete button appears on hover or focus) after confirmation; installed `Community` presets can be removed directly from their sidebar row or in **Library** without deleting `My presets`. Exports write EasyEffects JSON.
 
-In the sidebar, search filters presets by name or group. The options menu next to **Presets** has `Show`, `Sort`, and `Rows` (`Compact` and `Detailed`) submenus.
+In the sidebar, search filters presets by name or group. The options menu next to **Presets** has `Show` (`All`, `In use`, `My presets`, `Community`, `AutoEQ`, `Listening`), `Sort`, and `Rows` (`Compact` and `Detailed`) submenus.
 
 ## CLI workflow
 

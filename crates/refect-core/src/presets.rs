@@ -24,15 +24,19 @@ pub const Q_RANGE: (f32, f32) = (0.1, 20.0);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Group {
     AutoEq,
+    Listening,
+    Community,
     Saved,
 }
 
 impl Group {
-        pub const ALL: [Group; 2] = [Group::AutoEq, Group::Saved];
+    pub const ALL: [Group; 4] = [Group::AutoEq, Group::Listening, Group::Community, Group::Saved];
 
     pub fn title(self) -> &'static str {
         match self {
             Group::AutoEq => "AutoEQ",
+            Group::Listening => "Listening",
+            Group::Community => "Community",
             Group::Saved => "My presets",
         }
     }
@@ -40,8 +44,25 @@ impl Group {
     pub fn key(self) -> &'static str {
         match self {
             Group::AutoEq => "autoeq",
+            Group::Listening => "listening",
+            Group::Community => "community",
             Group::Saved => "saved",
         }
+    }
+
+    /// True for subjective starting points that are not measurement-derived corrections.
+    pub fn is_subjective(self) -> bool {
+        self == Group::Listening
+    }
+
+    /// Bundled catalog entries the user installs or removes in the library.
+    pub fn is_installable(self) -> bool {
+        matches!(self, Group::AutoEq | Group::Listening)
+    }
+
+    /// Presets stored as JSON files under ~/.config/refect/presets.
+    pub fn is_saved_file(self) -> bool {
+        matches!(self, Group::Community | Group::Saved)
     }
 }
 
@@ -62,6 +83,8 @@ struct Saved<P> {
     preset: P,
     #[serde(skip_serializing_if = "Option::is_none")]
     catalog_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
 }
 
 impl Entry {
@@ -130,6 +153,83 @@ pub fn autoeq_entries() -> Vec<Entry> {
         .collect()
 }
 
+/// Curated subjective listening packs. These are voiced by ear as starting points for
+/// casual listening and are deliberately kept separate from measured AutoEQ corrections.
+const LISTENING: &[(&str, &str)] = &[
+    (
+        "Warm Vinyl",
+        "Preamp: -3.5 dB
+Filter 1: ON LSC Fc 120 Hz Gain 2.8 dB Q 0.70
+Filter 2: ON PK Fc 240 Hz Gain 0.8 dB Q 0.90
+Filter 3: ON PK Fc 650 Hz Gain 0.9 dB Q 1.10
+Filter 4: ON PK Fc 1800 Hz Gain -0.8 dB Q 1.30
+Filter 5: ON PK Fc 4200 Hz Gain -1.4 dB Q 1.00
+Filter 6: ON HSC Fc 9000 Hz Gain -2.6 dB Q 0.70
+",
+    ),
+    (
+        "Late Night",
+        "Preamp: -4.0 dB
+Filter 1: ON LSC Fc 90 Hz Gain 2.2 dB Q 0.70
+Filter 2: ON PK Fc 180 Hz Gain -0.8 dB Q 1.00
+Filter 3: ON PK Fc 900 Hz Gain 0.8 dB Q 0.90
+Filter 4: ON PK Fc 3200 Hz Gain -1.8 dB Q 1.20
+Filter 5: ON HSC Fc 7500 Hz Gain -3.4 dB Q 0.70
+",
+    ),
+    (
+        "Open Stage",
+        "Preamp: -3.0 dB
+Filter 1: ON LSC Fc 100 Hz Gain 1.4 dB Q 0.70
+Filter 2: ON PK Fc 420 Hz Gain -0.9 dB Q 1.20
+Filter 3: ON PK Fc 1400 Hz Gain 0.6 dB Q 0.90
+Filter 4: ON PK Fc 3600 Hz Gain 1.2 dB Q 1.00
+Filter 5: ON HSC Fc 10500 Hz Gain 1.8 dB Q 0.70
+",
+    ),
+    (
+        "Speech Clarity",
+        "Preamp: -2.5 dB
+Filter 1: ON HP Fc 75 Hz Gain 0.0 dB Q 0.70
+Filter 2: ON PK Fc 260 Hz Gain -1.5 dB Q 1.00
+Filter 3: ON PK Fc 1200 Hz Gain 1.2 dB Q 0.90
+Filter 4: ON PK Fc 2800 Hz Gain 2.4 dB Q 1.10
+Filter 5: ON PK Fc 5200 Hz Gain 1.8 dB Q 1.40
+Filter 6: ON HSC Fc 8000 Hz Gain -1.2 dB Q 0.70
+",
+    ),
+    (
+        "Subdued Bass",
+        "Preamp: -2.0 dB
+Filter 1: ON LSC Fc 110 Hz Gain -3.2 dB Q 0.70
+Filter 2: ON PK Fc 220 Hz Gain -1.0 dB Q 1.00
+Filter 3: ON PK Fc 1500 Hz Gain 0.6 dB Q 0.90
+Filter 4: ON HSC Fc 9500 Hz Gain 0.8 dB Q 0.70
+",
+    ),
+    (
+        "Gentle V",
+        "Preamp: -4.0 dB
+Filter 1: ON LSC Fc 100 Hz Gain 3.4 dB Q 0.70
+Filter 2: ON PK Fc 320 Hz Gain -1.0 dB Q 0.90
+Filter 3: ON PK Fc 1400 Hz Gain -0.8 dB Q 1.10
+Filter 4: ON PK Fc 4200 Hz Gain 2.6 dB Q 0.90
+Filter 5: ON HSC Fc 11000 Hz Gain 2.0 dB Q 0.70
+",
+    ),
+];
+
+pub fn listening_entries() -> Vec<Entry> {
+    LISTENING
+        .iter()
+        .filter_map(|(name, text)| parse_autoeq(text, name).ok())
+        .map(|p| Entry { group: Group::Listening, preset: normalize(p), path: None, catalog_id: None })
+        .collect()
+}
+
+const SOURCE_KEY: &str = "source";
+pub(crate) const SOURCE_COMMUNITY: &str = "community";
+
 /// The presets that loaded, and an error for each file that did not.
 pub struct Library {
     pub entries: Vec<Entry>,
@@ -139,16 +239,25 @@ pub struct Library {
 /// The bundled presets followed by those saved in `dir`, in file name order; fails if `dir` cannot be read.
 pub fn library_in(dir: &Path) -> Result<Library, String> {
     let mut library = Library { entries: autoeq_entries(), errors: Vec::new() };
+    library.entries.extend(listening_entries());
     let files = json_files(dir).map_err(|e| format!("Could not read presets folder {}: {e}.", dir.display()))?;
+    let mut community = Vec::new();
+    let mut saved = Vec::new();
     for path in files {
         match read_saved(&path).unwrap_or_else(|e| Err(e.to_string())) {
-            Ok((preset, catalog_id)) => library.entries.push(Entry { group: Group::Saved, preset, path: Some(path), catalog_id }),
+            Ok((preset, catalog_id, group)) => {
+                let entry = Entry { group, preset, path: Some(path), catalog_id };
+                if group == Group::Community { community.push(entry) } else { saved.push(entry) }
+            }
             Err(e) => {
                 let file = path.file_name().unwrap_or_default().to_string_lossy();
                 library.errors.push(format!("Skipped invalid preset {file}: {e}."));
             }
         }
     }
+    // Keep entries grouped in the same order as the sidebar: AutoEQ, Listening, Community, Mine.
+    library.entries.extend(community);
+    library.entries.extend(saved);
     Ok(library)
 }
 
@@ -198,8 +307,8 @@ fn json_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// Reads a saved preset and its catalog id; the inner error is about what the file holds.
-pub(crate) fn read_saved(path: &Path) -> std::io::Result<Result<(Preset, Option<String>), String>> {
+/// Reads a saved preset, its catalog id and its source group; the inner error is about what the file holds.
+pub(crate) fn read_saved(path: &Path) -> std::io::Result<Result<(Preset, Option<String>, Group), String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(parse_saved(path, &text)),
         Err(e) if e.kind() == ErrorKind::InvalidData => Ok(Err(e.to_string())),
@@ -207,18 +316,24 @@ pub(crate) fn read_saved(path: &Path) -> std::io::Result<Result<(Preset, Option<
     }
 }
 
-fn parse_saved(path: &Path, text: &str) -> Result<(Preset, Option<String>), String> {
+fn parse_saved(path: &Path, text: &str) -> Result<(Preset, Option<String>, Group), String> {
     let stem = path.file_stem().and_then(|stem| stem.to_str()).ok_or("the file name is not UTF-8")?;
     // `parse_any` skips this space too, which JSON itself may not allow.
     let text = text.trim_start();
     let preset = parse_any(text, stem).map(normalize)?;
+    let mut value = serde_json::from_str::<Value>(text).ok();
+    let community = value
+        .as_ref()
+        .and_then(|saved| saved.get(SOURCE_KEY)?.as_str())
+        .is_some_and(|source| source.eq_ignore_ascii_case(SOURCE_COMMUNITY));
+    let group = if community { Group::Community } else { Group::Saved };
     // Other formats a user copied here carry no id.
-    let id = match serde_json::from_str::<Value>(text).ok().and_then(|mut saved| saved.get_mut("catalog_id").map(Value::take)) {
+    let id = match value.as_mut().and_then(|saved| saved.get_mut("catalog_id").map(Value::take)) {
         None | Some(Value::Null) => None,
         Some(Value::String(id)) => check_catalog_id(&id).map(|()| Some(id))?,
         Some(_) => return Err("catalog_id must be a string".into()),
     };
-    Ok((preset, id))
+    Ok((preset, id, group))
 }
 
 /// Whether the online catalog may tell a preset by this id.
@@ -229,9 +344,9 @@ pub fn check_catalog_id(id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The file of the saved preset called `name`, preferring the same letter case.
-fn saved_file(library: &Library, name: &str) -> Option<PathBuf> {
-    let saved = || library.entries.iter().filter(|e| e.path.is_some());
+/// The file of the preset called `name` in `group`, preferring the same letter case.
+fn saved_file_in(library: &Library, group: Group, name: &str) -> Option<PathBuf> {
+    let saved = || library.entries.iter().filter(move |e| e.group == group && e.path.is_some());
     saved()
         .find(|e| e.preset.name == name.trim())
         .or_else(|| saved().find(|e| e.preset.name.eq_ignore_ascii_case(name.trim())))
@@ -251,8 +366,8 @@ pub(crate) fn free_file(dir: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 /// Writes a preset's file; without the catalog's id it is the user's own.
-pub(crate) fn write_preset(path: &Path, preset: &Preset, catalog_id: Option<&str>) -> Result<(), String> {
-    let saved = Saved { preset, catalog_id: catalog_id.map(Into::into) };
+pub(crate) fn write_preset(path: &Path, preset: &Preset, catalog_id: Option<&str>, source: Option<&str>) -> Result<(), String> {
+    let saved = Saved { preset, catalog_id: catalog_id.map(Into::into), source: source.map(Into::into) };
     let text = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())? + "\n";
     write_atomic(path, &text).map_err(|e| format!("write {}: {e}", path.display()))
 }
@@ -269,18 +384,73 @@ pub fn save_preset(preset: &Preset) -> Result<PathBuf, String> {
 /// Overwrites the saved preset of the same name, or writes a new file under a free name.
 pub fn save_preset_in(dir: &Path, preset: &Preset) -> Result<PathBuf, String> {
     let preset = normalize(preset.clone());
-    let path = match saved_file(&library_in(dir)?, &preset.name) {
+    let path = match saved_file_in(&library_in(dir)?, Group::Saved, &preset.name) {
         Some(path) => path,
         None => free_file(dir, &preset.name)?,
     };
-    write_preset(&path, &preset, None)?;
+    write_preset(&path, &preset, None, None)?;
     Ok(path)
+}
+
+/// Saves a preset downloaded from the Community library. It lives in the same folder as My
+/// presets but carries source metadata so the sidebar keeps the two groups separate.
+pub fn save_community_preset(preset: &Preset) -> Result<PathBuf, String> {
+    save_community_preset_in(&saved_dir()?, preset)
+}
+
+pub fn save_community_preset_in(dir: &Path, preset: &Preset) -> Result<PathBuf, String> {
+    let preset = normalize(preset.clone());
+    let path = match saved_file_in(&library_in(dir)?, Group::Community, &preset.name) {
+        Some(path) => path,
+        None => free_file(dir, &preset.name)?,
+    };
+    write_preset(&path, &preset, None, Some(SOURCE_COMMUNITY))?;
+    Ok(path)
+}
+
+/// Older versions saved Community downloads without source metadata. Once the online catalog
+/// is available, tag matching files so they move to the Community sidebar group. Returns how
+/// many files changed.
+pub fn mark_community_downloads(catalog_names: &std::collections::BTreeSet<String>) -> usize {
+    let Ok(dir) = saved_dir() else { return 0 };
+    mark_community_downloads_in(&dir, catalog_names)
+}
+
+pub fn mark_community_downloads_in(dir: &Path, catalog_names: &std::collections::BTreeSet<String>) -> usize {
+    let Ok(files) = json_files(dir) else { return 0 };
+    let mut changed = 0;
+    for path in files {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let Ok(mut value) = serde_json::from_str::<Value>(&text) else { continue };
+        // Only Refect JSON files with no source yet can be migrated.
+        if value.get(SOURCE_KEY).is_some() || value.get("bands").is_none() {
+            continue;
+        }
+        let Some(name) = value.get("name").and_then(Value::as_str).map(str::to_string) else { continue };
+        if !catalog_names.contains(&name) {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("preset");
+        let Ok(parsed) = parse_any(&text, stem) else { continue };
+        let mut preset = normalize(parsed);
+        preset.name = name;
+        let Ok(preset_value) = serde_json::to_value(&preset) else { continue };
+        let Some(object) = preset_value.as_object() else { continue };
+        let Some(map) = value.as_object_mut() else { continue };
+        *map = object.clone();
+        map.insert(SOURCE_KEY.into(), Value::String(SOURCE_COMMUNITY.into()));
+        let Ok(updated) = serde_json::to_string_pretty(&value) else { continue };
+        if write_atomic(&path, &(updated + "\n")).is_ok() {
+            changed += 1;
+        }
+    }
+    changed
 }
 
 /// Removes a preset from Refect's preset folder.
 pub fn delete_saved(name: &str) -> Result<PathBuf, String> {
     let library = load_library()?;
-    let Some(path) = saved_file(&library, name) else {
+    let Some(path) = saved_file_in(&library, Group::Saved, name) else {
         let missing = format!("no saved preset named \"{}\"", name.trim());
         return Err([vec![missing], library.errors].concat().join("\n"));
     };
@@ -334,8 +504,23 @@ mod tests {
 
     #[test]
     fn library_has_no_easyeffects_group() {
-        assert_eq!(Group::ALL.len(), 2);
+        assert_eq!(Group::ALL.len(), 4);
         assert!(!Group::ALL.iter().any(|g| g.title().eq_ignore_ascii_case("easyeffects")));
+    }
+
+    #[test]
+    fn subjective_listening_packs_are_separate_and_parse() {
+        let entries = listening_entries();
+        assert_eq!(entries.len(), LISTENING.len());
+        assert!(entries.len() >= 4);
+        for e in &entries {
+            assert_eq!(e.group, Group::Listening);
+            assert!(e.group.is_subjective());
+            assert!(e.group.is_installable());
+            assert_eq!(e.preset.bands.len(), BANDS, "{}", e.preset.name);
+            assert!(e.preset.preamp < 0.0, "{}", e.preset.name);
+            assert!(e.preset.bands.iter().any(|b| b.gain.abs() > 0.1));
+        }
     }
 
     #[test]

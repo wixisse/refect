@@ -24,11 +24,12 @@ export interface App {
   mute: boolean;
 }
 
-/** A preset in My presets, or an installed AutoEQ one. */
+/** A preset in My presets, Community, or an installed AutoEQ or Listening one. */
 export interface Listed {
   index: number;
   name: string;
-  group_key: "saved" | "autoeq";
+  group_key: "saved" | "autoeq" | "listening" | "community";
+  subjective: boolean;
   active: boolean;
   modified: boolean;
   /** Its file; bundled presets have none. */
@@ -42,7 +43,7 @@ export interface Listed {
 
 /** Which presets the sidebar lists, and how. */
 export interface PresetList {
-  filter: "all" | "in-use" | "mine" | "autoeq";
+  filter: "all" | "in-use" | "mine" | "community" | "autoeq" | "listening";
   sort: "library" | "name" | "preamp";
   compact: boolean;
 }
@@ -56,6 +57,7 @@ export interface Look {
   text_size: string;
   user_scale: number;
   corner: string;
+  app_style: "default" | "pixel";
   show_grid: boolean;
   show_preamp: boolean;
   fill_curve: boolean;
@@ -72,6 +74,7 @@ export interface Appearance {
   theme_pack: string;
   theme_pack_name: string;
   font: string;
+  app_style: Look["app_style"];
   text_scale: number;
   user_scale: number;
   colors: Record<"page" | "panel" | "panel_hi" | "border" | "text" | "faint" | "accent" | "ink" | "ok" | "err", string>;

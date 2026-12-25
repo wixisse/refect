@@ -12,8 +12,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 /// The settings that only change how the window looks.
-const LOOK: [&str; 14] = [
-    "theme", "theme_pack", "accent", "font", "text_size", "user_scale", "corner", "show_grid", "show_preamp", "fill_curve", "show_spectrum",
+const LOOK: [&str; 15] = [
+    "theme", "theme_pack", "accent", "font", "text_size", "user_scale", "corner", "app_style", "show_grid", "show_preamp", "fill_curve", "show_spectrum",
     "viz", "sidebar_animation", "sidebar_pinned",
 ];
 
@@ -159,6 +159,7 @@ pub fn status(s: &Session) -> Value {
             "name": e.preset.name,
             "group": e.group.title(),
             "group_key": e.group.key(),
+            "subjective": e.group.is_subjective(),
             "file": e.file(),
             "catalog_id": e.catalog_id,
             "preamp": e.preset.preamp,
@@ -167,9 +168,8 @@ pub fn status(s: &Session) -> Value {
             "modified": state.is_modified(i),
         })
     });
-    let shown: Vec<usize> = [Group::Saved, Group::AutoEq].iter().flat_map(|&group| state.listed(group, "")).collect();
-    let filters = [PresetFilter::All, PresetFilter::InUse, PresetFilter::Mine, PresetFilter::AutoEq];
-    let counts: Vec<usize> = filters.iter().map(|&filter| state.filter_count(filter)).collect();
+    let shown: Vec<usize> = Group::ALL.iter().flat_map(|&group| state.listed(group, "")).collect();
+    let counts: Vec<usize> = PresetFilter::ALL.iter().map(|&filter| state.filter_count(filter)).collect();
     json!({
         "engine": engine,
         "error": s.problem(),
@@ -208,9 +208,17 @@ pub fn status(s: &Session) -> Value {
 
 fn catalog(s: &Session) -> Value {
     let state = &s.state;
-    let bundled = state.entries().iter().enumerate().filter(|(_, e)| e.group == Group::AutoEq);
+    let bundled = state.entries().iter().enumerate().filter(|(_, e)| e.group.is_installable());
     let presets = bundled.map(|(i, e)| {
-        json!({"index": i, "name": e.preset.name, "installed": state.is_installed(e), "modified": state.is_modified(i)})
+        json!({
+            "index": i,
+            "name": e.preset.name,
+            "group": e.group.title(),
+            "group_key": e.group.key(),
+            "subjective": e.group.is_subjective(),
+            "installed": state.is_installed(e),
+            "modified": state.is_modified(i),
+        })
     });
     json!({"presets": presets.collect::<Vec<_>>()})
 }
@@ -328,7 +336,7 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
     match name {
         "install" | "uninstall" | "remove" => {
             let query = text("name");
-            let i = find(s.state.entries(), query, |e| e.group == Group::AutoEq)?
+            let i = find(s.state.entries(), query, |e| e.group.is_installable())?
                 .ok_or_else(|| format!("no bundled preset matching \"{query}\""))?;
             let target = s.state.entries()[i].preset.name.clone();
             s.state.set_installed(&target, name == "install")
@@ -364,6 +372,17 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
                 None => find(s.state.entries(), query, saved)?.ok_or_else(|| format!("no saved preset named \"{query}\""))?,
             };
             s.state.delete(i)
+        }
+        "remove-community" => {
+            s.state.reread()?;
+            let query = text("name");
+            let community = |e: &Entry| e.group == Group::Community;
+            let i = match chosen(s, command, community) {
+                Some(i) => i?,
+                None => find(s.state.entries(), query, |e| community(e) && e.preset.name.eq_ignore_ascii_case(query))?
+                    .ok_or_else(|| format!("no Community preset named \"{query}\""))?,
+            };
+            s.state.remove_community(i)
         }
         "select" => {
             let i = chosen(s, command, |e| s.state.is_installed(e)).unwrap_or_else(|| find_installed(s, text("name")))?;
@@ -412,7 +431,7 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
         }
         "band" => edit_band(s, command),
         "save" => match text("name") {
-            "" if s.state.current().is_some_and(|i| s.state.entries()[i].group == Group::Saved) => s.state.save_changes(),
+            "" if s.state.current().is_some() => s.state.save_changes(),
             "" => Err("a name is required to save a new preset".into()),
             given => s.state.save_as(given),
         },

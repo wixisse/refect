@@ -30,6 +30,7 @@ const FONTS: Choice[] = [["sans", copy.fontSans], ["mono", copy.fontMono]];
 const OTHER_FONTS: Choice[] = [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
 const SIZES: Choice[] = [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
 const CORNERS: Choice[] = [["sharp", copy.cornerSharp], ["default", copy.cornerDefault], ["round", copy.cornerRound]];
+const APP_STYLES: Choice[] = [["default", copy.appStyleDefault], ["pixel", copy.appStylePixel]];
 const STYLES: Choice[] = [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror]];
 
 function Section(props: { title: string; children?: JSX.Element }) {
@@ -133,6 +134,7 @@ function AppearanceSettings(props: { look: Look; status: Status }) {
         <Accent status={props.status} />
         <Choose label={copy.font} choices={fonts()} value={props.look.font} onChoose={(font) => setLook({ font })} />
         <Choose label={copy.textSize} choices={SIZES} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
+        <Choose label={copy.appStyle} choices={APP_STYLES} value={props.look.app_style} onChoose={(app_style) => setLook({ app_style: app_style as Look["app_style"] })} />
         <Toggle label={copy.sidebarAnimation} on={props.look.sidebar_animation} onChange={(sidebar_animation) => setLook({ sidebar_animation })} />
         {platform.os === "linux" && <Choose label={copy.corner} choices={CORNERS} value={props.look.corner} onChoose={(corner) => setLook({ corner })} />}
       </View>

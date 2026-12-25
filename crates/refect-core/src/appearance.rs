@@ -246,6 +246,7 @@ pub fn data(settings: &Settings, omarchy: Option<&Omarchy>, around: Surroundings
         "theme_pack_name": pack.map_or("Default", |p| p.name),
         "accent_choice": settings.accent,
         "corner": settings.corner,
+        "app_style": settings.app_style,
         "corner_factor": corner_factor,
         "font": settings.font,
         "text_size": settings.text_size,

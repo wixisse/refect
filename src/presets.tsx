@@ -31,6 +31,14 @@ type Row = { key: string; group: GroupKey; title: string; count: number; collaps
 
 type GroupKey = (typeof GROUPS)[number];
 
+/** One theme hue per group, from the appearance JSON; the tags that say what a group holds. */
+const GROUP_TINT: Record<GroupKey, keyof Status["appearance"]["colors"]> = {
+  autoeq: "accent",
+  listening: "ok",
+  community: "tint1",
+  saved: "tint2",
+};
+
 const GROUPS = ["autoeq", "listening", "community", "saved"] as const;
 
 function rowsOf({ library: installed, preset_list }: Status, query: string, collapsed: ReadonlySet<string>): Row[] {
@@ -236,17 +244,18 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                       <View
                         role="button"
                         accessibilityLabel={now.title}
-                        class="pt-6 pb-3 h-8 flex-row items-center gap-2 rounded-lg px-2 -mx-2 hover:bg-muted focus-visible:bg-muted"
+                        class="pt-6 pb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2 hover:bg-muted focus-visible:bg-muted"
                         onPress={() => toggleGroup(now.group)}
                       >
-                        <Text class="flex-1 text-xs font-semibold text-muted-foreground truncate">{now.title}</Text>
+                        <View class="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: props.status.appearance.colors[GROUP_TINT[now.group]] }} />
+                        <Text class="flex-1 text-sm font-semibold text-foreground truncate">{now.title}</Text>
                         <Text class="text-xs text-muted-foreground tabular-nums">{now.count}</Text>
                         <View class={now.collapsed ? "-rotate-90" : ""}>
                           <Icon glyph="chevronDown" variant="muted" size="small" />
                         </View>
                       </View>
                     ) : (
-                      <Text class="pt-6 pb-3 text-xs text-muted-foreground">{now.title}</Text>
+                      <Text class="pt-6 pb-3 text-sm font-medium text-muted-foreground">{now.title}</Text>
                     )
                   ) : (
                     <PresetRow preset={now.preset} compact={props.status.preset_list.compact} onOpen={props.onOpen} onDelete={() => deleting.set(now.preset)} />
@@ -316,9 +325,9 @@ export function PresetActions(props: { status: Status; narrow: boolean }) {
               </View>
             }
           >
-            {props.status.preset.modified && <ActionItem label={copy.revert} onSelect={() => actOnOpen("revert")} />}
-            <ActionItem label={copy.saveCopy} onSelect={saveCopy} />
-            <ActionItem label={copy.exportFile} onSelect={exportOpen} />
+            {props.status.preset.modified && <ActionItem label={copy.revert} glyph="undo" onSelect={() => actOnOpen("revert")} />}
+            <ActionItem label={copy.saveCopy} glyph="copy" onSelect={saveCopy} />
+            <ActionItem label={copy.exportFile} glyph="download" onSelect={exportOpen} />
           </Dropdown>
         </View>
       ) : (

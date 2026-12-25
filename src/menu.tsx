@@ -14,7 +14,6 @@ const STRIDE = 6;
 /** An item with the space around it, so that the pointer is on some item wherever it is in a menu. */
 const ITEM = "group p-1";
 const ROW = "h-10 flex-row items-center gap-3 px-3 rounded-lg group-hover:bg-muted group-focus:bg-muted";
-
 interface Point {
   x: number;
   y: number;
@@ -156,10 +155,11 @@ export function CheckItem(props: { label: string; checked: boolean; count?: numb
   );
 }
 
-export function ActionItem(props: { label: string; onSelect: () => void }) {
+export function ActionItem(props: { label: string; glyph?: "copy" | "download" | "undo" | "trash"; onSelect: () => void }) {
   return (
     <MenuItem class={ITEM} accessibilityLabel={props.label} onSelect={props.onSelect}>
       <View class={ROW}>
+        {props.glyph && <Icon glyph={props.glyph} variant="muted" size="small" />}
         <Text class="flex-1 text-sm text-foreground truncate">{props.label}</Text>
       </View>
     </MenuItem>
@@ -173,7 +173,7 @@ export function Dropdown(props: { trigger: JSX.Element; align?: "start" | "end";
       placement="bottom"
       align={props.align}
       offset={6}
-      popupClass="min-w-[216px] rounded-xl bg-popover border border-border transition duration-150 ease-out"
+      popupClass="min-w-[216px] rounded-xl bg-popover border border-border shadow-lg transition duration-150 ease-out"
       popupStartingClass="opacity-0 -translate-y-1"
       popupEndingClass="opacity-0"
       trigger={props.trigger}

@@ -35,6 +35,9 @@ pub struct Palette {
     pub ok: Color,
     pub warn: Color,
     pub err: Color,
+    /// Two further hues the theme brings, for tagging the preset groups.
+    pub tint1: Color,
+    pub tint2: Color,
 }
 
 fn accent_color(accent: Accent, dark: bool) -> Color {
@@ -76,6 +79,8 @@ fn builtin(accent: Accent, dark: bool) -> Palette {
             ok: oklch(0.75, 0.145, 155.0),
             warn: oklch(0.80, 0.13, 85.0),
             err: oklch(0.68, 0.19, 25.0),
+            tint1: oklch(0.76, 0.12, 215.0),
+            tint2: oklch(0.74, 0.14, 330.0),
         }
     } else {
         let text = oklch(0.235, 0.012, 70.0);
@@ -101,6 +106,8 @@ fn builtin(accent: Accent, dark: bool) -> Palette {
             ok: oklch(0.60, 0.14, 155.0),
             warn: oklch(0.67, 0.13, 78.0),
             err: oklch(0.56, 0.19, 25.0),
+            tint1: oklch(0.58, 0.10, 215.0),
+            tint2: oklch(0.55, 0.13, 330.0),
         }
     }
 }
@@ -130,6 +137,8 @@ fn from_omarchy(o: &Omarchy) -> Palette {
         ok: o.ok,
         warn: o.warn,
         err: o.err,
+        tint1: o.warn,
+        tint2: o.ok,
     }
 }
 
@@ -173,6 +182,8 @@ fn from_pack(pack: &ThemePack, dark: bool) -> Palette {
         ok: color(src.ok),
         warn: color(src.warn),
         err: color(src.err),
+        tint1: or(src.tint1, accent),
+        tint2: or(src.tint2, text),
     }
 }
 
@@ -280,6 +291,8 @@ pub fn data(settings: &Settings, omarchy: Option<&Omarchy>, around: Surroundings
             "ok": c.ok.qml(),
             "warn": c.warn.qml(),
             "err": c.err.qml(),
+            "tint1": c.tint1.qml(),
+            "tint2": c.tint2.qml(),
             "ink": ink.qml(),
         }
     })

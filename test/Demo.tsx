@@ -1,7 +1,7 @@
 import "../Main";
 import { actual } from "../src/session";
 
-const LIGHT = { page: "#ffffffff", panel: "#fff8f8f8", panel_hi: "#ffefefef", border: "#24171717", text: "#ff171717", faint: "#ff828282", accent: "#ff006ae6", ink: "#fffcfdff", ok: "#ff0b751b", err: "#ffc4252b" };
+const LIGHT = { page: "#ffffffff", panel: "#fff8f8f8", panel_hi: "#ffefefef", border: "#24171717", text: "#ff171717", faint: "#ff828282", accent: "#ff006ae6", ink: "#fffcfdff", ok: "#ff0b751b", tint1: "#ff3d9be0", tint2: "#ffb03de0", err: "#ffc4252b" };
 
 const FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const GAINS = [6, 4.5, 2, -1.5, -3, -1, 1.5, 3.5, 5, 2.5];

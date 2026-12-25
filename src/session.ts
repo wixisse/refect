@@ -78,7 +78,7 @@ export interface Appearance {
   corner: string;
   text_scale: number;
   user_scale: number;
-  colors: Record<"page" | "panel" | "panel_hi" | "border" | "text" | "faint" | "accent" | "ink" | "ok" | "err", string>;
+  colors: Record<"page" | "panel" | "panel_hi" | "border" | "text" | "faint" | "accent" | "ink" | "ok" | "err" | "tint1" | "tint2", string>;
 }
 
 /** The A/B comparison's state while it is on: which slot plays, and how the engine matches them. */

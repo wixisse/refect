@@ -324,6 +324,22 @@ test("the sidebar finds a group by its name and reverts a preset that is not ope
   expect(sent).toEqual([{ cmd: "revert", name: "Sony WH-1000XM4", file: null, catalog_id: null }]);
 });
 
+test("a folded group keeps its presets out of the sidebar until it is opened again", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.waitFor("Sony WH-1000XM4");
+  await app.press("AutoEQ");
+  await new Promise((done) => setTimeout(done, 200));
+  expect(app.shows("Sony WH-1000XM4")).toBe(false);
+  expect(app.shows("Late Night")).toBe(true);
+  await app.press("AutoEQ");
+  await new Promise((done) => setTimeout(done, 200));
+  expect(app.shows("Sony WH-1000XM4")).toBe(true);
+  // A search shows the matches of every group, folded or not.
+  await app.type("label:Search presets", "sony");
+  await app.waitFor("Sony WH-1000XM4");
+});
+
 test("a new preset starts simple and keeps its name through the library", async () => {
   const sent: Command[] = [];
   const app = await open("./test/New.tsx", { ...wide, modules: presets(sent) });

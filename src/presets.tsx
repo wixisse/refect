@@ -27,7 +27,7 @@ const act = (cmd: "select" | "revert" | "delete" | "remove-community", { name, f
 /** Acts on the open preset, or not at all once another is open. */
 const actOnOpen = (cmd: "save" | "revert", name?: string) => command(`${cmd}-${opened()}`, { cmd, name, opened: opened() });
 
-type Row = { key: string; group: GroupKey; title: string; count: number; collapsed: boolean } | { key: string; preset: Listed };
+type Row = { key: string; group: GroupKey; title: string; count: number } | { key: string; preset: Listed };
 
 type GroupKey = (typeof GROUPS)[number];
 
@@ -46,16 +46,14 @@ const veil = (color: string, alpha: string) => css(color, alpha);
 
 const GROUPS = ["autoeq", "listening", "community", "saved"] as const;
 
-function rowsOf({ library: installed, preset_list }: Status, query: string, collapsed: ReadonlySet<string>): Row[] {
+function rowsOf({ library: installed, preset_list }: Status, query: string): Row[] {
   const wanted = query.trim().toLowerCase();
   const library = preset_list.shown.flatMap((index) => installed.find((preset) => preset.index === index) ?? []);
-  const header = (group: GroupKey, count: number, folded: boolean): Row => ({ key: group, group, title: copy[group], count, collapsed: folded });
+  const header = (group: GroupKey, count: number): Row => ({ key: group, group, title: copy[group], count });
   return GROUPS.flatMap((group): Row[] => {
     const found = library.filter((preset) => preset.group_key === group && [preset.name, copy[group]].some((text) => text.toLowerCase().includes(wanted)));
     if (!found.length) return [];
-    // While a search is on every match shows; otherwise a group folded up leaves only its header.
-    if (wanted === "" && collapsed.has(group)) return [header(group, found.length, true)];
-    return [header(group, found.length, false), ...found.map((preset): Row => ({ key: preset.file ?? preset.name, preset }))];
+    return [header(group, found.length), ...found.map((preset): Row => ({ key: preset.file ?? preset.name, preset }))];
   });
 }
 
@@ -164,16 +162,8 @@ export function DeleteDialog() {
 /** The user's presets, and the way to more of them. */
 export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () => void; onSettings: () => void; onOpen: () => void; onHide: () => void; onEscape: () => void }) {
   const query = signal("");
-  /** Which groups are folded up while browsing; a search opens everything. */
-  const collapsed = signal(new Set<GroupKey>());
-  const toggleGroup = (group: GroupKey) => {
-    const next = new Set(untracked(collapsed));
-    if (next.has(group)) next.delete(group);
-    else next.add(group);
-    collapsed.set(next);
-  };
   /** Rows stay as they are, under the pointer too, until one of them changes. */
-  const rows = computed(() => JSON.stringify(rowsOf(props.status, query(), collapsed())));
+  const rows = computed(() => JSON.stringify(rowsOf(props.status, query())));
   /** The row under the pointer, by its key: the row may be drawn anew there. */
   const pointed = signal<string | null>(null);
   const leave = (key: string) => {
@@ -249,25 +239,17 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                       (() => {
                         const tint = props.status.appearance.colors[GROUP_TINT[now.group]];
                         return (
-                      <View
-                        role="button"
-                        accessibilityLabel={now.title}
-                        class="mt-6 mb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2"
-                        style={{ backgroundColor: veil(tint, now.collapsed ? "1e" : "30") }}
-                        hoverStyle={{ backgroundColor: veil(tint, "4b") }}
-                        focusStyle={{ backgroundColor: veil(tint, "4b") }}
-                        onPress={() => toggleGroup(now.group)}
-                      >
-                        <Text class="flex-1 text-sm font-semibold truncate" style={{ color: css(tint) }}>
-                          {now.title}
-                        </Text>
-                        <Text class="text-xs tabular-nums shrink-0" style={{ color: veil(tint, "b4") }}>
-                          {now.count}
-                        </Text>
-                        <View class={now.collapsed ? "-rotate-90" : ""}>
-                          <Icon glyph="chevronDown" variant="muted" size="small" />
-                        </View>
-                      </View>
+                          <View
+                            class="mt-6 mb-3 h-9 -mx-9 px-9 flex-row items-center gap-3"
+                            style={{ backgroundColor: veil(tint, "30") }}
+                          >
+                            <Text class="flex-1 text-sm font-semibold truncate" style={{ color: css(tint) }}>
+                              {now.title}
+                            </Text>
+                            <Text class="text-xs tabular-nums shrink-0" style={{ color: veil(tint, "b4") }}>
+                              {now.count}
+                            </Text>
+                          </View>
                         );
                       })()
                     ) : (

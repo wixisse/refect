@@ -137,8 +137,8 @@ fn from_omarchy(o: &Omarchy) -> Palette {
         ok: o.ok,
         warn: o.warn,
         err: o.err,
-        tint1: o.warn,
-        tint2: o.ok,
+        tint1: oklch(if dark { 0.78 } else { 0.58 }, 0.11, 200.0),
+        tint2: oklch(if dark { 0.76 } else { 0.56 }, 0.12, 330.0),
     }
 }
 

@@ -35,9 +35,14 @@ type GroupKey = (typeof GROUPS)[number];
 const GROUP_TINT: Record<GroupKey, keyof Status["appearance"]["colors"]> = {
   autoeq: "accent",
   listening: "ok",
-  community: "tint1",
-  saved: "tint2",
+  community: "warn",
+  saved: "tint1",
 };
+
+/** The window's colours arrive as QML `#aarrggbb`; CSS wants `#rrggbbaa`. */
+const css = (color: string, alpha = "ff") => `#${color.slice(3)}${alpha}`;
+/** Tints a theme colour down to a veil for chips and quiet text. */
+const veil = (color: string, alpha: string) => css(color, alpha);
 
 const GROUPS = ["autoeq", "listening", "community", "saved"] as const;
 
@@ -241,19 +246,30 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
                 {[JSON.parse(shown()) as Row].map((now) =>
                   "title" in now ? (
                     untracked(query) === "" ? (
+                      (() => {
+                        const tint = props.status.appearance.colors[GROUP_TINT[now.group]];
+                        return (
                       <View
                         role="button"
                         accessibilityLabel={now.title}
-                        class="pt-6 pb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2 hover:bg-muted focus-visible:bg-muted"
+                        class="pt-6 pb-3 h-9 flex-row items-center gap-3 rounded-lg px-2 -mx-2"
+                        style={{ backgroundColor: veil(tint, now.collapsed ? "1e" : "30") }}
+                        hoverStyle={{ backgroundColor: veil(tint, "4b") }}
+                        focusStyle={{ backgroundColor: veil(tint, "4b") }}
                         onPress={() => toggleGroup(now.group)}
                       >
-                        <View class="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: props.status.appearance.colors[GROUP_TINT[now.group]] }} />
-                        <Text class="flex-1 text-sm font-semibold text-foreground truncate">{now.title}</Text>
-                        <Text class="text-xs text-muted-foreground tabular-nums">{now.count}</Text>
+                        <Text class="flex-1 text-sm font-semibold truncate" style={{ color: css(tint) }}>
+                          {now.title}
+                        </Text>
+                        <Text class="text-xs tabular-nums shrink-0" style={{ color: veil(tint, "b4") }}>
+                          {now.count}
+                        </Text>
                         <View class={now.collapsed ? "-rotate-90" : ""}>
                           <Icon glyph="chevronDown" variant="muted" size="small" />
                         </View>
                       </View>
+                        );
+                      })()
                     ) : (
                       <Text class="pt-6 pb-3 text-sm font-medium text-muted-foreground">{now.title}</Text>
                     )

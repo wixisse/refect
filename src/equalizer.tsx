@@ -1,16 +1,18 @@
-import { computed, effect, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
+import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
+import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
-import { DropdownMenu, Fader, Icon, IconButton, Knob, VolumeControl } from "ely/ui";
+import { Button } from "ely/ui";
+import { DropdownMenu, Fader, Icon, IconButton, Knob, SegmentedControl, VolumeControl } from "ely/ui";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { Library } from "./library";
 import { CheckItem, Dropdown } from "./menu";
 import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, editBand, failuresOf, refused, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status } from "./session";
+import { appKey, editBand, failuresOf, refused, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status } from "./session";
 import type { App, Band, Output, Status } from "./session";
 import { Settings } from "./settings";
-import { drawer, page, show } from "./window";
+import { drawer, deleting, page, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
 
 /** The least room, in points, that the faders and the dials fit in side by side, and the curve and the apps. */
@@ -20,12 +22,46 @@ const GAIN = 24;
 const LOG_LOW = Math.log10(20);
 const LOG_HIGH = Math.log10(20000);
 
-function Dial(props: { label: string; value: number; min: number; max: number; step: number; shown: string; onChange: (value: number) => void }) {
+/** The value a wheel notch asks for: a wheel notch counts one, a touchpad counts by points. */
+function wheelTurns(e: { delta: { x: number; y: number }; deltaMode: "points" | "lines" }): number {
+  return (e.deltaMode === "lines" ? e.delta.y : e.delta.y / 24) + e.delta.x / 24;
+}
+
+/** The value a wheel over a control asks for, counted from `value` in `step` turns. */
+function wheeled(value: number, step: number, e: Parameters<NonNullable<ViewProps["onWheel"]>>[0]): number {
+  return value - wheelTurns(e) * step;
+}
+
+function Dial(props: { label: string; value: number; min: number; max: number; step: number; shown: string; wheel?: number; onChange: (value: number) => void }) {
+  const notch = () => props.wheel ?? (props.step || 0.02);
   return (
-    <View class="items-center gap-3">
+    <View
+      class="items-center gap-3"
+      onWheel={(e) => {
+        const value = wheeled(props.value, notch(), e);
+        if (value >= props.min && value <= props.max && value !== props.value) props.onChange(Math.min(props.max, Math.max(props.min, value)));
+      }}
+    >
       <Knob label={props.label} value={props.value} min={props.min} max={props.max} step={props.step} onChange={(e) => props.onChange(e.value)} />
       <Text class="text-sm font-semibold text-foreground tabular-nums">{props.shown}</Text>
       <Text class="text-xs text-muted-foreground">{props.label}</Text>
+    </View>
+  );
+}
+
+/** The A/B comparison: one compact button while it is off, the two slots and a stop while it is on. */
+function AbControl(props: { status: Status }) {
+  const ab = () => props.status.ab;
+  return (
+    <View class="h-12 flex-row items-center gap-3">
+      {ab() ? (
+        <>
+          <SegmentedControl label={copy.ab} items={["A", "B"]} value={ab()!.slot} onChange={(e) => setAb({ slot: e.index === 1 ? "b" : "a" })} />
+          <IconButton glyph="close" label={copy.abStop} variant="quiet" size="small" onPress={() => setAb({ stop: true })} />
+        </>
+      ) : (
+        <Button label={copy.ab} variant="outline" size="small" onPress={() => setAb({ active: true })} />
+      )}
     </View>
   );
 }
@@ -63,6 +99,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
       <View class={props.narrow ? "w-40 shrink-0" : "w-56"}>
         <BypassToggle name="Refect" checked={!props.status.bypass} onChange={(e) => setBypass(!e.active)} />
       </View>
+      <AbControl status={props.status} />
     </View>
   );
   return (
@@ -99,23 +136,30 @@ function Volume(props: { app: App; onStale: () => void }) {
     if (settled(key) && (base() ? pressed() || !props.app.mute : pressed() !== props.app.mute)) queueMicrotask(props.onStale);
   });
   return (
-    <VolumeControl
-      label={copy.appVolume(props.app.name)}
-      value={level()}
-      mute={names()[base() ? 1 : 0]}
-      unmute={names()[base() ? 0 : 1]}
-      size="small"
-      onChange={(e) => {
-        const muted = untracked(() => base() !== pressed());
-        setApp(props.app.id, muted ? { volume: e.value, mute: false } : { volume: e.value });
-        base.set(false);
-        pressed.set(false);
+    <View
+      onWheel={(e) => {
+        const volume = Math.round(wheeled(level(), 0.05, e) * 100) / 100;
+        if (volume >= 0 && volume <= 1 && volume !== level()) setApp(props.app.id, untracked(base) ? { volume, mute: false } : { volume });
       }}
-      onMute={(e) => {
-        setApp(props.app.id, { mute: untracked(base) !== e.muted });
-        pressed.set(e.muted);
-      }}
-    />
+    >
+      <VolumeControl
+        label={copy.appVolume(props.app.name)}
+        value={level()}
+        mute={names()[base() ? 1 : 0]}
+        unmute={names()[base() ? 0 : 1]}
+        size="small"
+        onChange={(e) => {
+          const muted = untracked(() => base() !== pressed());
+          setApp(props.app.id, muted ? { volume: e.value, mute: false } : { volume: e.value });
+          base.set(false);
+          pressed.set(false);
+        }}
+        onMute={(e) => {
+          setApp(props.app.id, { mute: untracked(base) !== e.muted });
+          pressed.set(e.muted);
+        }}
+      />
+    </View>
   );
 }
 
@@ -124,8 +168,8 @@ function AppVolume(props: { app: App }) {
   const failures = failuresOf(appKey(untracked(() => props.app.id)));
   const renew = () => stale.set(untracked(stale) + 1);
   return (
-    <View class="gap-2">
-      <Text class="text-sm text-foreground truncate">{props.app.name}</Text>
+    <View class="gap-1">
+      <Text class="text-xs text-muted-foreground truncate">{props.app.name}</Text>
       {[[stale(), failures()]].map(() => <Volume app={props.app} onStale={renew} />)}
     </View>
   );
@@ -142,6 +186,7 @@ function Apps(props: { status: Status; beside: boolean }) {
         class={beside ? "flex-1" : ""}
         viewport={beside ? "own" : "parent"}
         contentClass="gap-6"
+        fadingEdgeLength={24}
         each={JSON.parse(ids()) as number[]}
         keyExtractor={String}
         empty={<Text class="text-sm text-muted-foreground">{copy.appsEmpty}</Text>}
@@ -164,7 +209,17 @@ function Apps(props: { status: Status; beside: boolean }) {
 
 function BandFader(props: { band: Band; selected: boolean; onSelect: () => void }) {
   return (
-    <View class="items-center gap-3">
+    <View
+      class="items-center gap-3"
+      onWheel={(e) => {
+        if (props.band.kind_key === "off") return;
+        const gain = Math.round(wheeled(props.band.gain, 0.5, e) * 10) / 10;
+        if (gain >= -GAIN && gain <= GAIN && gain !== props.band.gain) {
+          props.onSelect();
+          editBand(props.band.index, { gain });
+        }
+      }}
+    >
       <Fader
         label={copy.bandGain(props.band.index, hertz(props.band.freq))}
         value={props.band.gain}
@@ -188,7 +243,7 @@ function Controls(props: { status: Status; oneRow: boolean; selected: number; on
   const bands = () => props.status.preset.bands;
   const band = () => bands()[props.selected - 1];
   const count = computed(() => bands().length);
-  const preamp = () => <Dial label={copy.preamp} value={props.status.preset.preamp} min={-GAIN} max={GAIN} step={0.1} shown={signed(props.status.preset.preamp)} onChange={setPreamp} />;
+  const preamp = () => <Dial label={copy.preamp} value={props.status.preset.preamp} min={-GAIN} max={GAIN} step={0.1} wheel={0.5} shown={signed(props.status.preset.preamp)} onChange={(v) => setPreamp(Math.round(v * 10) / 10)} />;
   return (
     <View class={props.oneRow ? "flex-row items-end justify-between gap-9" : "gap-9"}>
       {props.oneRow && preamp()}
@@ -209,9 +264,9 @@ function Controls(props: { status: Status; oneRow: boolean; selected: number; on
         />
         <View class={props.oneRow ? "flex-row gap-6" : "flex-row justify-between"}>
           {!props.oneRow && preamp()}
-          <Dial label={copy.frequency} value={Math.log10(band().freq)} min={LOG_LOW} max={LOG_HIGH} step={0} shown={hertz(band().freq)} onChange={(v) => editBand(props.selected, { freq: Math.round(10 ** v) })} />
-          <Dial label={copy.gain} value={band().gain} min={-GAIN} max={GAIN} step={0.1} shown={signed(band().gain)} onChange={(gain) => editBand(props.selected, { gain })} />
-          <Dial label={copy.q} value={Math.log10(band().q)} min={-1} max={Math.log10(20)} step={0} shown={band().q.toFixed(2)} onChange={(v) => editBand(props.selected, { q: Math.round(10 ** v * 100) / 100 })} />
+          <Dial label={copy.frequency} value={Math.log10(band().freq)} min={LOG_LOW} max={LOG_HIGH} step={0} wheel={0.02} shown={hertz(band().freq)} onChange={(v) => editBand(props.selected, { freq: Math.round(10 ** v) })} />
+          <Dial label={copy.gain} value={band().gain} min={-GAIN} max={GAIN} step={0.1} wheel={0.5} shown={signed(band().gain)} onChange={(gain) => editBand(props.selected, { gain: Math.round(gain * 10) / 10 })} />
+          <Dial label={copy.q} value={Math.log10(band().q)} min={-1} max={Math.log10(20)} step={0} wheel={0.04} shown={band().q.toFixed(2)} onChange={(v) => editBand(props.selected, { q: Math.round(10 ** v * 100) / 100 })} />
         </View>
       </View>
     </View>
@@ -239,7 +294,7 @@ export function EqualizerScreen() {
     if (!narrow()) queueMicrotask(() => drawer.set(false));
   });
   const sidebar = (drawn: boolean) => (
-    <Sidebar status={now()} drawn={drawn} onBrowse={() => show("library")} onSettings={() => show("settings")} onOpen={home} onHide={() => (drawn ? drawer.set(false) : pin(false))} />
+    <Sidebar status={now()} drawn={drawn} onBrowse={() => show("library")} onSettings={() => show("settings")} onOpen={home} onHide={() => (drawn ? drawer.set(false) : pin(false))} onEscape={goBack} />
   );
   const creating = computed(() => status()?.creating === true);
   /** A new preset is only named and given a start until the user asks for its bands. */
@@ -250,6 +305,13 @@ export function EqualizerScreen() {
   const ready = computed(() => status() !== null);
   const now = () => status()!;
   const problems = computed(() => [...new Set([status()?.error, ...Object.values(refused())])].filter(Boolean).join("\n"));
+  /** Escape backs out of whatever is over the equalizer: the drawer first, then the other pages. */
+  const goBack = () => {
+    if (untracked(deleting) !== null || untracked(creating)) return;
+    if (untracked(drawer)) drawer.set(false);
+    else if (untracked(page) !== "equalizer") show("equalizer");
+  };
+  effect(() => cleanup(keymap.bind("escape", goBack, { when: "always" })));
   return (
     <View class="flex-1">
       {ready() ? (

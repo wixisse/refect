@@ -38,6 +38,8 @@ Live control (talks to the running Refect):
   output next                    Cycle to the next hardware output
   output auto [on|off]           Follow the system default output automatically
   apps                           List application audio streams
+  ab [a|b|on|off|toggle]         Run an A/B comparison of two versions of the open preset
+  ab --match on|off              Match the loudness of the two A/B slots
   app-mute <id> [on|off]         Mute/unmute (toggle without argument)
   app-volume <id> <percent>      Set an app's volume (0..100)
   save [name]                    Save the current working copy as a My preset
@@ -273,6 +275,14 @@ fn status_detail(status: &Value) -> String {
                 muted
             ));
         }
+    }
+    if let Some(ab) = status["ab"].as_object() {
+        out.push_str(&format!(
+            "\n\nA/B     slot {} · match {} · trim {}",
+            if ab["slot"].as_u64() == Some(1) { "B" } else { "A" },
+            if ab["match"].as_bool().unwrap_or(true) { "on" } else { "off" },
+            fmt_db(ab["trim_db"].as_f64().unwrap_or(0.0))
+        ));
     }
     out
 }
@@ -815,6 +825,40 @@ fn main() {
                 emit(json_mode, Err("usage: refect-cli output <name|label|index|next|auto [on|off]>".into()));
             }
             rpc(json!({"cmd": "output", "name": query.trim()})).map(|s| (s.clone(), status_summary(&s)))
+        }
+        "ab" => {
+            let mut cmd = json!({"cmd": "ab"});
+            let mut i = 0;
+            while i < rest.len() {
+                match rest[i].as_str() {
+                    "a" | "A" => {
+                        cmd["slot"] = json!("a");
+                        i += 1;
+                    }
+                    "b" | "B" => {
+                        cmd["slot"] = json!("b");
+                        i += 1;
+                    }
+                    "on" | "start" | "true" => {
+                        cmd["active"] = json!(true);
+                        i += 1;
+                    }
+                    "off" | "stop" | "false" => {
+                        cmd["stop"] = json!(true);
+                        i += 1;
+                    }
+                    "toggle" => {
+                        i += 1;
+                    }
+                    "--match" => {
+                        let on = parse_bool_arg(rest.get(i + 1))?.ok_or("--match needs on or off")?;
+                        cmd["match"] = json!(on);
+                        i += 2;
+                    }
+                    other => return Err(format!("unknown ab option \"{other}\"")),
+                }
+            }
+            rpc(cmd).map(|s| (s.clone(), status_summary(&s)))
         }
         "apps" => rpc(json!({"cmd": "status"})).map(|s| {
             let apps = s["apps"].as_array().cloned().unwrap_or_default();

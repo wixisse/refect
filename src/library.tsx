@@ -130,10 +130,11 @@ export function Library(props: { status: Status; onBack: () => void }) {
         <Text class="flex-1 text-4xl leading-[48px] font-bold text-foreground">{copy.library}</Text>
         <Button label={copy.back} variant="quiet" onPress={props.onBack} />
       </View>
-      <Search large label={copy.searchLibrary} value={query()} onChange={search} />
+      <Search large label={copy.searchLibrary} value={query()} onChange={search} onEscape={props.onBack} />
       <View class="flex-1">
         <List
           class="flex-1"
+          fadingEdgeLength={24}
           each={rows()}
           keyExtractor={(row) => row.key}
           empty={<Text class="text-sm text-muted-foreground">{loading() ? "" : copy.noMatches}</Text>}

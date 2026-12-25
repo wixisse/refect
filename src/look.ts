@@ -51,6 +51,12 @@ function tokensOf({ dark, font, app_style, colors }: Appearance) {
 }
 
 /** Keeps the window in the look the session resolves, whoever changes it. */
+/** The window's corner roundness: the Pixel look squares everything off, then the chosen corner. */
+function cornerRadius(look: Appearance): string {
+  if (look.app_style === "pixel" || look.corner === "sharp") return "0px";
+  return look.corner === "round" ? "18px" : "12px";
+}
+
 export function followLook() {
   const latest = computed(() => JSON.stringify(status()?.appearance ?? null));
   effect(() => {
@@ -59,8 +65,7 @@ export function followLook() {
     untracked(() => {
       try {
         const tokens = tokensOf(look);
-        const radius = look.app_style === "pixel" ? "0px" : "12px";
-        setTheme({ cssVars: { theme: { radius, "font-mono": "ELY Mono", "font-dot": "Doto" }, light: tokens, dark: tokens } });
+        setTheme({ cssVars: { theme: { radius: cornerRadius(look), "font-mono": "ELY Mono", "font-dot": "Doto" }, light: tokens, dark: tokens } });
         setColorScheme(look.theme === "system" ? "system" : look.dark ? "dark" : "light");
         const scale = look.text_scale * look.user_scale;
         setFontScale(scale === 1 ? "system" : scale);

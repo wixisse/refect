@@ -7,7 +7,7 @@ use crate::presets::{
 use crate::paths::write_atomic;
 use crate::settings::{PresetFilter, PresetSort, Settings};
 use refect_dsp::preset::to_easyeffects;
-use refect_dsp::{Band, BandKind, Preset, SAMPLE_RATE, response};
+use refect_dsp::{Band, BandKind, Preset, SAMPLE_RATE, loudness_db, response};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -52,6 +52,17 @@ impl Origin {
     }
 }
 
+/// The state of a running A/B comparison.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ab {
+    /// Which slot plays: 0 is A, 1 is B.
+    pub slot: usize,
+    /// Whether the engine trims B to play as loud as A.
+    pub match_on: bool,
+    /// The trim in dB the engine adds now.
+    pub trim_db: f32,
+}
+
 pub struct State {
     dir: PathBuf,
     settings: Settings,
@@ -74,6 +85,13 @@ pub struct State {
     last_kind: [BandKind; BANDS],
     bypass: bool,
     output: String,
+    /// Volume-matched A/B comparison: two working copies of the open preset, one up at a time.
+    ab_active: bool,
+    /// Which comparison slot the engine plays: 0 is A, 1 is B.
+    ab_slot: usize,
+    ab_presets: [Preset; 2],
+    /// Whether the engine trims B so both slots play equally loud.
+    ab_match: bool,
 }
 
 impl State {
@@ -104,6 +122,10 @@ impl State {
             gone: None,
             selected: loudest_band(&preset),
             last_kind: active_kinds(&preset),
+            ab_active: false,
+            ab_slot: 0,
+            ab_match: true,
+            ab_presets: [preset.clone(), preset.clone()],
             preset,
             opened: 0,
             drafts: BTreeMap::new(),
@@ -157,6 +179,88 @@ impl State {
 
     pub fn is_creating(&self) -> bool {
         self.origin.is_some()
+    }
+
+    /// Whether an A/B comparison is on, and its state when it is.
+    pub fn ab(&self) -> Option<Ab> {
+        self.ab_active.then(|| Ab {
+            slot: self.ab_slot,
+            match_on: self.ab_match,
+            trim_db: self.ab_trim_db(),
+        })
+    }
+
+    /// The preamp trim the engine adds so slot B plays as loud as A.
+    fn ab_trim_db(&self) -> f32 {
+        if !self.ab_active || !self.ab_match || self.ab_slot != 1 {
+            return 0.0;
+        }
+        let loud_a = loudness_db(&self.ab_presets[0], SAMPLE_RATE as f32);
+        let loud_b = loudness_db(&self.preset, SAMPLE_RATE as f32);
+        if loud_a.is_finite() && loud_b.is_finite() {
+            (loud_a - loud_b).clamp(-24.0, 24.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// The preset the engine plays: the open one, with the A/B match trim folded into its preamp.
+    pub fn engine_preset(&self) -> Preset {
+        let mut preset = self.preset.clone();
+        preset.preamp = (preset.preamp + self.ab_trim_db()).clamp(GAIN_RANGE.0, GAIN_RANGE.1);
+        preset
+    }
+
+    /// Starts the comparison with both slots holding the open preset, edits included.
+    pub fn start_ab(&mut self) {
+        self.ab_presets = [self.preset.clone(), self.preset.clone()];
+        self.ab_slot = 0;
+        self.ab_active = true;
+    }
+
+    /// Ends the comparison; the slot on now stays open.
+    pub fn stop_ab(&mut self) {
+        if self.ab_active {
+            self.ab_presets[self.ab_slot] = self.preset.clone();
+            self.ab_active = false;
+        }
+    }
+
+    /// Toggles between the two slots, starting the comparison with the other slot first if it is off.
+    pub fn toggle_ab(&mut self) {
+        if self.ab_active {
+            self.set_ab_slot(1 - self.ab_slot);
+        } else {
+            self.start_ab();
+        }
+    }
+
+    /// Puts `slot` up, keeping each slot's edits; starting the comparison if it is off.
+    pub fn set_ab_slot(&mut self, slot: usize) {
+        let slot = slot.min(1);
+        if !self.ab_active {
+            self.start_ab();
+            if slot == self.ab_slot {
+                return;
+            }
+        }
+        if slot != self.ab_slot {
+            self.ab_presets[self.ab_slot] = self.preset.clone();
+            self.ab_slot = slot;
+            self.swap_working(self.ab_presets[slot].clone());
+        }
+    }
+
+    /// Sets whether the engine matches the loudness of the two slots.
+    pub fn set_ab_match(&mut self, on: bool) {
+        self.ab_match = on;
+    }
+
+    /// Replaces the open preset's values, keeping its identity, drafts and `opened` as they are.
+    fn swap_working(&mut self, preset: Preset) {
+        self.preset = preset;
+        self.selected = loudest_band(&self.preset);
+        self.last_kind = active_kinds(&self.preset);
     }
 
     /// Settings and preset files that could not be read, and unsaved edits that were lost.
@@ -261,6 +365,7 @@ impl State {
         if i >= self.entries.len() {
             return;
         }
+        self.ab_active = false;
         self.leave(None);
         let draft = self.drafts.remove(&self.key(i));
         self.open_preset(Some(i), draft.unwrap_or_else(|| self.entries[i].preset.clone()));

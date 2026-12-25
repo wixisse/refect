@@ -28,6 +28,10 @@ refect-cli remove "Sennheiser HD 600"     # hide/remove AutoEQ preset from app +
 refect-cli preset "HD 600"                # select by exact or unique substring
 refect-cli rescan                         # reload preset files from disk
 refect-cli bypass on                      # compare against unprocessed sound
+refect-cli ab                             # start an A/B comparison, or toggle between the slots
+refect-cli ab a                           # put slot A up (starts the comparison, b likewise)
+refect-cli ab stop                        # end the comparison
+refect-cli ab --match off                 # play both slots at their own loudness
 refect-cli reset                          # discard edits to the selected preset
 refect-cli reset "HD 600"                 # discard edits for one preset
 refect-cli revert "HD 600"                # alias for reset on that preset

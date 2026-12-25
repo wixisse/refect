@@ -700,3 +700,41 @@ fn a_folder_that_cannot_be_listed_still_shows_what_was_saved_and_deleted() {
     assert!(s.entries().iter().all(|e| e.preset.name != "Gone"));
     assert!(s.errors().next().unwrap().starts_with("Could not read presets folder "));
 }
+
+#[test]
+fn ab_comparison_keeps_two_working_copies_and_matches_their_loudness() {
+    let mut s = State::open(folder("state-ab"));
+    open(&mut s, HD600);
+    let a = s.preset().clone();
+    assert_eq!(s.ab(), None);
+    // Starting puts the open preset in both slots; editing A leaves B at the start.
+    s.start_ab();
+    s.edit_band(0, |b| b.gain = 9.0);
+    assert_eq!(s.ab().unwrap().slot, 0);
+    // B plays as loud as A while matching: its trim follows the edit.
+    s.set_ab_slot(1);
+    assert_eq!(s.ab().unwrap().slot, 1);
+    assert!(s.ab().unwrap().trim_db > 0.0, "A got louder, so B needs a positive trim");
+    assert_eq!(s.preset(), &a, "B holds the starting values");
+    s.edit_band(1, |b| b.gain = -1.0);
+    // Back to A: its edit is still there, and B's stays behind in its slot.
+    s.set_ab_slot(0);
+    assert_eq!(s.ab().unwrap().slot, 0);
+    assert_eq!(s.preset().bands[0].gain, 9.0);
+    s.set_ab_slot(1);
+    assert_eq!(s.preset().bands[1].gain, -1.0);
+    // Opening another preset ends the comparison.
+    open(&mut s, K371);
+    assert_eq!(s.ab(), None);
+    // While B is up with matching on, the engine's preamp carries the trim; matching off does not.
+    s.start_ab();
+    s.edit_band(0, |b| b.gain = 9.0);
+    s.set_ab_slot(1);
+    assert!(s.engine_preset().preamp > s.preset().preamp);
+    s.set_ab_match(false);
+    assert_eq!(s.engine_preset().preamp, s.preset().preamp);
+    // Stopping keeps the slot that is on, and the trim goes with the comparison.
+    s.stop_ab();
+    assert_eq!(s.ab(), None);
+    assert_eq!(s.engine_preset().preamp, s.preset().preamp);
+}

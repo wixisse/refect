@@ -456,6 +456,14 @@ test("switching app style to pixel sends the setting", async () => {
   expect(sent).toEqual([{ cmd: "settings", set: { app_style: "pixel" } }]);
 });
 
+test("the title bar asks for an A/B comparison of the open preset", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
+  await app.press("A/B");
+  await new Promise((done) => setTimeout(done, 200));
+  expect(sent).toEqual([{ cmd: "ab", active: true }]);
+});
+
 test("a refused setting leaves its switch at the real value", async () => {
   const sent: string[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: answering((command) => sent.push(command)) });

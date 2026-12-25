@@ -1,13 +1,13 @@
 # Refect
 
-Refect is a desktop 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The UI is built with NSH 0.10.1 (TSX) and ELY NSH UI; the audio engine and state are Rust.
+Refect is a desktop 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The UI is built with NSH 0.11.0 (TSX) and ELY NSH UI; the audio engine and state are Rust.
 
 ![Refect equalizer](docs/images/eq.png)
 
 ## Features
 
-- 10-band parametric EQ with response curve, faders, band controls, preamp, bypass, and auto preamp
-- Live output routing and per-app volume/mute on Linux (PipeWire virtual sink `Refect`), Windows (loopback from muted default output to a second output), and macOS 14.4+ (Core Audio process tap)
+- 10-band parametric EQ with response curve, faders, band controls, preamp, bypass, auto preamp, and volume-matched A/B comparison
+- Live output routing and per-app volume/mute — one row per application, whatever streams it runs — on Linux (PipeWire virtual sink `Refect`), Windows (loopback from muted default output to a second output), and macOS 14.4+ (Core Audio process tap)
 - Preset library with bundled `AutoEQ` and `Listening` packs plus an optional online OPRA `Community` catalog of 12,594 headphone profiles loaded in batches of 100, kept separate from `My presets`
 - Per-preset drafts with revert, save changes, save copy (for read-only originals or new names), delete confirmation for `My presets`, and EasyEffects JSON export
 - Collapsible preset sidebar that becomes a floating drawer below 1100 px width, with overflow preset actions and a 480 px minimum width
@@ -96,7 +96,7 @@ Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on L
 
 ## Repository layout
 
-- `App.tsx`, `Main.tsx`, `src/` — NSH 0.10.1 desktop UI, tray, updates, and session bridge
+- `App.tsx`, `Main.tsx`, `src/` — NSH 0.11.0 desktop UI, tray, updates, and session bridge
 - `ext/refect-native/` — Rust native module for TSX (session thread, commands, online catalog)
 - `crates/refect-core/` — preset library, settings, state machine, themes, and local control channel
 - `crates/refect-dsp/` — parametric filters and preset formats

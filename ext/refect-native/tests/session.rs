@@ -57,7 +57,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
     assert_eq!(
         keys(&status),
         [
-            "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bypass", "creating", "engine", "error", "library", "linked",
+            "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bypass", "creating", "engine", "error", "library", "linked",
             "look", "output", "output_label", "outputs", "preset", "preset_list", "underruns"
         ]
     );
@@ -253,6 +253,30 @@ fn apps_change_by_id() {
     assert_eq!(ask(&mut s, json!({"cmd": "app-volume", "id": 42, "volume": 7}))["apps"][0]["volume"], 1.0);
     assert_eq!(refuse(&mut s, json!({"cmd": "app-mute", "id": 4294967338u64})), "no app stream with id 4294967338");
     assert_eq!(refuse(&mut s, json!({"cmd": "app-volume", "id": 42})), "volume must be a finite number between 0 and 1");
+}
+
+#[test]
+fn an_app_is_one_row_whatever_streams_it_runs() {
+    let (_folder, mut s) = session("grouped");
+    let stream = |id: u32, detail: &str, volume: f32, mute: bool| AppStream {
+        id,
+        name: "Player".into(),
+        detail: detail.into(),
+        volume,
+        mute,
+        sink: "speaker".into(),
+    };
+    s.snapshot.apps = vec![stream(42, "", 0.8, false), stream(43, "video", 0.4, false), AppStream { id: 9, name: "Chat".into(), detail: String::new(), volume: 1.0, mute: true, sink: "speaker".into() }];
+    let apps = ask(&mut s, json!({"cmd": "status"}))["apps"].clone();
+    assert_eq!(apps.as_array().unwrap().len(), 2);
+    // The app's row is its loudest stream, with the first stream's id and a detail of its own.
+    assert_eq!(apps[0]["id"], 42);
+    assert!((apps[0]["volume"].as_f64().unwrap() - 0.8).abs() < 1e-6);
+    assert_eq!(apps[0]["detail"], "video");
+    assert_eq!(apps[1]["mute"], true);
+    // A change reaches every stream of the app.
+    assert_eq!(ask(&mut s, json!({"cmd": "app-volume", "id": 42, "volume": 0.5}))["apps"][0]["volume"], 0.5);
+    assert_eq!(s.snapshot.apps.iter().map(|a| a.volume).collect::<Vec<_>>(), [0.5, 0.5, 1.0]);
 }
 
 #[test]

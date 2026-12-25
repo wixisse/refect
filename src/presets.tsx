@@ -141,7 +141,7 @@ export function DeleteDialog() {
 }
 
 /** The user's presets, and the way to more of them. */
-export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () => void; onSettings: () => void; onOpen: () => void; onHide: () => void }) {
+export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () => void; onSettings: () => void; onOpen: () => void; onHide: () => void; onEscape: () => void }) {
   const query = signal("");
   /** Rows stay as they are, under the pointer too, until one of them changes. */
   const rows = computed(() => JSON.stringify(rowsOf(props.status, query())));
@@ -189,11 +189,12 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
           <IconButton glyph={props.drawn ? "close" : "menu"} label={props.drawn ? copy.closeSidebar : copy.hideSidebar} variant="quiet" size="small" onPress={props.onHide} />
         </View>
       </View>
-      <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} />
+      <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} />
       <View class="flex-1" onMouseMove={(e) => (pointer = e.pagePosition)} onMouseLeave={left}>
         <List
           class="flex-1"
           onScroll={() => void scrolled()}
+          fadingEdgeLength={24}
           each={JSON.parse(rows()) as Row[]}
           keyExtractor={(row) => row.key}
           empty={<Text class="text-sm text-muted-foreground">{query() === "" ? copy.presetsEmpty : copy.noMatches}</Text>}

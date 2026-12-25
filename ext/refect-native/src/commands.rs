@@ -92,6 +92,19 @@ fn is_routed(app: &AppStream, snapshot: &Snapshot) -> bool {
     snapshot.playback_sink.as_ref() == Some(&app.sink)
 }
 
+/// Streams grouped into one row per application: an app may run several audio streams at once.
+/// The first index is the row's id; the rest are the app's other streams.
+fn app_groups(snapshot: &Snapshot) -> Vec<(usize, Vec<usize>)> {
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for (i, app) in snapshot.apps.iter().enumerate() {
+        match groups.iter_mut().find(|(_, members)| snapshot.apps[members[0]].name == app.name) {
+            Some((_, members)) => members.push(i),
+            None => groups.push((i, vec![i])),
+        }
+    }
+    groups
+}
+
 fn bands(preset: &Preset) -> Vec<Value> {
     let band = |(i, b): (usize, &Band)| {
         json!({
@@ -142,15 +155,22 @@ pub fn status(s: &Session) -> Value {
             "selected": o.name == selected,
         })
     });
-    let apps = snapshot.apps.iter().map(|a| {
+    let apps = app_groups(snapshot).into_iter().map(|(first, members)| {
+        let a = &snapshot.apps[first];
+        // The app's loudest stream is the volume the row shows; a row counts as muted only when
+        // every stream of the app is, since turning the row's volume acts on all of them.
+        let volume = members.iter().map(|&i| snapshot.apps[i].volume).fold(0.0f32, f32::max);
+        let mute = members.iter().all(|&i| snapshot.apps[i].mute);
+        let detail = members.iter().map(|&i| snapshot.apps[i].detail.as_str()).find(|d| !d.is_empty()).unwrap_or("");
+        let routed = members.iter().all(|&i| is_routed(&snapshot.apps[i], snapshot));
         json!({
             "id": a.id,
             "name": a.name,
-            "detail": a.detail,
-            "volume": a.volume,
-            "mute": a.mute,
+            "detail": detail,
+            "volume": volume,
+            "mute": mute,
             "sink": a.sink,
-            "routed": is_routed(a, snapshot),
+            "routed": routed,
         })
     });
     let library = state.entries().iter().enumerate().filter(|(_, e)| state.is_installed(e)).map(|(i, e)| {
@@ -175,6 +195,7 @@ pub fn status(s: &Session) -> Value {
         "error": s.problem(),
         "underruns": s.status().map_or(0, |status| status.underruns),
         "bypass": state.bypass(),
+        "ab": state.ab().map(|ab| json!({"slot": ab.slot, "match": ab.match_on, "trim_db": ab.trim_db})),
         "auto_preamp": settings.auto_preamp,
         "creating": state.is_creating(),
         "autoload": settings.autoload,
@@ -298,9 +319,13 @@ fn find_output(s: &Session, query: &str) -> Result<usize, String> {
     }
 }
 
-fn find_app(s: &Session, command: &Value) -> Result<usize, String> {
+fn find_app(s: &Session, command: &Value) -> Result<Vec<usize>, String> {
     let id = command["id"].as_u64().ok_or("app stream id is required")?;
-    s.snapshot.apps.iter().position(|a| u64::from(a.id) == id).ok_or_else(|| format!("no app stream with id {id}"))
+    app_groups(&s.snapshot)
+        .into_iter()
+        .find(|(first, _)| u64::from(s.snapshot.apps[*first].id) == id)
+        .map(|(_, members)| members)
+        .ok_or_else(|| format!("no app stream with id {id}"))
 }
 
 fn edit_band(s: &mut Session, command: &Value) -> Result<(), String> {
@@ -455,14 +480,32 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
             s.switch_output(i)
         }
         "app-mute" => {
-            let i = find_app(s, command)?;
-            let mute = command["mute"].as_bool().unwrap_or(!s.snapshot.apps[i].mute);
-            s.set_app_mute(i, mute)
+            let members = find_app(s, command)?;
+            let mute = command["mute"].as_bool().unwrap_or(!s.snapshot.apps[members[0]].mute);
+            s.set_app_mute(&members, mute)
+        }
+        "ab" => {
+            // A slot, a stop, a start, a match toggle; nothing given toggles between the two slots.
+            let slot = command["slot"].as_str();
+            if command["stop"].as_bool().unwrap_or(false) {
+                s.state.stop_ab();
+            } else if let Some(on) = command["match"].as_bool() {
+                s.state.set_ab_match(on);
+            } else if command["active"].as_bool().unwrap_or(false) {
+                s.state.start_ab();
+            } else {
+                match slot {
+                    Some("a" | "A") => s.state.set_ab_slot(0),
+                    Some("b" | "B") => s.state.set_ab_slot(1),
+                    _ => s.state.toggle_ab(),
+                }
+            }
+            Ok(())
         }
         "app-volume" => {
             let volume = command["volume"].as_f64().filter(|v| v.is_finite()).ok_or("volume must be a finite number between 0 and 1")?;
-            let i = find_app(s, command)?;
-            s.set_app_volume(i, volume.clamp(0.0, 1.0) as f32)
+            let members = find_app(s, command)?;
+            s.set_app_volume(&members, volume.clamp(0.0, 1.0) as f32)
         }
         other => Err(format!("unknown command \"{other}\"")),
     }

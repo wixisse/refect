@@ -6,7 +6,7 @@ import { Session } from "refect-native";
 import { copy } from "./copy";
 import { css } from "./look";
 import { Search } from "./search";
-import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAutoload, setAutoPreamp, setLook } from "./session";
+import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook } from "./session";
 import type { Look, Status } from "./session";
 import { narrow } from "./slide";
 import { check, download, openRelease, restart, step, update, updateError } from "./updates";
@@ -136,7 +136,7 @@ function AppearanceSettings(props: { look: Look; status: Status }) {
         <Choose label={copy.textSize} choices={SIZES} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
         <Choose label={copy.appStyle} choices={APP_STYLES} value={props.look.app_style} onChoose={(app_style) => setLook({ app_style: app_style as Look["app_style"] })} />
         <Toggle label={copy.sidebarAnimation} on={props.look.sidebar_animation} onChange={(sidebar_animation) => setLook({ sidebar_animation })} />
-        {platform.os === "linux" && <Choose label={copy.corner} choices={CORNERS} value={props.look.corner} onChoose={(corner) => setLook({ corner })} />}
+        <Choose label={copy.corner} choices={CORNERS} value={props.look.corner} onChoose={(corner) => setLook({ corner })} />
       </View>
       {!omarchy() && <Themes status={props.status} />}
       <View class="items-start">
@@ -246,12 +246,13 @@ export function Settings(props: { status: Status; onBack: () => void }) {
         <Text class="flex-1 text-4xl leading-[48px] font-bold text-foreground">{copy.settings}</Text>
         <Button label={copy.back} variant="quiet" onPress={props.onBack} />
       </View>
-      <Scroll class="flex-1">
+      <Scroll class="flex-1" fadingEdgeLength={24}>
         <View class="gap-24 pt-2 pb-12 pr-6">
           {[lookFailures()].map(() => <AppearanceSettings look={props.status.look} status={props.status} />)}
           <Section title={copy.equalizer}>
             {[lookFailures()].map(() => <GraphSettings look={props.status.look} />)}
             {[preampFailures()].map(() => <Toggle label={copy.autoPreamp} on={props.status.auto_preamp} onChange={setAutoPreamp} />)}
+            {props.status.ab && <Toggle label={copy.abMatch} on={props.status.ab.match} onChange={(match) => setAb({ match })} />}
           </Section>
           <PresetSettings status={props.status} />
           <View ref={(view) => (about = view)}>

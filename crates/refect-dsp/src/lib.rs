@@ -248,6 +248,16 @@ pub fn band_response_db(band: &Band, freq: f32, sr: f32) -> f32 {
     Biquad::new(band.kind, band.freq, band.gain, band.q, sr).gain_db(freq, sr)
 }
 
+/// Broadband loudness of a preset: the mean power of its response over 64 log-spaced
+/// points from 20 Hz to 20 kHz, in dB. The A/B comparison matches two presets by it.
+pub fn loudness_db(preset: &Preset, sr: f32) -> f32 {
+    const N: usize = 64;
+    let freqs: Vec<f32> = (0..N).map(|i| 20.0 * 1000f32.powf(i as f32 / (N - 1) as f32)).collect();
+    let resp = response(preset, &freqs, sr);
+    let power: f32 = resp.iter().map(|&db| 10f32.powf(db / 10.0)).sum::<f32>() / N as f32;
+    10.0 * power.max(1e-12).log10()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

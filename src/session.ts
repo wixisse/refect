@@ -75,9 +75,18 @@ export interface Appearance {
   theme_pack_name: string;
   font: string;
   app_style: Look["app_style"];
+  corner: string;
   text_scale: number;
   user_scale: number;
   colors: Record<"page" | "panel" | "panel_hi" | "border" | "text" | "faint" | "accent" | "ink" | "ok" | "err", string>;
+}
+
+/** The A/B comparison's state while it is on: which slot plays, and how the engine matches them. */
+export interface Ab {
+  /** 0 is A, 1 is B. */
+  slot: number;
+  match: boolean;
+  trim_db: number;
 }
 
 /** The parts of the status `refect-cli status` gives that the window shows. */
@@ -96,6 +105,8 @@ export interface Status {
   auto_output: boolean;
   outputs: Output[];
   apps: App[];
+  /** The A/B comparison while it is on. */
+  ab: Ab | null;
   auto_preamp: boolean;
   /** The preset each output opens, by the output's name. */
   autoload: Record<string, string>;
@@ -296,6 +307,11 @@ const preampPlan: Plan<PreampChange> = {
 };
 
 export const setPreamp = (preamp: number) => send("preamp", preampPlan, { guarded: false, preamp, opened: opened() });
+
+/** Runs the A/B comparison: start, stop, which slot plays, or whether the engine matches their loudness. */
+export function setAb(change: { slot?: "a" | "b"; stop?: boolean; active?: boolean; match?: boolean }) {
+  send("ab", { next: (c) => [{ cmd: "ab", ...c }, null] }, change);
+}
 
 /** The guard takes the place of a preamp still waiting to be set. */
 export const setAutoPreamp = (on: boolean) => send("preamp", preampPlan, on ? { guarded: true, preamp: undefined } : { guarded: false });

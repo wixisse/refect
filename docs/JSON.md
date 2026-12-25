@@ -59,9 +59,10 @@ The running app writes `status.json` atomically on change in the cache directory
 { "ok": true, "data": { "engine": "running", "preset": {}, "outputs": [], "apps": [], "library": [] } }
 ```
 
-In addition to `engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, `output`, `outputs`, `apps`, `library`, `autoload`, and `appearance`, `data` contains:
+In addition to `engine`, `preset`, `bypass`, `ab`, `auto_preamp`, `auto_output`, `output`, `outputs`, `apps`, `library`, `autoload`, and `appearance`, `data` contains:
 
 - `error`: current highest-priority error message, or `null`
+- `ab`: `null`, or `{ slot, match, trim_db }` while an A/B comparison is on — `slot` is `0` (A) or `1` (B), `match` whether the engine trims B to play as loud as A, `trim_db` the trim now applied; the command is `{ "cmd": "ab", "slot": "a"|"b" }`, `{ "cmd": "ab", "stop": true }`, `{ "cmd": "ab", "active": true }` or `{ "cmd": "ab", "match": true|false }`
 - `linked`: whether the current output's autoload link matches the open preset
 - `creating`: whether the preset creation view is active
 - `look`: saved appearance and equalizer display settings
@@ -70,6 +71,7 @@ In addition to `engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, `outp
 - `library[]`: includes `file`, `catalog_id`, and `preamp`
 - `library[]` entries include `revision`, an opaque string that changes when a preset's saved contents change (unsaved edits do not affect it).
 - `preset.opened`: counter incremented whenever the open preset changes, including saving a copy or saving a new preset; saving changes to the current preset and reverting do not increment it.
+- `apps[]`: one row per application; an app that runs several audio streams gets a single row (the loudest stream's volume, muted only when every stream is), and `app-mute`/`app-volume` by its `id` reach all of its streams.
 
 Control-channel `ping` requests use the same envelope, returning `{"ok":true,"data":{"pong":true,"pid":<pid>}}` with `pong` and the running Refect process ID (`pid`) inside `data`.
 

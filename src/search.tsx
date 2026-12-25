@@ -5,7 +5,7 @@ import { Icon, IconButton } from "ely/ui";
 import { copy } from "./copy";
 
 /** ELY's quiet SearchField, except that a press anywhere on the row focuses the text. */
-export function Search(props: { label: string; value: string; large?: boolean; onChange: (query: string) => void }) {
+export function Search(props: { label: string; value: string; large?: boolean; onChange: (query: string) => void; onEscape?: () => void }) {
   let input: InputRef | undefined;
   const clear = () => {
     props.onChange("");
@@ -14,7 +14,10 @@ export function Search(props: { label: string; value: string; large?: boolean; o
   const focused = signal(false);
   const clearable = computed(() => focused() && props.value !== "");
   effect(() => {
-    if (clearable()) cleanup(keymap.bind("escape", clear, { when: "always" }));
+    if (focused()) {
+      // Escape empties a filled field; an empty one hands the key to the screen (onEscape).
+      cleanup(keymap.bind("escape", () => (clearable() ? clear() : props.onEscape?.()), { when: "always" }));
+    }
   });
   return (
     <View

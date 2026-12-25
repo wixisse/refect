@@ -1,6 +1,6 @@
 # Refect architecture
 
-Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The UI is written in TSX with NSH 0.10.1 and the ELY NSH UI component library (`vendor/ely`). Audio processing, state, persistence, and local IPC are written in Rust.
+Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The UI is written in TSX with NSH 0.11.0 and the ELY NSH UI component library (`vendor/ely`). Audio processing, state, persistence, and local IPC are written in Rust.
 
 ## Repository map
 

@@ -202,7 +202,7 @@ impl Session {
 
     fn apply(&self) {
         if let Some(audio) = &self.audio {
-            audio.engine.set_preset(self.state.preset());
+            audio.engine.set_preset(&self.state.engine_preset());
             audio.engine.set_bypass(self.state.bypass());
         }
     }
@@ -258,24 +258,32 @@ impl Session {
         self.failed = None;
     }
 
-    pub(crate) fn set_app_mute(&mut self, i: usize, mute: bool) -> Result<(), String> {
+    pub(crate) fn set_app_mute(&mut self, members: &[usize], mute: bool) -> Result<(), String> {
         if self.audio.is_some() {
-            system::set_app_mute(self.snapshot.apps[i].id, mute)?;
+            for &i in members {
+                system::set_app_mute(self.snapshot.apps[i].id, mute)?;
+            }
             self.snapshot.apps = system::snapshot()?.apps;
         } else {
-            self.snapshot.apps[i].mute = mute;
+            for &i in members {
+                self.snapshot.apps[i].mute = mute;
+            }
         }
         self.apps_at = Some(Instant::now());
         self.rescan();
         Ok(())
     }
 
-    pub(crate) fn set_app_volume(&mut self, i: usize, volume: f32) -> Result<(), String> {
+    pub(crate) fn set_app_volume(&mut self, members: &[usize], volume: f32) -> Result<(), String> {
         if self.audio.is_some() {
-            system::set_app_volume(self.snapshot.apps[i].id, volume)?;
+            for &i in members {
+                system::set_app_volume(self.snapshot.apps[i].id, volume)?;
+            }
             self.snapshot.apps = system::snapshot()?.apps;
         } else {
-            self.snapshot.apps[i].volume = volume;
+            for &i in members {
+                self.snapshot.apps[i].volume = volume;
+            }
         }
         self.apps_at = Some(Instant::now());
         self.rescan();
@@ -752,7 +760,7 @@ mod tests {
         s.look(Instant::now(), with_app("speaker"));
         let began = Instant::now();
         std::thread::sleep(Duration::from_millis(5));
-        s.set_app_mute(0, true).unwrap();
+        s.set_app_mute(&[0], true).unwrap();
         s.look(began, with_app("hdmi"));
         assert_eq!(s.output(), "hdmi");
         assert!(s.snapshot.apps[0].mute);

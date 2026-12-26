@@ -37,11 +37,11 @@ Panel {
   readonly property string statusFile: root.cacheDir + "/refect/status.json"
 
   // "size" scales the popup in percent. The card is 352 shell units wide,
-  // while Body lays out against 384 of its own units: a slightly bigger card
-  // with slightly smaller text and controls inside.
+  // while Body lays out against 384 of its own units: a compact card with
+  // comfortably spaced controls inside.
   readonly property real unit: Style.effectiveSpacingScale
-    * Math.max(80, Math.min(140, Number(setting("size", 108)) || 108)) / 100
-  readonly property real panelWidth: 364
+    * Math.max(70, Math.min(140, Number(setting("size", 96)) || 96)) / 100
+  readonly property real panelWidth: 352
   readonly property real bodyWidth: 384
 
   // Palette, corner radius and font resolved by the running app.

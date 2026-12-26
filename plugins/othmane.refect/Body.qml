@@ -20,13 +20,13 @@ FocusScope {
     NumberAnimation { duration: body.reduceMotion ? 0 : 160; easing.type: Easing.OutCubic }
   }
 
-  readonly property real pad: 16 * u
+  readonly property real pad: 17 * u
   readonly property real hair: Math.max(1, Math.round(u))
-  readonly property real presetRowH: 44 * u
-  readonly property real groupRowH: 34 * u
-  readonly property real outputRowH: 40 * u
-  readonly property real listMaxH: 252 * u
-  readonly property real outputListMaxH: 124 * u
+  readonly property real presetRowH: 40 * u
+  readonly property real groupRowH: 30 * u
+  readonly property real outputRowH: 36 * u
+  readonly property real listMaxH: 228 * u
+  readonly property real outputListMaxH: 112 * u
 
   readonly property var fallbackColors: ({
     bg: "#000000", page: "#000000", panel: "#0e0e0e", panel_hi: "#191919",
@@ -220,7 +220,7 @@ FocusScope {
   }
 
   implicitWidth: Math.round(384 * u)
-  implicitHeight: Math.round(Math.max(480 * u, column.height + 134 * u))
+  implicitHeight: Math.round(Math.max(440 * u, column.height + 129 * u))
 
   FontLoader { id: doto; source: Qt.resolvedUrl("fonts/Doto.ttf") }
   FontLoader { id: inter; source: Qt.resolvedUrl("fonts/InterVariable.ttf") }
@@ -346,8 +346,8 @@ FocusScope {
     id: rocker
     property bool on: true
     property bool interactive: true
-    width: 70 * body.u
-    height: 26 * body.u
+    width: 64 * body.u
+    height: 24 * body.u
     radius: body.rr(3)
     color: "transparent"
     border.width: Math.max(1, Math.round(1.5 * body.u))
@@ -412,7 +412,7 @@ FocusScope {
     property bool interactive: true
     property color tint: body.cMuted
     property bool active: false
-    width: 28 * body.u
+    width: 26 * body.u
     height: width
     Rectangle {
       anchors.fill: parent
@@ -425,7 +425,7 @@ FocusScope {
     DotIcon {
       anchors.centerIn: parent
       glyph: ib.glyph
-      size: 15
+      size: 14
       color: ib.active ? body.cAccent
         : (ibTap.containsMouse && ib.interactive ? body.cText : ib.tint)
       opacity: ib.interactive ? 1 : 0.4
@@ -443,17 +443,17 @@ FocusScope {
   component Switch: Rectangle {
     id: sw
     property bool on: false
-    width: 32 * body.u
-    height: 18 * body.u
+    width: 30 * body.u
+    height: 17 * body.u
     radius: height / 2
     color: on ? body.cSwitchOn : body.cTrack
     Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 150 } }
     Rectangle {
-      width: 12 * body.u
+      width: 11 * body.u
       height: width
       radius: width / 2
       y: 3 * body.u
-      x: (sw.on ? 17 : 3) * body.u
+      x: (sw.on ? 16 : 3) * body.u
       color: sw.on ? body.cOnKnob : body.cKnob
       Behavior on x {
         NumberAnimation { duration: body.reduceMotion ? 0 : 160; easing.type: Easing.OutCubic }
@@ -478,7 +478,7 @@ FocusScope {
       T {
         anchors.verticalCenter: parent.verticalCenter
         text: it.label
-        px: 11.5
+        px: 11
         w: 500
         color: it.on ? body.cText : body.cMuted
       }
@@ -500,7 +500,7 @@ FocusScope {
     property bool on: false
     property string action: ""
     property bool interactive: true
-    height: 38 * body.u
+    height: 36 * body.u
     radius: body.rr(6)
     color: tileTap.containsMouse && tile.interactive ? body.hoverFill : body.cCard
     border.width: body.hair
@@ -519,7 +519,7 @@ FocusScope {
       anchors.rightMargin: 6 * body.u
       anchors.verticalCenter: parent.verticalCenter
       text: tile.label
-      px: 12
+      px: 11.5
       w: 500
     }
     Switch {
@@ -544,7 +544,7 @@ FocusScope {
     property string value: ""
     property string glyph: ""
     property bool interactive: true
-    implicitHeight: 42 * body.u
+    implicitHeight: 38 * body.u
     radius: body.rr(4)
     color: !btn.interactive ? body.cTrack
       : btnTap.pressed ? Qt.darker(body.cAccent, 1.08)
@@ -563,13 +563,13 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         visible: btn.glyph !== ""
         glyph: btn.glyph
-        size: 13
+        size: 12
         color: body.cInk
       }
       T {
         anchors.verticalCenter: parent.verticalCenter
         text: btn.label.toUpperCase()
-        px: 11.5
+        px: 11
         w: 650
         family: body.monoFamily
         color: body.cInk
@@ -608,7 +608,7 @@ FocusScope {
     x: 0
     y: shade.edgeBottom ? (parent ? parent.height - height : 0) : 0
     width: parent ? parent.width : 0
-    height: 22 * body.u
+    height: 18 * body.u
     visible: opacity > 0.001
     opacity: {
       if (!shade.target) return 0
@@ -652,19 +652,19 @@ FocusScope {
       spacing: 8 * body.u
       Mark {
         anchors.verticalCenter: parent.verticalCenter
-        height: 18 * body.u
+        height: 17 * body.u
         width: height * 21 / 19
         color: body.cAccent
       }
       T {
         anchors.verticalCenter: parent.verticalCenter
         text: body.t("title", "Refect")
-        px: 22
+        px: 20
         w: 900
         family: body.dotFamily
         color: body.cText
         lh: 1.0
-        font.letterSpacing: 0.6 * body.u
+        font.letterSpacing: 0.55 * body.u
       }
     }
 
@@ -696,9 +696,9 @@ FocusScope {
   Flickable {
     id: flick
     x: 0
-    y: 58 * body.u
+    y: 56 * body.u
     width: body.width
-    height: Math.max(0, (body.height - body.pad - 42 * body.u) - 10 * body.u - y)
+    height: Math.max(0, (body.height - body.pad - 38 * body.u) - 10 * body.u - y)
     opacity: body.reveal
     contentWidth: width
     contentHeight: column.height + 8 * body.u
@@ -723,12 +723,12 @@ FocusScope {
         T {
           width: parent.width
           text: body.activeTitle
-          px: 27
+          px: 24
           lh: 1.04
           w: 900
           family: body.dotFamily
           color: body.cText
-          font.letterSpacing: 0.54 * body.u
+          font.letterSpacing: 0.48 * body.u
           wrapMode: Text.Wrap
           maximumLineCount: 2
           elide: Text.ElideRight
@@ -746,7 +746,7 @@ FocusScope {
             Rectangle {
               visible: !!body.preset
               anchors.verticalCenter: parent.verticalCenter
-              width: 6 * body.u
+              width: 5 * body.u
               height: width
               radius: width / 2
               color: body.activeTint
@@ -755,7 +755,7 @@ FocusScope {
               anchors.verticalCenter: parent.verticalCenter
               visible: !!body.preset
               text: body.preset ? String(body.preset.group || body.t("group.saved", "My presets")) : ""
-              px: 11.5
+              px: 11
               w: 650
               color: body.activeTint
             }
@@ -763,14 +763,14 @@ FocusScope {
               anchors.verticalCenter: parent.verticalCenter
               visible: !!body.preset
               text: "·"
-              px: 11.5
+              px: 11
               color: body.cFaint
             }
             T {
               anchors.verticalCenter: parent.verticalCenter
               visible: !!body.preset
               text: body.bypassed ? body.t("status.bypassed", "Bypassed") : body.t("status.on", "On")
-              px: 11.5
+              px: 11
               w: 500
               color: body.bypassed ? body.cRed : body.cMuted
             }
@@ -781,19 +781,19 @@ FocusScope {
               T {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "·"
-                px: 11.5
+                px: 11
                 color: body.cFaint
               }
               DotIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: "edit"
-                size: 10
+                size: 9
                 color: body.cAccent
               }
               T {
                 anchors.verticalCenter: parent.verticalCenter
                 text: body.t("status.edited", "Edited")
-                px: 11.5
+                px: 11
                 w: 600
                 color: body.cAccent
               }
@@ -806,7 +806,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             visible: !!body.preset && body.preset.preamp !== undefined
             text: body.preset ? body.t("preamp", "Preamp %1 dB").arg(body.dbText(body.preset.preamp)) : ""
-            px: 10.5
+            px: 10
             num: true
             color: body.cMuted
           }
@@ -830,12 +830,12 @@ FocusScope {
       // Presets section header
       Item {
         width: parent.width
-        height: 24 * body.u
+        height: 22 * body.u
         T {
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           text: body.t("section.preset", "Presets")
-          px: 10
+          px: 9.5
           w: 700
           family: body.monoFamily
           color: body.cMuted
@@ -846,7 +846,7 @@ FocusScope {
           anchors.verticalCenter: parent.verticalCenter
           visible: body.libraryTotal > 0
           text: String(body.libraryTotal)
-          px: 10.5
+          px: 10
           num: true
           color: body.cMuted
         }
@@ -904,7 +904,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle {
                   width: groupChipRow.implicitWidth + 10 * body.u
-                  height: 24 * body.u
+                  height: 22 * body.u
                   radius: body.rr(4)
                   color: headerTap.containsMouse
                     ? Qt.rgba(prow.tint.r, prow.tint.g, prow.tint.b, 0.16) : "transparent"
@@ -918,13 +918,13 @@ FocusScope {
                     DotIcon {
                       anchors.verticalCenter: parent.verticalCenter
                       glyph: prow.isHeader && prow.modelData.folded === true ? "chevronRight" : "chevronDown"
-                      size: 10
+                      size: 9
                       color: headerTap.containsMouse ? body.cText : body.cMuted
                     }
                     T {
                       anchors.verticalCenter: parent.verticalCenter
                       text: prow.isHeader ? String(prow.modelData.label || "") : ""
-                      px: 11.5
+                      px: 11
                       w: 650
                       color: prow.tint
                     }
@@ -936,7 +936,7 @@ FocusScope {
                 anchors.rightMargin: 4 * body.u
                 anchors.verticalCenter: parent.verticalCenter
                 text: prow.isHeader ? String(prow.modelData.count) : ""
-                px: 10.5
+                px: 10
                 num: true
                 color: headerTap.containsMouse ? body.cText : body.cMuted
               }
@@ -967,23 +967,23 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: 3 * body.u
-                height: 20 * body.u
+                height: 18 * body.u
                 radius: width / 2
                 color: body.cAccent
               }
 
               Row {
                 anchors.left: parent.left
-                anchors.leftMargin: 11 * body.u
+                anchors.leftMargin: 10 * body.u
                 anchors.right: actions.left
                 anchors.rightMargin: 6 * body.u
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5 * body.u
                 T {
                   anchors.verticalCenter: parent.verticalCenter
-                  width: parent.width - (prow.edited ? 15 * body.u : 0)
+                  width: parent.width - (prow.edited ? 14 * body.u : 0)
                   text: prow.entry ? String(prow.entry.name || "") : ""
-                  px: 13
+                  px: 12.5
                   w: prow.active ? 650 : 500
                   color: prow.active || prowTap.containsMouse ? body.cText : body.cMuted
                 }
@@ -991,7 +991,7 @@ FocusScope {
                   visible: prow.edited
                   anchors.verticalCenter: parent.verticalCenter
                   glyph: "edit"
-                  size: 10
+                  size: 9
                   color: body.cAccent
                 }
               }
@@ -1006,8 +1006,8 @@ FocusScope {
 
                 Item {
                   visible: prow.edited
-                  width: 24 * body.u
-                  height: 24 * body.u
+                  width: 22 * body.u
+                  height: 22 * body.u
                   Rectangle {
                     anchors.fill: parent
                     radius: body.rr(5)
@@ -1016,7 +1016,7 @@ FocusScope {
                   DotIcon {
                     anchors.centerIn: parent
                     glyph: "undo"
-                    size: 12
+                    size: 11
                     color: body.cAccent
                     opacity: body.interactive ? 1 : 0.4
                   }
@@ -1034,7 +1034,7 @@ FocusScope {
                   visible: prow.active
                   anchors.verticalCenter: parent.verticalCenter
                   glyph: "check"
-                  size: 13
+                  size: 12
                   color: body.cAccent
                 }
               }
@@ -1067,17 +1067,17 @@ FocusScope {
         ScrollBar { target: presetList }
       }
 
-      Item { width: 1; height: 22 * body.u }
+      Item { width: 1; height: 20 * body.u }
 
       // Outputs section header with auto-output toggle
       Item {
         width: parent.width
-        height: Math.max(26 * body.u, outputToggle.implicitHeight)
+        height: Math.max(24 * body.u, outputToggle.implicitHeight)
         T {
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           text: body.t("section.output", "Output")
-          px: 10
+          px: 9.5
           w: 700
           family: body.monoFamily
           color: body.cMuted
@@ -1132,21 +1132,21 @@ FocusScope {
 
             DotIcon {
               anchors.left: parent.left
-              anchors.leftMargin: 9 * body.u
+              anchors.leftMargin: 8 * body.u
               anchors.verticalCenter: parent.verticalCenter
               glyph: "check"
-              size: 13
+              size: 11
               opacity: orow.chosen ? 1 : 0
               color: body.cAccent
             }
             T {
               anchors.left: parent.left
-              anchors.leftMargin: 27 * body.u
+              anchors.leftMargin: 24 * body.u
               anchors.right: olink.visible ? olink.left : parent.right
-              anchors.rightMargin: 8 * body.u
+              anchors.rightMargin: 7 * body.u
               anchors.verticalCenter: parent.verticalCenter
               text: String(orow.modelData.label || orow.modelData.name || "")
-              px: 12.5
+              px: 12
               w: orow.chosen ? 600 : 450
               color: orow.chosen ? body.cText : (orowTap.containsMouse ? body.cText : body.cMuted)
             }
@@ -1154,11 +1154,11 @@ FocusScope {
               id: olink
               visible: orow.link !== ""
               anchors.right: parent.right
-              anchors.rightMargin: 9 * body.u
+              anchors.rightMargin: 8 * body.u
               anchors.verticalCenter: parent.verticalCenter
               width: Math.min(implicitWidth, parent.width * 0.34)
               text: orow.link
-              px: 10.5
+              px: 9.5
               color: body.cMuted
             }
             Tap {
@@ -1188,14 +1188,14 @@ FocusScope {
         id: autoloadWrap
         width: parent.width
         clip: true
-        height: body.autoloadShown ? 50 * body.u : 0
+        height: body.autoloadShown ? 45 * body.u : 0
         Behavior on height { NumberAnimation { duration: body.reduceMotion ? 0 : 150; easing.type: Easing.OutCubic } }
 
         ToggleTile {
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.bottom: parent.bottom
-          height: 40 * body.u
+          height: 36 * body.u
           opacity: body.autoloadShown ? 1 : 0
           label: body.t("autoload.toggle", "Autoload on this output")
           on: body.autoloadOn
@@ -1214,7 +1214,7 @@ FocusScope {
     x: 0
     y: flick.y + flick.height - height
     width: body.width
-    height: 24 * body.u
+    height: 20 * body.u
     z: 2
     visible: opacity > 0.001
     opacity: {
@@ -1234,9 +1234,9 @@ FocusScope {
   Item {
     id: footer
     x: body.pad
-    y: body.height - body.pad - 42 * body.u
+    y: body.height - body.pad - 38 * body.u
     width: body.width - 2 * body.pad
-    height: 42 * body.u
+    height: 38 * body.u
     opacity: body.reveal
 
     Btn {

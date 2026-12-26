@@ -1,7 +1,7 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
-import { Button, DropdownMenu, Fader, Knob, SegmentedControl, VolumeControl, VuMeter } from "ely/ui";
+import { Button, DropdownMenu, Fader, Knob, LedBar, SegmentedControl, VolumeControl } from "ely/ui";
 import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
@@ -133,19 +133,17 @@ function OutputMenu(props: { status: Status }) {
 
 const LEVEL_FRAME = 100;
 
-/** The output's RMS level on ELY's gallery VU meter: a swinging needle, red zone and VU readout. */
+/** The output's RMS level on ELY's gallery LedBar: green to accent to red LEDs and a percent readout. */
 export function LevelMeter() {
-  const vu = signal(-20);
+  const level = signal(0);
   effect(() => {
     let live = true;
     const sample = () => {
       const read = (Session as { rms?: () => number }).rms;
       const rms = read ? read() : 0;
       if (!Number.isFinite(rms)) return;
-      const db = rms > 1e-5 ? 20 * Math.log10(rms) : -60;
-      // Map the top of the RMS range (-36..-3 dBFS) onto the VU window (-20..+3 VU).
-      const next = -20 + (Math.min(-3, Math.max(-36, db)) + 36) * (23 / 33);
-      vu.set(Math.round(next * 10) / 10);
+      const db = rms > 1e-5 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
+      level.set(Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000);
     };
     queueMicrotask(() => live && sample());
     const meter = setInterval(sample, LEVEL_FRAME);
@@ -155,8 +153,8 @@ export function LevelMeter() {
     });
   });
   return (
-    <View testID="level">
-      <VuMeter label={copy.outputLevel} channels={[copy.mix]} values={[vu()]} readout={copy.vuUnit} size="small" />
+    <View testID="level" class="w-[232px] max-w-full">
+      <LedBar label={copy.outputLevel} value={level()} readout="{value}%" segments={20} size="small" />
     </View>
   );
 }

@@ -69,7 +69,7 @@ export function MiniScreen() {
   });
   const now = () => status();
   return (
-    <View class="w-[420px] h-[240px] px-4 pb-2 gap-1">
+    <View class="w-[420px] h-[240px] px-4 pb-4 gap-2">
       {now() ? (
         <>
           <TitleBar class="h-12">
@@ -85,15 +85,13 @@ export function MiniScreen() {
             <MiniAb />
             <Text class="flex-1 min-w-0 text-right font-mono text-[10px] text-muted-foreground truncate">{now()!.output_label || copy.outputsEmpty}</Text>
           </View>
-          <View class="flex-1 flex-row items-end gap-6">
-            <View class="gap-1 pb-2">
-              <Text class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{copy.preamp}</Text>
-              <View class="h-8 flex-row items-center gap-2">
-                <DotIconButton small glyph="minus" label={copy.preampDown} onPress={() => stepPreamp(-0.5)} />
-                <Text class="w-16 text-center text-sm font-semibold text-foreground tabular-nums">{signed(now()!.preset.preamp)} dB</Text>
-                <DotIconButton small glyph="plus" label={copy.preampUp} onPress={() => stepPreamp(0.5)} />
-              </View>
-            </View>
+          <View class="h-8 flex-row items-center gap-2">
+            <Text class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{copy.preamp}</Text>
+            <DotIconButton small glyph="minus" label={copy.preampDown} onPress={() => stepPreamp(-0.5)} />
+            <Text class="w-16 text-center text-sm font-semibold text-foreground tabular-nums">{signed(now()!.preset.preamp)} dB</Text>
+            <DotIconButton small glyph="plus" label={copy.preampUp} onPress={() => stepPreamp(0.5)} />
+          </View>
+          <View class="flex-1 justify-center">
             <LevelMeter />
           </View>
         </>

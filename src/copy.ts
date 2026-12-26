@@ -6,8 +6,6 @@ export const copy = {
   output: "Output",
   apps: "Apps",
   outputLevel: "Output level",
-  mix: "Mix",
-  vuUnit: "{value} VU",
   appsEmpty: "No apps playing",
   outputsEmpty: "No output devices found",
   starting: "Starting",

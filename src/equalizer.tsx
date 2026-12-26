@@ -6,7 +6,7 @@ import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
-import { DotIcon, DotIconButton } from "./icons";
+import { DotIcon, DotIconButton, GhostIconButton } from "./icons";
 import { Library } from "./library";
 import { tint } from "./look";
 import { CheckItem, Dropdown } from "./menu";
@@ -62,9 +62,7 @@ function AbControl(props: { status: Status }) {
       {ab() ? (
         <>
           <SegmentedControl label={copy.ab} items={["A", "B"]} value={ab()!.slot} onChange={(e) => setAb({ slot: e.index === 1 ? "b" : "a" })} />
-          <View role="button" accessibilityLabel={copy.abMatch} class="size-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted" onPress={() => setAb({ match: !untracked(() => ab()!.match) })}>
-            <DotIcon glyph="check" class={ab()!.match ? "text-accent" : "text-muted-foreground"} />
-          </View>
+          <GhostIconButton glyph="check" label={copy.abMatch} accent={props.status.appearance.colors.accent} on={ab()!.match} onPress={() => setAb({ match: !untracked(() => ab()!.match) })} />
           <DotIconButton glyph="close" label={copy.abStop} onPress={() => setAb({ stop: true })} />
         </>
       ) : (

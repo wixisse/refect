@@ -1,4 +1,5 @@
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
+import { tint } from "./look";
 
 /** A glyph drawn as a dot matrix, in the dot style of the Doto headings. */
 export type DotGlyph = "plus" | "library" | "settings" | "arrowLeft" | "arrowRight" | "chevronDown" | "chevronRight" | "menu" | "close" | "more" | "search" | "check" | "edit" | "undo" | "redo" | "trash" | "minus" | "copy" | "download" | "mini";
@@ -53,6 +54,31 @@ export function DotButton(props: { label: string; glyph?: DotGlyph; variant?: "p
     <View role="button" accessibilityLabel={label} class={`${height} px-2 flex-row items-center justify-center gap-1.5 rounded-[4px] border-2 font-mono text-xs font-medium uppercase focus-visible:border-ring ${look} ${props.class ?? ""}`} onPress={props.onPress}>
       {props.glyph && <DotIcon glyph={props.glyph} />}
       <Text class="text-xs font-mono font-medium uppercase">{label}</Text>
+    </View>
+  );
+}
+
+/** A borderless icon trigger whose hover and focus use a soft accent-tinted pill. */
+export function GhostIconButton(props: { glyph: DotGlyph; label: string; accent: string; lit?: boolean; on?: boolean; onPress?: () => void }) {
+  const hovered = signal(false);
+  const focused = signal(false);
+  const active = () => props.lit === true || hovered() || focused();
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label}
+      class="w-8 h-8 shrink-0 items-center justify-center rounded-md border transition duration-100 ease-out"
+      style={{
+        backgroundColor: active() ? tint(props.accent, "24") : "transparent",
+        borderColor: active() ? tint(props.accent, "80") : "transparent",
+      }}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
+      onPress={props.onPress}
+    >
+      <DotIcon glyph={props.glyph} class={props.on === true || active() ? "text-accent" : "text-muted-foreground"} />
     </View>
   );
 }

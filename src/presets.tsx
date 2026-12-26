@@ -6,7 +6,7 @@ import { copy } from "./copy";
 import { signed } from "./format";
 import { ActionItem, Dropdown, OptionsMenu } from "./menu";
 import { Search } from "./search";
-import { DotButton, DotIcon, DotIconButton } from "./icons";
+import { DotButton, DotIcon, DotIconButton, GhostIconButton } from "./icons";
 import { css, tint } from "./look";
 import { openPalette } from "./palette";
 import { BreathingBar } from "./pixel";
@@ -78,7 +78,7 @@ const ROWS = [
   { key: "detailed", label: copy.rowsDetailed },
 ];
 
-function ListOptions(props: { list: Status["preset_list"]; drawn: boolean; onHide: () => void }) {
+function ListOptions(props: { list: Status["preset_list"]; drawn: boolean; accent: string; onHide: () => void }) {
   const open = signal(false);
   return (
     <View class={open() ? "" : REVEALED}>
@@ -90,11 +90,7 @@ function ListOptions(props: { list: Status["preset_list"]; drawn: boolean; onHid
           { key: "sort", label: copy.listSort, value: props.list.sort, choices: SORTS, onChoose: (sort) => setPresetList({ sort: sort as PresetList["sort"] }) },
           { key: "rows", label: copy.listRows, value: props.list.compact ? "compact" : "detailed", choices: ROWS, onChoose: (rows) => setPresetList({ compact: rows === "compact" }) },
         ]}
-        trigger={
-          <View role="button" accessibilityLabel={copy.listOptions} class="w-8 h-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted">
-            <DotIcon glyph="more" />
-          </View>
-        }
+        trigger={<GhostIconButton glyph="more" label={copy.listOptions} accent={props.accent} lit={open()} />}
       />
     </View>
   );
@@ -212,7 +208,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
     <View class="w-72 h-full p-6 gap-5 bg-card">
       <View class="group h-8 flex-row items-center gap-1">
         <Text class="flex-1 font-dot text-xl leading-6 font-black tracking-[0.02em] text-foreground truncate">{copy.presets}</Text>
-        <ListOptions list={props.status.preset_list} drawn={props.drawn} onHide={props.onHide} />
+        <ListOptions list={props.status.preset_list} drawn={props.drawn} accent={props.status.appearance.colors.accent} onHide={props.onHide} />
       </View>
       <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} onCommand={openPalette} />
       <View class="flex-1" onMouseMove={(e) => (pointer = e.pagePosition)} onMouseLeave={left}>
@@ -324,6 +320,7 @@ async function pickText(key: string) {
 /** What can be done with the open preset: its edits first, the rest under the pointer. */
 export function PresetActions(props: { status: Status; narrow: boolean }) {
   const saved = () => props.status.library.some((preset) => preset.active && preset.group_key === "saved");
+  const menuOpen = signal(false);
   const saveCopy = () => command(`copy-${opened()}`, { cmd: "new", from: "copy", opened: opened() });
   const exportOpen = () => exportFile(untracked(() => props.status.preset.name));
   return (
@@ -333,11 +330,8 @@ export function PresetActions(props: { status: Status; narrow: boolean }) {
           {props.status.preset.modified && saved() && <Button label={copy.saveChanges} variant="accent" size="small" onPress={() => actOnOpen("save")} />}
           <Dropdown
             align="end"
-            trigger={
-              <View role="button" accessibilityLabel={copy.presetOptions} class="w-8 h-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:bg-muted">
-                <DotIcon glyph="more" />
-              </View>
-            }
+            onOpenChange={(open) => menuOpen.set(open)}
+            trigger={<GhostIconButton glyph="more" label={copy.presetOptions} accent={props.status.appearance.colors.accent} lit={menuOpen()} />}
           >
             {props.status.preset.modified && <ActionItem label={copy.revert} glyph="undo" onSelect={() => actOnOpen("revert")} />}
             <ActionItem label={copy.saveCopy} glyph="copy" onSelect={saveCopy} />

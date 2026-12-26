@@ -1,7 +1,7 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
-import { Button, DropdownMenu, Fader, Knob, LedBar, SegmentedControl, VolumeControl } from "ely/ui";
+import { Button, DropdownMenu, Fader, Knob, LedBar, VolumeControl } from "ely/ui";
 import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
@@ -60,7 +60,22 @@ function AbControl(props: { status: Status }) {
     <View class="h-12 flex-row items-center gap-3">
       {ab() ? (
         <>
-          <SegmentedControl label={copy.ab} items={["A", "B"]} value={ab()!.slot} onChange={(e) => setAb({ slot: e.index === 1 ? "b" : "a" })} />
+          <View role="group" accessibilityLabel={copy.ab} class="h-8 flex-row rounded-[4px] border-2 border-foreground bg-card overflow-hidden">
+            {[0, 1].map((slot) => {
+              const on = () => ab()!.slot === slot;
+              const label = slot === 0 ? "A" : "B";
+              return (
+                <View
+                  role="button"
+                  accessibilityLabel={`${copy.ab} ${label}`}
+                  class={`w-8 items-center justify-center ${slot > 0 ? "border-l border-border" : ""} ${on() ? "bg-foreground" : "bg-card hover:bg-muted"}`}
+                  onPress={() => setAb({ slot: slot === 0 ? "a" : "b" })}
+                >
+                  <Text class={`font-mono text-xs font-semibold ${on() ? "text-background" : "text-muted-foreground"}`}>{label}</Text>
+                </View>
+              );
+            })}
+          </View>
           <GhostIconButton glyph="check" label={copy.abMatch} accent={props.status.appearance.colors.accent} on={ab()!.match} onPress={() => setAb({ match: !untracked(() => ab()!.match) })} />
           <DotIconButton glyph="close" label={copy.abStop} onPress={() => setAb({ stop: true })} />
         </>

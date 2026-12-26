@@ -144,10 +144,15 @@ export function Headroom() {
     let live = true;
     const sample = () => {
       const read = (Session as { headroom?: () => number }).headroom;
-      const db = read ? read() : 60;
-      level.set(db);
-      if (db < untracked(held)) held.set(db);
-      history.set([...untracked(history).slice(-(HISTORY - 1)), Math.min(60, Math.max(0, db))]);
+      const raw = read ? read() : 60;
+      if (!Number.isFinite(raw)) return;
+      const target = Math.min(60, Math.max(-120, raw));
+      const was = untracked(level);
+      // Fast attack on louder peaks, slow release when the music gets quieter.
+      const next = target < was ? target : Math.min(target, was + Math.max(0.25, (target - was) * 0.06));
+      level.set(Math.round(next * 10) / 10);
+      if (target < untracked(held)) held.set(Math.round(target * 10) / 10);
+      history.set([...untracked(history).slice(-(HISTORY - 1)), Math.min(60, Math.max(0, next))]);
     };
     queueMicrotask(() => live && sample());
     const meter = setInterval(sample, HEADROOM_FRAME);
@@ -157,11 +162,11 @@ export function Headroom() {
     });
   });
   const reset = () => held.set(untracked(level));
-  const db = () => level().toFixed(1);
+  const db = () => String(Math.min(60, Math.max(-99, Math.max(0, Math.round(level())))));
   const clipping = () => held() < 0;
   return (
     <View class="flex-row items-center gap-3" testID="headroom">
-      <SegmentDisplay label={copy.headroom} value={db()} unit="dB" places={4} size="small" />
+      <SegmentDisplay label={copy.headroom} value={db()} unit="dB" places={2} size="small" />
       <View class="gap-1">
         <Sparkline label={copy.headroom} values={history()} unit="dB" variant="bars" size="small" />
         <View role="button" accessibilityLabel={copy.resetPeak} class="flex-row items-center gap-2 hover:text-foreground" onPress={reset}>

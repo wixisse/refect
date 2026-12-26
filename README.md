@@ -52,9 +52,7 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 
 Extra themes apply across the window and Omarchy plugin:
 
-| Matrix extra theme | Refect icon |
-| --- | --- |
-| ![Matrix extra theme](docs/images/themes-matrix.png) | ![Refect dotted equalizer icon](assets/refect-512.png) |
+![Matrix extra theme](docs/images/themes-matrix.png)
 
 More screenshots are in [docs/images](docs/images/).
 

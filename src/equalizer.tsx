@@ -475,7 +475,7 @@ export function EqualizerScreen() {
             ) : page() === "settings" ? (
               <Settings status={now()} onBack={home} />
             ) : (
-              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`}>
+              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
                 {!plain() && (
                   <View class={beside() ? "flex-1 min-h-[216px] flex-row gap-12" : "flex-1 min-h-[200px]"}>

@@ -133,17 +133,24 @@ function OutputMenu(props: { status: Status }) {
 
 const LEVEL_FRAME = 100;
 
-/** The output's RMS level on ELY's gallery LedBar: green to accent to red LEDs and a percent readout. */
+/** The output's RMS level on ELY's gallery LedBar, with RMS and peak headroom readouts. */
 export function LevelMeter() {
   const level = signal(0);
+  const rmsDb = signal(-60);
+  const headroom = signal(60);
   effect(() => {
     let live = true;
     const sample = () => {
-      const read = (Session as { rms?: () => number }).rms;
-      const rms = read ? read() : 0;
-      if (!Number.isFinite(rms)) return;
-      const db = rms > 1e-5 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
-      level.set(Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000);
+      const readRms = (Session as { rms?: () => number }).rms;
+      const rms = readRms ? readRms() : 0;
+      if (Number.isFinite(rms)) {
+        const db = rms > 1e-5 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
+        rmsDb.set(db);
+        level.set(Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000);
+      }
+      const readHeadroom = (Session as { headroom?: () => number }).headroom;
+      const left = readHeadroom ? readHeadroom() : 60;
+      if (Number.isFinite(left)) headroom.set(left);
     };
     queueMicrotask(() => live && sample());
     const meter = setInterval(sample, LEVEL_FRAME);
@@ -152,9 +159,14 @@ export function LevelMeter() {
       clearInterval(meter);
     });
   });
+  const clipping = () => headroom() < 0;
   return (
-    <View testID="level" class="w-[232px] max-w-full">
+    <View testID="level" class="w-[232px] max-w-full gap-1">
       <LedBar label={copy.outputLevel} value={level()} readout="{value}%" segments={20} size="small" />
+      <View class="flex-row items-center justify-between gap-2">
+        <Text class="font-mono text-[10px] text-muted-foreground tabular-nums">{copy.levelRms(signed(rmsDb()))}</Text>
+        <Text class={clipping() ? "font-mono text-[10px] text-destructive tabular-nums" : "font-mono text-[10px] text-muted-foreground tabular-nums"}>{clipping() ? copy.levelClip(Math.abs(headroom()).toFixed(1)) : copy.levelHeadroom(headroom().toFixed(1))}</Text>
+      </View>
     </View>
   );
 }

@@ -4,7 +4,7 @@
 
 Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including Omarchy), Windows, and macOS 14.4+. The interface is built with **[NSH 0.11.0](https://nsh.dev)** (TSX) and **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)**; the audio engine, presets, state, and local control channel are Rust.
 
-**Created by [Othmane Wadi (wixisse)](https://github.com/wixisse).** Refect 0.2 is the NSH + ELY rewrite.
+Refect 0.2 is the NSH + ELY rewrite.
 
 ![Refect equalizer](docs/images/eq.png)
 
@@ -156,7 +156,6 @@ Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on L
 
 ## Credits
 
-- **[Othmane Wadi (wixisse)](https://github.com/wixisse)** — creator of Refect and `refect-cli`; original app, audio engine, audio backends, preset system, and CLI
 - **[Raiden-MeixElysia (雷电芽衣)](https://github.com/Raiden-MeixElysia)** — NSH/ELY gallery
 - **[NSH](https://nsh.dev)** — native desktop host, TSX runtime, animation, tray, updater, and cross-platform packaging
 - **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)** — audio and interface component library

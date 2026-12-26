@@ -50,21 +50,22 @@ omarchy agent look plugin plugins/othmane.refect --out plugin-preview.png
   panel border uses the app border, and selects/buttons use the app's soft accent
   surfaces instead of the shell's own popup palette. Before status is first read from the app, the popup uses a dark Vercel-style palette. If the app later exits, the popup and bar mark keep the last received palette.
 - **Settings and theme changes**: the widget also watches `$XDG_CONFIG_HOME/refect/settings.json` (default `~/.config/refect/settings.json`) and `~/.local/state/omarchy/current/theme/colors.toml` and refreshes status when they change.
-- **Compact look**: the popup uses flat theme surfaces with no gradients, glow or drop
-  shadows, thin icon buttons, borderless icon pills rather than outlined cards, and the
-  app's rounded corners and font choices. Text is crisp without a shadow. A compact layout
-  keeps the popup short; lists scroll when needed.
-- **Motion**: panel reveal, preset and output selection, and expanding controls use short
-  fades and eased state changes. They stop when reduced motion is enabled.
+- **Compact look**: the popup mirrors the app's language — Doto headings, Inter body
+  text (or the app's chosen font), crisp dotted icons, flat theme surfaces, accent-tinted
+  active rows and hover pills, and the app's corner style (sharp, default or round). Preset
+  groups mirror the sidebar (My presets, AutoEQ, Listening, Community) and fold on click.
+  Lists keep the scrollbar edge-flush and fade the edge that still has more content below.
+- **Motion**: panel reveal, preset and output selection, folding, and scroll shadows use
+  short fades and eased state changes. They stop when reduced motion is enabled.
 
 ## Controls
 
 - **Bar button**: left click toggles the popup; right click refreshes and closes. The mark uses the app accent, the error color while bypassed, or the bar foreground before status is read. Tooltip shows the active preset and bypass state.
 - **Preset rows**: click to select an installed preset (AutoEQ entries appear only after
   they are installed in the app's Preset library; saved My presets always appear).
-  Edited presets show a pencil; only edited presets show an accent revert control, and
-  reset/revert affects just that preset's draft.
-- **Bypass / Auto preamp / Auto output**: switches matching the app settings.
+  Group headings fold and unfold their group. Edited presets show a dotted pencil and an
+  accent revert control, and reset/revert affects just that preset's draft.
+- **Bypass / Auto output**: switches matching the app settings.
 - **Outputs**: choose the equalized hardware output; **Output auto** follows the system
   default as hardware changes.
 - **Autoload**: link the current preset to the current output, or unlink it.

@@ -1,13 +1,8 @@
 import QtQuick
-import QtQuick.Shapes
 
-// Refect's bar panel, drawn in the compact style of Omarchy's Local AI panel
-// with flat theme surfaces and no glow or drop shadows.
-// Colours, corner softness and typography follow the running
-// app's resolved appearance; the Vercel palette is the offline fallback.
-// Every length is in Refect panel units, times `u`. The card is laid out at
-// 384 units wide, while BarWidget gives it 352 shell units, so the popup is
-// roomier without scaling its text and controls up.
+// Refect's Omarchy bar panel, drawn with the app's design language:
+// Doto headings, dotted icons, quiet accent-tinted hovers, colour-coded preset
+// groups and flat theme surfaces. Colours follow the running app's palette.
 FocusScope {
   id: body
   focus: true
@@ -24,12 +19,14 @@ FocusScope {
   Behavior on reveal {
     NumberAnimation { duration: body.reduceMotion ? 0 : 160; easing.type: Easing.OutCubic }
   }
+
   readonly property real pad: 16 * u
   readonly property real hair: Math.max(1, Math.round(u))
-  readonly property real presetRowH: (44 + Math.max(0, textScale - 1) * 28) * u
-  readonly property real outputRowH: 38 * u
-  readonly property real visiblePresetRows: 5
-  readonly property real visibleOutputRows: 3
+  readonly property real presetRowH: 44 * u
+  readonly property real groupRowH: 34 * u
+  readonly property real outputRowH: 40 * u
+  readonly property real listMaxH: 252 * u
+  readonly property real outputListMaxH: 124 * u
 
   readonly property var fallbackColors: ({
     bg: "#000000", page: "#000000", panel: "#0e0e0e", panel_hi: "#191919",
@@ -40,7 +37,7 @@ FocusScope {
     hover: "#161616", press: "#202020",
     track: "#2a2a2a", knob: "#d4d4d4",
     fill_neutral: "#333333", ok: "#4aad5c", warn: "#c68700", err: "#f75559",
-    grid: "#1a1a1a"
+    tint1: "#3d9be0", tint2: "#b03de0"
   })
   readonly property var look: appearance && appearance.colors
     ? appearance
@@ -56,24 +53,41 @@ FocusScope {
     return c !== undefined ? c : body.fallbackColors.text
   }
   function rr(v) {
-    return Math.max(1, v * body.corner * body.u)
+    if (!body.look) return v * body.u
+    if (body.look.app_style === "pixel" || body.look.corner === "sharp") return 0
+    var factor = body.look.corner === "round" ? 1.45 : 1
+    return v * factor * body.u
   }
-  function rgbaString(c, a) {
-    return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"
+  function dbText(v) {
+    var n = Number(v)
+    if (!isFinite(n) || Math.abs(n) < 0.05) return "0.0"
+    return (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1)
+  }
+  function groupColor(key) {
+    if (key === "saved") return body.cTint2
+    if (key === "autoeq") return body.cAccent
+    if (key === "listening") return body.cOk
+    if (key === "community") return body.cWarn
+    return body.cMuted
   }
 
   readonly property color cBg: col("page")
   readonly property color cSurface: col("panel")
   readonly property color cSurfaceHi: col("panel_hi")
+  readonly property color cCard: col("panel")
   readonly property color cText: col("text")
   readonly property color cAccent: col("accent")
   readonly property color cAccentText: col("accent_text")
-  // Derived tints fall back to the accent itself for older status snapshots.
   readonly property color cAccentSoft: hasCol("accent_soft")
     ? col("accent_soft") : Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.15)
   readonly property color cAccentLine: hasCol("accent_line")
     ? col("accent_line") : Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.42)
+  readonly property color cInk: col("ink")
   readonly property color cRed: col("err")
+  readonly property color cOk: col("ok")
+  readonly property color cWarn: col("warn")
+  readonly property color cTint1: col("tint1")
+  readonly property color cTint2: col("tint2")
   readonly property color cMuted: col("muted")
   readonly property color cFaint: col("faint")
   readonly property color cLine: col("border")
@@ -84,16 +98,18 @@ FocusScope {
   readonly property color cKnob: col("knob")
   readonly property color cSwitchOn: col("switch_on")
   readonly property color cOnKnob: col("on_knob")
-  readonly property color cInk: col("ink")
-  readonly property real corner: look ? Math.max(0.2, Number(look.corner_factor) || 1) : 1
+  readonly property color hoverFill: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.14)
+  readonly property color hoverLine: Qt.rgba(cAccent.r, cAccent.g, cAccent.b, 0.48)
   readonly property real textScale: look ? Math.max(0.8, Math.min(1.3, Number(look.text_scale) || 1)) : 1
   readonly property string appFont: look ? String(look.font || "") : ""
+  readonly property string appStyle: look ? String(look.app_style || "") : ""
 
   readonly property var preset: status && status.preset ? status.preset : null
-  // The preset list is kept as the same model array while its names/groups are
-  // unchanged, so status refreshes and toggles never reset the ListView's scroll.
-  property var library: []
+  property var presetRows: []
+  property var foldedGroups: ({})
   property string librarySignature: ""
+  property real presetRowsHeight: 0
+  property int libraryTotal: 0
   readonly property var outputs: status && Array.isArray(status.outputs) ? status.outputs : []
   readonly property bool bypassed: status ? status.bypass === true : false
   readonly property bool autoOutput: status ? status.auto_output !== false : true
@@ -103,43 +119,94 @@ FocusScope {
   readonly property bool online: !!status
   readonly property bool interactive: online && !busy
   readonly property bool canLink: interactive && !!preset
+  readonly property bool autoloadOn: !!preset && linkedPreset !== "" && linkedPreset === String(preset.name)
+  readonly property bool autoloadShown: outputs.length > 1 || autoloadOn || linkedPreset !== ""
+
+  function toggleGroup(key) {
+    var next = {}
+    for (var k in body.foldedGroups) next[k] = body.foldedGroups[k]
+    next[key] = !next[key]
+    body.foldedGroups = next
+    body.syncLibrary()
+  }
   function syncLibrary() {
-    var next = []
-    if (body.status && Array.isArray(body.status.library)) {
-      for (var i = 0; i < body.status.library.length; i++) {
-        var e = body.status.library[i]
-        if (e && e.name) next.push(e)
-      }
-    }
-    var sig = JSON.stringify(next.map(function(e) {
-      return [String(e.name || ""), String(e.group || ""), e.modified === true]
-    }))
+    var all = body.status && Array.isArray(body.status.library) ? body.status.library : []
+    var sig = JSON.stringify([
+      body.foldedGroups,
+      all.map(function(e) {
+        return [String(e.name || ""), String(e.group || ""), String(e.group_key || ""), e.modified === true, String(e.revision || "")]
+      })
+    ])
     if (sig === body.librarySignature) return
     body.librarySignature = sig
-    body.library = next
+    var groups = ({})
+    groups.saved = []
+    groups.autoeq = []
+    groups.listening = []
+    groups.community = []
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i]
+      if (!e || !e.name) continue
+      var k = String(e.group_key || "")
+      if (!groups[k]) {
+        var g = String(e.group || "")
+        k = g === "AutoEQ" ? "autoeq" : g === "Listening" ? "listening" : g === "Community" ? "community" : "saved"
+      }
+      groups[k].push(e)
+    }
+    var defs = [
+      { key: "saved", label: body.t("group.saved", "My presets") },
+      { key: "autoeq", label: body.t("group.autoeq", "AutoEQ") },
+      { key: "listening", label: body.t("group.listening", "Listening") },
+      { key: "community", label: body.t("group.community", "Community") }
+    ]
+    var rows = []
+    var height = 0
+    for (var d = 0; d < defs.length; d++) {
+      var def = defs[d]
+      var list = groups[def.key]
+      if (!list || list.length === 0) continue
+      var isFolded = body.foldedGroups[def.key] === true
+      rows.push({ kind: "header", key: def.key, label: def.label, count: list.length, folded: isFolded })
+      height += body.groupRowH
+      if (isFolded) continue
+      for (var j = 0; j < list.length; j++) {
+        rows.push({ kind: "preset", entry: list[j], group: def.key })
+        height += body.presetRowH
+      }
+    }
+    body.presetRows = rows
+    body.presetRowsHeight = height
+    body.libraryTotal = all.filter(function(e) { return !!(e && e.name) }).length
   }
   onStatusChanged: syncLibrary()
   Component.onCompleted: {
     syncLibrary()
     reveal = 1
   }
-  readonly property int activePresetIndex: {
+
+  readonly property int activeRowIndex: {
     if (!preset) return -1
-    for (var i = 0; i < library.length; i++) {
-      var e = library[i]
-      if (e && e.name === preset.name && String(e.group || "") === String(preset.group || "")) return i
+    for (var i = 0; i < body.presetRows.length; i++) {
+      var r = body.presetRows[i]
+      if (r.kind === "preset" && r.entry && String(r.entry.name || "") === String(preset.name || "")
+          && String(r.entry.group || "") === String(preset.group || "")) return i
     }
     return -1
   }
-  readonly property string subtitle: {
-    if (!preset) return errorText ? errorText : body.t("loading", "Reading audio state…")
-    var group = preset.group ? String(preset.group) : ""
-    var state = bypassed ? body.t("status.bypassed", "Bypassed") : body.t("status.on", "On")
-    return group ? group + " · " + state : state
+  readonly property string activeGroup: {
+    if (!preset) return ""
+    var k = String(preset.group_key || "")
+    if (k) return k
+    var g = String(preset.group || "")
+    return g === "AutoEQ" ? "autoeq" : g === "Listening" ? "listening"
+      : g === "Community" ? "community" : "saved"
   }
-  // True when the open preset is the one autoloaded for the selected output.
-  readonly property bool autoloadOn: !!preset && linkedPreset !== ""
-    && linkedPreset === String(preset.name)
+  readonly property color activeTint: body.groupColor(activeGroup)
+  readonly property string activeTitle: {
+    if (!preset) return errorText ? errorText : body.t("loading", "Reading audio state…")
+    return String(preset.name || "")
+  }
 
   signal act(string action, string value)
   signal dismissed()
@@ -153,15 +220,19 @@ FocusScope {
   }
 
   implicitWidth: Math.round(384 * u)
-  implicitHeight: Math.round(Math.max(480 * u, column.height + 118 * u))
+  implicitHeight: Math.round(Math.max(480 * u, column.height + 134 * u))
 
-  FontLoader { id: hanken; source: Qt.resolvedUrl("fonts/hanken.woff2") }
+  FontLoader { id: doto; source: Qt.resolvedUrl("fonts/Doto.ttf") }
+  FontLoader { id: inter; source: Qt.resolvedUrl("fonts/InterVariable.ttf") }
+  readonly property string dotFamily: doto.name.length > 0 ? doto.name : "Doto"
   readonly property string fontFamily: {
+    if (body.appStyle === "pixel") return body.dotFamily
     if (body.appFont === "poppins") return "Poppins"
     if (body.appFont === "noto") return "Noto Sans"
     if (body.appFont === "mono") return "monospace"
-    return hanken.name.length > 0 ? hanken.name : fallbackFont
+    return inter.name.length > 0 ? inter.name : fallbackFont
   }
+  readonly property string monoFamily: body.appFont === "mono" ? body.fontFamily : "monospace"
 
   Keys.onPressed: function(e) {
     if (e.key === Qt.Key_Escape) {
@@ -170,51 +241,71 @@ FocusScope {
     }
   }
 
-  // ---------------------------------------------------------------- pieces
+  // ---------------------------------------------------------------- dotted icons
+
+  readonly property var dotPatterns: ({
+    more: [".......", ".......", ".......", ".#.#.#.", ".......", ".......", "......."],
+    refresh: ["..####.", ".#...##", "#...###", "#......", "#......", ".#...#.", "..###.."],
+    edit: [".....##", "....##.", "...##..", "..##...", ".##....", "##.....", "#......"],
+    check: [".......", "......#", ".....#.", "#...#..", ".#.#...", "..#....", "......."],
+    undo: ["...#...", "..#....", ".#.....", "#######", ".#.....", "..#....", "...#..."],
+    chevronDown: [".......", "#.....#", ".#...#.", "..#.#..", "...#...", ".......", "......."],
+    chevronRight: [".......", "..#....", "...#...", "....#..", "...#...", "..#....", "......."],
+    arrowRight: ["...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..."]
+  })
+
+  component DotIcon: Item {
+    id: icon
+    property string glyph: ""
+    property real size: 14
+    property color color: body.cMuted
+    width: size * body.u
+    height: width
+    readonly property real pitch: width / 7
+    readonly property real dotSize: Math.max(1.2, pitch * 0.78)
+    readonly property var cells: {
+      var p = body.dotPatterns[glyph] || []
+      var out = []
+      for (var y = 0; y < p.length; y++) {
+        var row = String(p[y])
+        for (var x = 0; x < row.length; x++) {
+          if (row.charAt(x) === "#") out.push({ x: x, y: y })
+        }
+      }
+      return out
+    }
+    Repeater {
+      model: icon.cells
+      Rectangle {
+        required property var modelData
+        x: modelData.x * icon.pitch + (icon.pitch - icon.dotSize) / 2
+        y: modelData.y * icon.pitch + (icon.pitch - icon.dotSize) / 2
+        width: icon.dotSize
+        height: width
+        radius: width / 2
+        color: icon.color
+        antialiasing: true
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- primitives
 
   component T: Text {
     property real px: 13
     property int w: 400
     property bool num: false
     property real lh: 0
+    property string family: ""
     color: body.cText
     textFormat: Text.PlainText
-    font.family: body.fontFamily
+    font.family: family !== "" ? family : body.fontFamily
     font.pixelSize: px * body.u * body.textScale
     font.variableAxes: ({ wght: w })
     font.features: num ? ({ tnum: 1 }) : ({})
     lineHeight: lh > 0 ? lh / 1.303 : 1
     elide: Text.ElideRight
     Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 150 } }
-  }
-
-  component Icon: Item {
-    id: icon
-    property string name: ""
-    property real size: 16
-    property color color: body.cMuted
-    readonly property var paths: ({
-      power: "M12 4v8M7.05 6.05a7 7 0 1 0 9.9 0",
-      refresh: "M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4",
-      grow: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
-      check: "M5 12.5l4.5 4.5L19 7.5",
-      next: "M9 6l6 6-6 6",
-      pencil: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM14 7l3 3",
-      revert: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"
-    })
-    width: size * body.u
-    height: size * body.u
-    Shape {
-      width: 24; height: 24
-      scale: icon.width / 24
-      transformOrigin: Item.TopLeft
-      preferredRendererType: Shape.CurveRenderer
-      ShapePath {
-        strokeColor: icon.color; strokeWidth: 1.7; fillColor: "transparent"
-        capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-        PathSvg { path: icon.paths[icon.name] || "" }
-      }
-    }
   }
 
   component Tap: MouseArea {
@@ -226,45 +317,127 @@ FocusScope {
     onClicked: if (action) body.act(action, value)
   }
 
-  component HeaderChip: Rectangle {
-    id: chip
-    property string label: ""
-    property real px: 10.5
-    property int w: 650
-    property bool dot: true
-    height: Math.max(20 * body.u, (13.7 * body.textScale + 5.5) * body.u)
-    width: chipRow.implicitWidth + (chip.dot ? 23 : 14) * body.u
-    radius: body.rr(5)
-    color: body.cAccentSoft
-    border.width: body.hair
-    border.color: body.cAccentLine
-    Row {
-      id: chipRow
-      x: 7 * body.u
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 5 * body.u
+  component Dots: Row {
+    id: dots
+    property bool running: true
+    spacing: 3 * body.u
+    Repeater {
+      model: 4
       Rectangle {
-        visible: chip.dot
-        width: 4 * body.u
+        required property int index
+        width: 3 * body.u
         height: width
-        radius: width / 2
+        radius: width * 0.22
         color: body.cAccent
-        anchors.verticalCenter: parent.verticalCenter
-      }
-      T {
-        anchors.verticalCenter: parent.verticalCenter
-        text: chip.label
-        px: chip.px
-        w: chip.w
-        color: body.cAccent
-        font.letterSpacing: 0.35 * body.u
+        opacity: 0.2
+        SequentialAnimation on opacity {
+          running: dots.running && !body.reduceMotion
+          loops: Animation.Infinite
+          PauseAnimation { duration: index * 110 }
+          NumberAnimation { to: 1; duration: 180; easing.type: Easing.OutCubic }
+          NumberAnimation { to: 0.2; duration: 240; easing.type: Easing.InCubic }
+          PauseAnimation { duration: (3 - index) * 110 }
+        }
       }
     }
   }
 
-  component Hairline: Rectangle {
-    height: body.hair
-    color: body.cLineSoft
+  component BypassRocker: Rectangle {
+    id: rocker
+    property bool on: true
+    property bool interactive: true
+    width: 70 * body.u
+    height: 26 * body.u
+    radius: body.rr(3)
+    color: "transparent"
+    border.width: Math.max(1, Math.round(1.5 * body.u))
+    border.color: rockerTap.containsMouse && rocker.interactive ? body.cAccent
+      : !rocker.on ? body.cText : body.cLine
+    opacity: rocker.interactive ? 1 : 0.45
+    antialiasing: true
+    Behavior on border.color { ColorAnimation { duration: body.reduceMotion ? 0 : 110 } }
+
+    Rectangle {
+      visible: !rocker.on
+      x: 1.5 * body.u; y: 1.5 * body.u
+      width: rocker.width / 2 - 2.2 * body.u
+      height: rocker.height - 3 * body.u
+      radius: body.rr(2)
+      color: body.cText
+    }
+    Rectangle {
+      visible: rocker.on
+      x: rocker.width / 2 + 0.6 * body.u; y: 1.5 * body.u
+      width: rocker.width / 2 - 2.2 * body.u
+      height: rocker.height - 3 * body.u
+      radius: body.rr(2)
+      color: body.cAccent
+    }
+    T {
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: rocker.width / 2
+      horizontalAlignment: Text.AlignHCenter
+      text: "BYP"
+      px: 10
+      w: 650
+      family: body.monoFamily
+      color: !rocker.on ? body.cBg : body.cMuted
+    }
+    T {
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: rocker.width / 2
+      horizontalAlignment: Text.AlignHCenter
+      text: "IN"
+      px: 10
+      w: 650
+      family: body.monoFamily
+      color: rocker.on ? body.cInk : body.cMuted
+    }
+    MouseArea {
+      id: rockerTap
+      anchors.fill: parent
+      hoverEnabled: true
+      enabled: rocker.interactive
+      cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+      onClicked: body.act("bypass", "")
+    }
+  }
+
+  component IconBtn: Item {
+    id: ib
+    property string glyph: ""
+    property string action: ""
+    property bool interactive: true
+    property color tint: body.cMuted
+    property bool active: false
+    width: 28 * body.u
+    height: width
+    Rectangle {
+      anchors.fill: parent
+      radius: body.rr(5)
+      color: (ibTap.containsMouse || ib.active) && ib.interactive ? body.hoverFill : "transparent"
+      border.width: (ibTap.containsMouse || ib.active) && ib.interactive ? body.hair : 0
+      border.color: body.hoverLine
+      Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 100 } }
+    }
+    DotIcon {
+      anchors.centerIn: parent
+      glyph: ib.glyph
+      size: 15
+      color: ib.active ? body.cAccent
+        : (ibTap.containsMouse && ib.interactive ? body.cText : ib.tint)
+      opacity: ib.interactive ? 1 : 0.4
+    }
+    MouseArea {
+      id: ibTap
+      anchors.fill: parent
+      hoverEnabled: true
+      enabled: ib.interactive
+      cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+      onClicked: if (ib.action) body.act(ib.action, "")
+    }
   }
 
   component Switch: Rectangle {
@@ -272,53 +445,52 @@ FocusScope {
     property bool on: false
     width: 32 * body.u
     height: 18 * body.u
-    radius: Math.min(height / 2, body.rr(9))
+    radius: height / 2
     color: on ? body.cSwitchOn : body.cTrack
     Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 150 } }
     Rectangle {
-      width: 12 * body.u; height: width; radius: Math.min(width / 2, body.rr(6))
+      width: 12 * body.u
+      height: width
+      radius: width / 2
       y: 3 * body.u
       x: (sw.on ? 17 : 3) * body.u
       color: sw.on ? body.cOnKnob : body.cKnob
       Behavior on x {
-        NumberAnimation {
-          duration: body.reduceMotion ? 0 : 150
-          easing.type: Easing.OutCubic
-        }
+        NumberAnimation { duration: body.reduceMotion ? 0 : 160; easing.type: Easing.OutCubic }
       }
     }
   }
 
-  component IconButton: Item {
-    id: ib
-    property string icon: ""
+  component InlineToggle: Item {
+    id: it
+    property string label: ""
+    property bool on: false
     property string action: ""
     property bool interactive: true
-    property color tint: body.cMuted
-    width: 30 * body.u
-    height: 30 * body.u
-    Rectangle {
-      anchors.fill: parent
-      radius: width / 2
-      color: ibTap.containsMouse && ib.interactive ? body.cHover : "transparent"
-      Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 90 } }
-    }
-    Icon {
-      anchors.centerIn: parent
-      name: ib.icon
-      size: 15
-      color: ib.tint
-      opacity: ib.interactive ? 1 : 0.4
-      scale: ibTap.pressed ? 0.84 : (ibTap.containsMouse && ib.interactive ? 1.08 : 1.0)
-      Behavior on scale {
-        NumberAnimation { duration: body.reduceMotion ? 0 : 130; easing.type: Easing.OutBack }
+    implicitWidth: itRow.implicitWidth
+    implicitHeight: 24 * body.u
+    opacity: interactive ? 1 : 0.45
+    Row {
+      id: itRow
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.right: parent.right
+      spacing: 7 * body.u
+      T {
+        anchors.verticalCenter: parent.verticalCenter
+        text: it.label
+        px: 11.5
+        w: 500
+        color: it.on ? body.cText : body.cMuted
+      }
+      Switch {
+        anchors.verticalCenter: parent.verticalCenter
+        on: it.on
       }
     }
     Tap {
-      id: ibTap
       anchors.fill: parent
-      action: ib.action
-      enabled: ib.interactive
+      action: it.action
+      enabled: it.interactive
     }
   }
 
@@ -328,26 +500,26 @@ FocusScope {
     property bool on: false
     property string action: ""
     property bool interactive: true
-    height: 40 * body.u
-    radius: body.rr(8)
-    color: tileTap.containsMouse && interactive ? body.cSurfaceHi : body.cSurface
+    height: 38 * body.u
+    radius: body.rr(6)
+    color: tileTap.containsMouse && tile.interactive ? body.hoverFill : body.cCard
     border.width: body.hair
-    border.color: tile.on ? Qt.rgba(body.cAccent.r, body.cAccent.g, body.cAccent.b, 0.4) : body.cLine
-    opacity: interactive ? 1 : 0.5
+    border.color: tile.on ? body.hoverLine : body.cLine
+    opacity: tile.interactive ? 1 : 0.5
     scale: tileTap.pressed ? 0.985 : 1.0
-    Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 140 } }
-    Behavior on border.color { ColorAnimation { duration: body.reduceMotion ? 0 : 160 } }
+    Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 120 } }
+    Behavior on border.color { ColorAnimation { duration: body.reduceMotion ? 0 : 150 } }
     Behavior on scale {
       NumberAnimation { duration: body.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
     }
     T {
       anchors.left: parent.left
-      anchors.leftMargin: 10 * body.u
+      anchors.leftMargin: 11 * body.u
       anchors.right: sw.left
       anchors.rightMargin: 6 * body.u
       anchors.verticalCenter: parent.verticalCenter
       text: tile.label
-      px: 12.5
+      px: 12
       w: 500
     }
     Switch {
@@ -365,74 +537,44 @@ FocusScope {
     }
   }
 
-  // Compact label + switch used inline in a section header.
-  component InlineToggle: Item {
-    id: it
-    property string label: ""
-    property bool on: false
-    property string action: ""
-    property bool interactive: true
-    implicitWidth: itRow.implicitWidth
-    implicitHeight: 26 * body.u
-    opacity: interactive ? 1 : 0.5
-    scale: itTap.pressed ? 0.95 : 1.0
-    Behavior on scale {
-      NumberAnimation { duration: body.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
-    }
-    Row {
-      id: itRow
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 7 * body.u
-      T {
-        anchors.verticalCenter: parent.verticalCenter
-        text: it.label
-        px: 12
-        w: 500
-        color: it.on ? body.cText : body.cMuted
-      }
-      Switch {
-        anchors.verticalCenter: parent.verticalCenter
-        on: it.on
-      }
-    }
-    Tap {
-      id: itTap
-      anchors.fill: parent
-      action: it.action
-      enabled: it.interactive
-    }
-  }
-
   component Btn: Rectangle {
     id: btn
     property string label: ""
     property string action: ""
     property string value: ""
-    property bool primary: true
+    property string glyph: ""
     property bool interactive: true
-    implicitHeight: 40 * body.u
-    radius: body.rr(8)
-    color: !interactive ? body.cTrack
-      : btnTap.pressed ? body.cPress
-      : btnTap.containsMouse ? (primary ? Qt.rgba(body.cAccent.r, body.cAccent.g, body.cAccent.b, 0.24) : body.cHover)
-      : primary ? body.cAccentSoft : "transparent"
-    border.width: primary ? 0 : body.hair
-    border.color: body.cLine
-    opacity: btnTap.pressed ? 0.9 : (interactive ? 1 : 0.5)
-    scale: btnTap.pressed ? 0.975 : 1.0
+    implicitHeight: 42 * body.u
+    radius: body.rr(4)
+    color: !btn.interactive ? body.cTrack
+      : btnTap.pressed ? Qt.darker(body.cAccent, 1.08)
+      : btnTap.containsMouse ? Qt.lighter(body.cAccent, 1.08)
+      : body.cAccent
+    opacity: btn.interactive ? 1 : 0.5
+    scale: btnTap.pressed ? 0.985 : 1.0
     Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 110 } }
     Behavior on scale {
       NumberAnimation { duration: body.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
     }
-    T {
+    Row {
       anchors.centerIn: parent
-      width: parent.width - 20 * body.u
-      horizontalAlignment: Text.AlignHCenter
-      text: btn.label
-      px: 14
-      w: btn.primary ? 600 : 500
-      color: btn.primary ? body.cAccentText : body.cText
+      spacing: 7 * body.u
+      DotIcon {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: btn.glyph !== ""
+        glyph: btn.glyph
+        size: 13
+        color: body.cInk
+      }
+      T {
+        anchors.verticalCenter: parent.verticalCenter
+        text: btn.label.toUpperCase()
+        px: 11.5
+        w: 650
+        family: body.monoFamily
+        color: body.cInk
+        font.letterSpacing: 0.7 * body.u
+      }
     }
     Tap {
       id: btnTap
@@ -443,23 +585,51 @@ FocusScope {
     }
   }
 
-  // Slim scrollbar sitting inside a list's container.
   component ScrollBar: Rectangle {
     property var target: null
     visible: target && target.contentHeight > target.height + 1
-    anchors.right: parent.right
-    anchors.rightMargin: 2 * body.u
-    width: 2 * body.u
+    x: body.width - body.pad - 5 * body.u
+    width: 3 * body.u
     radius: width / 2
-    height: target ? Math.max(18 * body.u, target.height * target.height / target.contentHeight) : 0
+    height: target ? Math.max(18 * body.u, target.height * target.height / Math.max(1, target.contentHeight)) : 0
     y: target ? Math.min(target.height - height, target.contentY / Math.max(1, target.contentHeight - target.height) * (target.height - height)) : 0
     color: body.cMuted
-    opacity: target && (target.moving || target.flicking) ? 0.95 : 0.45
-    Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 180 } }
+    opacity: target && (target.moving || target.flicking) ? 0.9 : 0.5
+    Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 160 } }
     z: 3
   }
 
-  // ---------------------------------------------------------------- background
+  // Soft fade over the edge of a scrollable list that still has more to show.
+  component ScrollShadow: Rectangle {
+    id: shade
+    color: "transparent"
+    property var target: null
+    property bool edgeBottom: true
+    x: 0
+    y: shade.edgeBottom ? (parent ? parent.height - height : 0) : 0
+    width: parent ? parent.width : 0
+    height: 22 * body.u
+    visible: opacity > 0.001
+    opacity: {
+      if (!shade.target) return 0
+      var over = shade.target.contentHeight - shade.target.height
+      if (over <= 1) return 0
+      var near = shade.edgeBottom ? over - shade.target.contentY : shade.target.contentY
+      return Math.max(0, Math.min(1, near / Math.max(1, height)))
+    }
+    Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 110 } }
+    z: 2
+    gradient: Gradient {
+      GradientStop {
+        position: 0
+        color: shade.edgeBottom ? Qt.rgba(body.cBg.r, body.cBg.g, body.cBg.b, 0) : body.cBg
+      }
+      GradientStop {
+        position: 1
+        color: shade.edgeBottom ? body.cBg : Qt.rgba(body.cBg.r, body.cBg.g, body.cBg.b, 0)
+      }
+    }
+  }
 
   Rectangle {
     anchors.fill: parent
@@ -468,74 +638,70 @@ FocusScope {
 
   // ---------------------------------------------------------------- header
 
-  Rectangle {
-    id: brandPill
-    x: body.pad; y: 10 * body.u + (1 - body.reveal) * 4 * body.u
-    opacity: body.reveal
+  Item {
+    id: header
+    x: body.pad
+    y: 12 * body.u
+    width: body.width - 2 * body.pad
     height: 30 * body.u
-    width: brandRow.implicitWidth + 22 * body.u
-    radius: Math.min(height / 2, body.rr(15))
-    color: body.cBg
+    opacity: body.reveal
 
     Row {
-      id: brandRow
-      x: 11 * body.u
+      anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      spacing: 7 * body.u
+      spacing: 8 * body.u
       Mark {
         anchors.verticalCenter: parent.verticalCenter
-        height: 15 * body.u
+        height: 18 * body.u
         width: height * 21 / 19
         color: body.cAccent
       }
       T {
         anchors.verticalCenter: parent.verticalCenter
         text: body.t("title", "Refect")
-        px: 13
-        w: 500
-        font.letterSpacing: -0.39 * body.u
+        px: 22
+        w: 900
+        family: body.dotFamily
+        color: body.cText
+        lh: 1.0
+        font.letterSpacing: 0.6 * body.u
       }
     }
-  }
-
-  Rectangle {
-    id: toolsPill
-    anchors.right: parent.right
-    anchors.rightMargin: body.pad
-    y: 10 * body.u + (1 - body.reveal) * 4 * body.u
-    opacity: body.reveal
-    width: 64 * body.u
-    height: 30 * body.u
-    radius: Math.min(height / 2, body.rr(15))
-    color: body.cBg
 
     Row {
-      anchors.centerIn: parent
-      IconButton {
-        icon: "power"
-        action: "bypass"
-        interactive: !!body.status && !body.busy
-        tint: body.bypassed ? body.cRed : body.cAccent
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 8 * body.u
+      Dots {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: body.busy
+        running: body.busy
       }
-      IconButton {
-        icon: "refresh"
+      BypassRocker {
+        anchors.verticalCenter: parent.verticalCenter
+        on: !body.bypassed
+        interactive: !!body.status && !body.busy
+      }
+      IconBtn {
+        anchors.verticalCenter: parent.verticalCenter
+        glyph: "refresh"
         action: "refresh"
         interactive: !body.busy
-        tint: body.cMuted
       }
     }
   }
 
-  // ---------------------------------------------------------------- content
+  // ---------------------------------------------------------------- scrollable content
 
   Flickable {
     id: flick
-    x: 0; y: 52 * body.u + (1 - body.reveal) * 6 * body.u
-    opacity: body.reveal
+    x: 0
+    y: 58 * body.u
     width: body.width
-    height: Math.max(0, (body.height - body.pad - 40 * body.u) - 10 * body.u - y)
+    height: Math.max(0, (body.height - body.pad - 42 * body.u) - 10 * body.u - y)
+    opacity: body.reveal
     contentWidth: width
-    contentHeight: column.height + 6 * body.u
+    contentHeight: column.height + 8 * body.u
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
@@ -546,267 +712,379 @@ FocusScope {
       width: flick.width - 2 * body.pad
       spacing: 0
 
-      Item { width: 1; height: 4 * body.u }
+      Item { width: 1; height: 8 * body.u }
 
-      Item {
+      // Hero: preset name and a line of status details.
+      Column {
+        id: heroCol
         width: parent.width
-        height: heroCol.height
+        spacing: 6 * body.u
 
-        Column {
-          id: heroCol
+        T {
           width: parent.width
-          spacing: 4 * body.u
+          text: body.activeTitle
+          px: 27
+          lh: 1.04
+          w: 900
+          family: body.dotFamily
+          color: body.cText
+          font.letterSpacing: 0.54 * body.u
+          wrapMode: Text.Wrap
+          maximumLineCount: 2
+          elide: Text.ElideRight
+        }
+
+        Item {
+          width: parent.width
+          height: Math.max(subtitleRow.implicitHeight, preampText.implicitHeight)
+
+          Row {
+            id: subtitleRow
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6 * body.u
+            Rectangle {
+              visible: !!body.preset
+              anchors.verticalCenter: parent.verticalCenter
+              width: 6 * body.u
+              height: width
+              radius: width / 2
+              color: body.activeTint
+            }
+            T {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: !!body.preset
+              text: body.preset ? String(body.preset.group || body.t("group.saved", "My presets")) : ""
+              px: 11.5
+              w: 650
+              color: body.activeTint
+            }
+            T {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: !!body.preset
+              text: "·"
+              px: 11.5
+              color: body.cFaint
+            }
+            T {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: !!body.preset
+              text: body.bypassed ? body.t("status.bypassed", "Bypassed") : body.t("status.on", "On")
+              px: 11.5
+              w: 500
+              color: body.bypassed ? body.cRed : body.cMuted
+            }
+            Row {
+              anchors.verticalCenter: parent.verticalCenter
+              visible: !!body.preset && body.preset.modified === true
+              spacing: 3 * body.u
+              T {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "·"
+                px: 11.5
+                color: body.cFaint
+              }
+              DotIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "edit"
+                size: 10
+                color: body.cAccent
+              }
+              T {
+                anchors.verticalCenter: parent.verticalCenter
+                text: body.t("status.edited", "Edited")
+                px: 11.5
+                w: 600
+                color: body.cAccent
+              }
+            }
+          }
 
           T {
-            width: parent.width
-            text: body.preset ? String(body.preset.name)
-              : (body.errorText ? body.errorText : body.t("loading", "Reading audio state…"))
-            px: 24
-            w: 600
-            lh: 1.05
-            font.letterSpacing: -0.48 * body.u
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-          }
-          T {
-            width: parent.width
-            visible: !!body.preset || body.errorText === ""
-            text: body.subtitle
-            px: 13
-            lh: 1.35
+            id: preampText
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!body.preset && body.preset.preamp !== undefined
+            text: body.preset ? body.t("preamp", "Preamp %1 dB").arg(body.dbText(body.preset.preamp)) : ""
+            px: 10.5
+            num: true
             color: body.cMuted
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
           }
-          T {
-            visible: !!body.status && body.errorText !== ""
-            width: parent.width
-            text: body.errorText
-            px: 12
-            lh: 1.35
-            color: body.cRed
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-          }
+        }
+
+        T {
+          visible: !!body.status && body.errorText !== ""
+          width: parent.width
+          text: body.errorText
+          px: 12
+          lh: 1.35
+          color: body.cRed
+          wrapMode: Text.Wrap
+          maximumLineCount: 2
+          elide: Text.ElideRight
         }
       }
 
-      Item { width: 1; height: 16 * body.u }
+      Item { width: 1; height: 20 * body.u }
 
+      // Presets section header
       Item {
         width: parent.width
-        height: presetChip.height
-        HeaderChip {
-          id: presetChip
-          label: body.t("section.preset", "Presets")
+        height: 24 * body.u
+        T {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          text: body.t("section.preset", "Presets")
+          px: 10
+          w: 700
+          family: body.monoFamily
+          color: body.cMuted
+          font.letterSpacing: 1.0 * body.u
         }
         T {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          visible: body.library.length > 0
-          text: String(body.library.length)
-          px: 12
-          color: body.cMuted
+          visible: body.libraryTotal > 0
+          text: String(body.libraryTotal)
+          px: 10.5
           num: true
+          color: body.cMuted
         }
       }
 
-      Item { width: 1; height: 6 * body.u }
+      Item { width: 1; height: 8 * body.u }
 
       Item {
         width: parent.width
-        height: body.library.length > 0
-          ? Math.min(body.library.length * body.presetRowH, body.presetRowH * body.visiblePresetRows)
-          : 44 * body.u
+        height: body.presetRows.length > 0 ? Math.min(body.presetRowsHeight, body.listMaxH) : 40 * body.u
 
         ListView {
           id: presetList
           anchors.fill: parent
-          visible: body.library.length > 0
+          visible: body.presetRows.length > 0
           clip: true
           spacing: 0
           boundsBehavior: Flickable.StopAtBounds
-          model: body.library
+          model: body.presetRows
           property int lastActive: -1
 
-          // Only follow the active preset when it actually changes. Status
-          // polls and wheel scrolling must never pull the list back.
           function syncActive() {
-            if (body.activePresetIndex >= 0 && body.activePresetIndex !== lastActive) {
-              lastActive = body.activePresetIndex
-              positionViewAtIndex(body.activePresetIndex, ListView.Contain)
+            if (body.activeRowIndex >= 0 && body.activeRowIndex !== lastActive) {
+              lastActive = body.activeRowIndex
+              positionViewAtIndex(body.activeRowIndex, ListView.Contain)
             }
           }
           Component.onCompleted: Qt.callLater(syncActive)
           onCountChanged: if (count > 0) Qt.callLater(syncActive)
           Connections {
             target: body
-            function onActivePresetIndexChanged() { Qt.callLater(presetList.syncActive) }
+            function onActiveRowIndexChanged() { Qt.callLater(presetList.syncActive) }
           }
 
-          delegate: Rectangle {
+          delegate: Item {
             id: prow
             required property var modelData
             required property int index
-            readonly property bool active: body.activePresetIndex === index
-            readonly property bool edited: prow.modelData.modified === true
+            readonly property bool isHeader: modelData.kind === "header"
+            readonly property var entry: isHeader ? null : modelData.entry
+            readonly property bool active: !prow.isHeader && body.activeRowIndex === index
+            readonly property bool edited: !prow.isHeader && entry.modified === true
+            readonly property color tint: body.groupColor(prow.isHeader
+              ? String(prow.modelData.key || "") : String(modelData.group || ""))
             width: ListView.view.width
-            height: body.presetRowH
-            radius: body.rr(6)
-            color: prowTap.containsMouse && body.interactive ? body.cHover : "transparent"
-            Rectangle {
-              visible: prow.active
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              width: 3 * body.u
-              height: 22 * body.u
-              radius: width / 2
-              color: body.cAccent
-            }
-            scale: prowTap.pressed ? 0.985 : 1.0
-            Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 140 } }
-            Behavior on scale {
-              NumberAnimation { duration: body.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
+            height: prow.isHeader ? body.groupRowH : body.presetRowH
+
+            // Group heading: coloured name in a tinted pill, dotted chevron, count.
+            Item {
+              visible: prow.isHeader
+              anchors.fill: parent
+              Row {
+                anchors.left: parent.left
+                anchors.leftMargin: 1 * body.u
+                anchors.verticalCenter: parent.verticalCenter
+                Rectangle {
+                  width: groupChipRow.implicitWidth + 10 * body.u
+                  height: 24 * body.u
+                  radius: body.rr(4)
+                  color: headerTap.containsMouse
+                    ? Qt.rgba(prow.tint.r, prow.tint.g, prow.tint.b, 0.16) : "transparent"
+                  border.width: headerTap.containsMouse ? body.hair : 0
+                  border.color: Qt.rgba(prow.tint.r, prow.tint.g, prow.tint.b, 0.6)
+                  Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 100 } }
+                  Row {
+                    id: groupChipRow
+                    anchors.centerIn: parent
+                    spacing: 4 * body.u
+                    DotIcon {
+                      anchors.verticalCenter: parent.verticalCenter
+                      glyph: prow.isHeader && prow.modelData.folded === true ? "chevronRight" : "chevronDown"
+                      size: 10
+                      color: headerTap.containsMouse ? body.cText : body.cMuted
+                    }
+                    T {
+                      anchors.verticalCenter: parent.verticalCenter
+                      text: prow.isHeader ? String(prow.modelData.label || "") : ""
+                      px: 11.5
+                      w: 650
+                      color: prow.tint
+                    }
+                  }
+                }
+              }
+              T {
+                anchors.right: parent.right
+                anchors.rightMargin: 4 * body.u
+                anchors.verticalCenter: parent.verticalCenter
+                text: prow.isHeader ? String(prow.modelData.count) : ""
+                px: 10.5
+                num: true
+                color: headerTap.containsMouse ? body.cText : body.cMuted
+              }
+              MouseArea {
+                id: headerTap
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: body.online
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: if (prow.isHeader) body.toggleGroup(String(prow.modelData.key || ""))
+              }
             }
 
-            Column {
-              anchors.left: parent.left
-              anchors.leftMargin: 10 * body.u
-              anchors.right: prowActions.left
-              anchors.rightMargin: 8 * body.u
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: 1 * body.u
-              T {
-                width: parent.width
-                text: String(prow.modelData.name || "")
-                px: 13.5
-                w: prow.active ? 600 : 500
+            // Preset row
+            Rectangle {
+              id: rowBg
+              visible: !prow.isHeader
+              anchors.fill: parent
+              radius: body.rr(6)
+              color: prowTap.containsMouse && !prow.active && body.interactive ? body.hoverFill
+                : prow.active ? body.cAccentSoft : "transparent"
+              border.width: prowTap.containsMouse && !prow.active && body.interactive ? body.hair : 0
+              border.color: body.hoverLine
+              Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 120 } }
+
+              Rectangle {
+                visible: prow.active
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3 * body.u
+                height: 20 * body.u
+                radius: width / 2
+                color: body.cAccent
               }
+
               Row {
-                width: parent.width
-                visible: !!prow.modelData.group
-                spacing: 4 * body.u
-                Rectangle {
-                  width: 4 * body.u
-                  height: width
-                  radius: width / 2
-                  color: body.cAccent
-                  anchors.verticalCenter: parent.verticalCenter
-                }
+                anchors.left: parent.left
+                anchors.leftMargin: 11 * body.u
+                anchors.right: actions.left
+                anchors.rightMargin: 6 * body.u
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 5 * body.u
                 T {
-                  width: parent.width - 8 * body.u
-                  text: String(prow.modelData.group || "")
-                  px: 10.5
-                  w: 600
-                  color: body.cAccent
-                  font.letterSpacing: 0.2 * body.u
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width - (prow.edited ? 15 * body.u : 0)
+                  text: prow.entry ? String(prow.entry.name || "") : ""
+                  px: 13
+                  w: prow.active ? 650 : 500
+                  color: prow.active || prowTap.containsMouse ? body.cText : body.cMuted
                 }
-              }
-            }
-            Row {
-              id: prowActions
-              anchors.right: parent.right
-              anchors.rightMargin: 8 * body.u
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: 4 * body.u
-              z: 2
-              Item {
-                visible: prow.edited
-                width: 16 * body.u
-                height: 24 * body.u
-                Icon {
-                  anchors.centerIn: parent
-                  name: "pencil"
-                  size: 11.5
+                DotIcon {
+                  visible: prow.edited
+                  anchors.verticalCenter: parent.verticalCenter
+                  glyph: "edit"
+                  size: 10
                   color: body.cAccent
                 }
               }
-              Item {
-                visible: prow.edited
-                width: 24 * body.u
-                height: 24 * body.u
-                Rectangle {
-                  anchors.fill: parent
-                  radius: width / 2
-                  color: revTap.containsMouse && body.interactive ? body.cSurfaceHi : "transparent"
-                  Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 90 } }
-                }
-                Icon {
-                  anchors.centerIn: parent
-                  name: "revert"
-                  size: 12.5
-                  color: body.cAccent
-                  opacity: body.interactive ? 1 : 0.4
-                  scale: revTap.pressed ? 0.84 : (revTap.containsMouse && body.interactive ? 1.08 : 1.0)
-                  Behavior on scale {
-                    NumberAnimation { duration: body.reduceMotion ? 0 : 120; easing.type: Easing.OutBack }
+
+              Row {
+                id: actions
+                anchors.right: parent.right
+                anchors.rightMargin: 6 * body.u
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3 * body.u
+                z: 2
+
+                Item {
+                  visible: prow.edited
+                  width: 24 * body.u
+                  height: 24 * body.u
+                  Rectangle {
+                    anchors.fill: parent
+                    radius: body.rr(5)
+                    color: revTap.containsMouse && body.interactive ? body.hoverFill : "transparent"
+                  }
+                  DotIcon {
+                    anchors.centerIn: parent
+                    glyph: "undo"
+                    size: 12
+                    color: body.cAccent
+                    opacity: body.interactive ? 1 : 0.4
+                  }
+                  MouseArea {
+                    id: revTap
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: body.interactive && prow.edited
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: body.act("revert", String(prow.entry ? prow.entry.name || "" : ""))
                   }
                 }
-                Tap {
-                  id: revTap
-                  anchors.fill: parent
-                  action: "revert"
-                  value: String(prow.modelData.name || "")
-                  enabled: body.interactive && prow.edited
-                }
-              }
-              Item {
-                visible: prow.active
-                width: 18 * body.u
-                height: 24 * body.u
-                Icon {
-                  anchors.centerIn: parent
-                  name: "check"
+
+                DotIcon {
+                  visible: prow.active
+                  anchors.verticalCenter: parent.verticalCenter
+                  glyph: "check"
                   size: 13
                   color: body.cAccent
-                  opacity: prow.active ? 1 : 0
-                  scale: prow.active ? 1 : 0.55
-                  Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 150 } }
-                  Behavior on scale {
-                  NumberAnimation { duration: body.reduceMotion ? 0 : 150; easing.type: Easing.OutCubic }
-                  }
                 }
               }
-            }
-            Tap {
-              id: prowTap
-              anchors.left: parent.left
-              anchors.top: parent.top
-              anchors.bottom: parent.bottom
-              anchors.right: prow.edited ? prowActions.left : parent.right
-              action: "preset"
-              value: String(prow.modelData.name || "")
-              enabled: body.interactive && !prow.active
+
+              MouseArea {
+                id: prowTap
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: prow.edited ? actions.left : parent.right
+                hoverEnabled: true
+                enabled: body.interactive && !prow.active
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: body.act("preset", String(prow.entry ? prow.entry.name || "" : ""))
+              }
             }
           }
         }
 
         T {
-          visible: body.library.length === 0
+          visible: body.presetRows.length === 0
           anchors.fill: parent
           verticalAlignment: Text.AlignVCenter
           text: body.t("presets.empty", "No presets found")
-          px: 13
+          px: 12
           color: body.cMuted
         }
+        ScrollShadow { target: presetList; edgeBottom: false }
+        ScrollShadow { target: presetList; edgeBottom: true }
         ScrollBar { target: presetList }
       }
 
-      Item { width: 1; height: 16 * body.u }
+      Item { width: 1; height: 22 * body.u }
 
+      // Outputs section header with auto-output toggle
       Item {
         width: parent.width
-        height: Math.max(22 * body.u, outputChip.height)
-        HeaderChip {
-          id: outputChip
+        height: Math.max(26 * body.u, outputToggle.implicitHeight)
+        T {
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
-          label: body.t("section.output", "Output")
+          text: body.t("section.output", "Output")
+          px: 10
+          w: 700
+          family: body.monoFamily
+          color: body.cMuted
+          font.letterSpacing: 1.0 * body.u
         }
         InlineToggle {
+          id: outputToggle
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           label: body.t("output.auto", "Auto output")
@@ -816,12 +1094,12 @@ FocusScope {
         }
       }
 
-      Item { width: 1; height: 6 * body.u }
+      Item { width: 1; height: 8 * body.u }
 
       Item {
         width: parent.width
         height: body.outputs.length > 0
-          ? Math.min(body.outputs.length * body.outputRowH, body.outputRowH * body.visibleOutputRows)
+          ? Math.min(body.outputs.length * body.outputRowH + Math.max(0, body.outputs.length - 1) * 2 * body.u, body.outputListMaxH)
           : 38 * body.u
 
         ListView {
@@ -829,6 +1107,7 @@ FocusScope {
           anchors.fill: parent
           visible: body.outputs.length > 0
           clip: true
+          spacing: 2 * body.u
           boundsBehavior: Flickable.StopAtBounds
           model: body.outputs
 
@@ -836,6 +1115,7 @@ FocusScope {
             id: orow
             required property var modelData
             required property int index
+            readonly property bool chosen: orow.modelData.selected === true
             readonly property string link: {
               var n = String(orow.modelData.name || "")
               return body.autoload[n] ? String(body.autoload[n]) : ""
@@ -843,80 +1123,50 @@ FocusScope {
             width: ListView.view.width
             height: body.outputRowH
             radius: body.rr(6)
-            color: orow.modelData.selected === true ? body.cSurfaceHi
-              : orowTap.containsMouse && body.interactive ? body.cHover
+            color: orow.chosen ? body.cAccentSoft
+              : orowTap.containsMouse && body.interactive ? body.hoverFill
               : "transparent"
-            border.width: orow.modelData.selected === true ? body.hair : 0
-            border.color: body.cLine
-            scale: orowTap.pressed ? 0.985 : 1.0
-            Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 140 } }
-            Behavior on scale {
-              NumberAnimation { duration: body.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
-            }
+            border.width: orow.chosen ? body.hair : 0
+            border.color: orow.chosen ? body.cAccentLine : body.hoverLine
+            Behavior on color { ColorAnimation { duration: body.reduceMotion ? 0 : 120 } }
 
-            // Crisp antialiased ring + dot radio (avoids Shape/CurveRenderer pixelation at small sizes).
-            Rectangle {
-              id: radio
+            DotIcon {
               anchors.left: parent.left
-              anchors.leftMargin: 10 * body.u
+              anchors.leftMargin: 9 * body.u
               anchors.verticalCenter: parent.verticalCenter
-              width: Math.round(12 * body.u)
-              height: width
-              radius: width / 2
-              color: "transparent"
-              border.width: Math.max(1, Math.round(1.4 * body.u))
-              border.color: orow.modelData.selected === true ? body.cAccent : body.cLine
-              antialiasing: true
-              Behavior on border.color { ColorAnimation { duration: body.reduceMotion ? 0 : 150 } }
-              Rectangle {
-                anchors.centerIn: parent
-                width: Math.max(4, Math.round(radio.width * 0.48))
-                height: width
-                radius: width / 2
-                color: body.cAccent
-                antialiasing: true
-                opacity: orow.modelData.selected === true ? 1 : 0
-                scale: orow.modelData.selected === true ? 1 : 0.4
-                Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 150 } }
-                Behavior on scale {
-                  NumberAnimation { duration: body.reduceMotion ? 0 : 140; easing.type: Easing.OutCubic }
-                }
-              }
+              glyph: "check"
+              size: 13
+              opacity: orow.chosen ? 1 : 0
+              color: body.cAccent
             }
             T {
-              anchors.left: radio.right
-              anchors.leftMargin: 9 * body.u
+              anchors.left: parent.left
+              anchors.leftMargin: 27 * body.u
               anchors.right: olink.visible ? olink.left : parent.right
-              anchors.rightMargin: 10 * body.u
+              anchors.rightMargin: 8 * body.u
               anchors.verticalCenter: parent.verticalCenter
               text: String(orow.modelData.label || orow.modelData.name || "")
-              px: 13
-              w: orow.modelData.selected === true ? 500 : 400
-              color: orow.modelData.selected === true ? body.cText : body.cMuted
+              px: 12.5
+              w: orow.chosen ? 600 : 450
+              color: orow.chosen ? body.cText : (orowTap.containsMouse ? body.cText : body.cMuted)
             }
             T {
               id: olink
               visible: orow.link !== ""
               anchors.right: parent.right
-              anchors.rightMargin: 10 * body.u
+              anchors.rightMargin: 9 * body.u
               anchors.verticalCenter: parent.verticalCenter
-              width: Math.min(implicitWidth, parent.width * 0.32)
+              width: Math.min(implicitWidth, parent.width * 0.34)
               text: orow.link
-              px: 11
+              px: 10.5
               color: body.cMuted
-            }
-            Hairline {
-              visible: orow.index < body.outputs.length - 1
-              anchors.bottom: parent.bottom
-              width: parent.width
-              opacity: 0.55
             }
             Tap {
               id: orowTap
               anchors.fill: parent
               action: "output"
               value: String(orow.modelData.index)
-              enabled: body.interactive && orow.modelData.selected !== true
+              enabled: body.interactive && !orow.chosen
             }
           }
         }
@@ -926,9 +1176,11 @@ FocusScope {
           anchors.fill: parent
           verticalAlignment: Text.AlignVCenter
           text: body.t("outputs.empty", "No output devices")
-          px: 13
+          px: 12
           color: body.cMuted
         }
+        ScrollShadow { target: outputList; edgeBottom: false }
+        ScrollShadow { target: outputList; edgeBottom: true }
         ScrollBar { target: outputList }
       }
 
@@ -936,20 +1188,15 @@ FocusScope {
         id: autoloadWrap
         width: parent.width
         clip: true
-        // Only meaningful when there is another output to switch between,
-        // or when the current output already has a preset remembered.
-        readonly property bool shown: body.outputs.length > 1 || body.autoloadOn || body.linkedPreset !== ""
-        height: shown ? 52 * body.u : 0
-        Behavior on height {
-          NumberAnimation { duration: body.reduceMotion ? 0 : 150; easing.type: Easing.OutCubic }
-        }
+        height: body.autoloadShown ? 50 * body.u : 0
+        Behavior on height { NumberAnimation { duration: body.reduceMotion ? 0 : 150; easing.type: Easing.OutCubic } }
 
         ToggleTile {
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.bottom: parent.bottom
-          height: 42 * body.u
-          opacity: autoloadWrap.shown ? 1 : 0
+          height: 40 * body.u
+          opacity: body.autoloadShown ? 1 : 0
           label: body.t("autoload.toggle", "Autoload on this output")
           on: body.autoloadOn
           action: "autoload"
@@ -962,13 +1209,20 @@ FocusScope {
     }
   }
 
-  // Bottom fade hint when the content extends past the flickable edge.
+  // Bottom shadow hint when the panel itself has more content below.
   Rectangle {
-    visible: flick.contentHeight > flick.height + 1 && !flick.atYEnd
     x: 0
-    y: body.footerTop - 18 * body.u
+    y: flick.y + flick.height - height
     width: body.width
-    height: 18 * body.u
+    height: 24 * body.u
+    z: 2
+    visible: opacity > 0.001
+    opacity: {
+      var over = flick.contentHeight - flick.height
+      if (over <= 1) return 0
+      return Math.max(0, Math.min(1, (over - flick.contentY) / height))
+    }
+    Behavior on opacity { NumberAnimation { duration: body.reduceMotion ? 0 : 110 } }
     gradient: Gradient {
       GradientStop { position: 0; color: Qt.rgba(body.cBg.r, body.cBg.g, body.cBg.b, 0) }
       GradientStop { position: 1; color: body.cBg }
@@ -977,40 +1231,20 @@ FocusScope {
 
   // ---------------------------------------------------------------- footer
 
-  readonly property real footerTop: body.height - body.pad - 40 * body.u
-
   Item {
     id: footer
     x: body.pad
-    y: body.footerTop + (1 - body.reveal) * 4 * body.u
-    opacity: body.reveal
+    y: body.height - body.pad - 42 * body.u
     width: body.width - 2 * body.pad
-    height: 40 * body.u
+    height: 42 * body.u
+    opacity: body.reveal
 
     Btn {
       anchors.fill: parent
       label: body.t("action.open", "Open Refect")
       action: "open"
-      primary: true
-    }
-  }
-
-  // Work under way: a short line travelling along the top edge.
-  Item {
-    visible: body.busy
-    x: 0; y: 0
-    width: body.width; height: body.hair
-    clip: true
-    Rectangle {
-      width: body.width * 0.34
-      height: parent.height
-      color: body.cAccent
-      SequentialAnimation on x {
-        running: body.busy && !body.reduceMotion
-        loops: Animation.Infinite
-        NumberAnimation { from: 0; to: body.width * 0.66; duration: 1100; easing.type: Easing.InOutQuad }
-        NumberAnimation { from: body.width * 0.66; to: 0; duration: 1100; easing.type: Easing.InOutQuad }
-      }
+      glyph: "arrowRight"
+      interactive: true
     }
   }
 }

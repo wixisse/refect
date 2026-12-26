@@ -227,8 +227,10 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               cx.stroke();
             } else if (metered()) {
               const [foot, share] = viz === "mirror" ? [height / 2, height / 2] : [height, height];
-              cx.fillStyle = token("muted");
+              cx.fillStyle = token("foreground");
+              cx.globalAlpha = 0.25;
               bars.forEach((bar, i) => cx.fillRect(barAt(i) * width - step / 2 + 3, bar.mul(-share).add(foot), step - 6, bar.mul(height)));
+              cx.globalAlpha = 1;
             }
             cx.fillStyle = token("border");
             cx.fillRect(0, height / 2, width, 1);

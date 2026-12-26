@@ -30,7 +30,7 @@ cargo build --release -p refect-cli
 cargo test -p refect-core -p refect-dsp -p refect-audio -p refect-cli -p refect-native
 ```
 
-On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places a `refect` link and `refect-cli` in `~/.local/bin`, and installs icons, a desktop launcher, and the agent skill. `BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` override default paths. When Omarchy is detected, it also installs the bar plugin and restarts the shell.
+On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places a `refect` link and `refect-cli` in `~/.local/bin`, and installs icons, a desktop launcher, and the agent skill. `BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` override default paths.
 
 Release archives ship native packages for Linux (x86_64 and arm64 `.tar.gz`), macOS (x86_64 and arm64), and Windows (x86_64 `.zip`). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`.
 
@@ -53,5 +53,4 @@ Closing the window keeps the equalizer active in the tray. Launching Refect agai
 | `crates/refect-audio/` | Audio engine and per-platform backends |
 | `crates/refect-cli/` | Live control and offline preset CLI |
 | `vendor/ely/` | ELY NSH UI submodule (read-only) |
-| `plugins/othmane.refect/` | Omarchy bar plugin |
 | `docs/` | Manual and screenshots |

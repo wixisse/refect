@@ -3,8 +3,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
-PLUGIN_SRC="$ROOT/plugins/othmane.refect"
-PLUGIN_DST="$HOME/.config/omarchy/plugins/othmane.refect"
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -51,28 +49,6 @@ echo "Installed app icon, desktop launcher and preset skill"
 
 # The agent skill for operating Refect with refect-cli.
 install -Dm644 "$ROOT/skills/refect/SKILL.md" "$CONFIG_DIR/opencode/skills/refect/SKILL.md"
-
-PATH="$PATH:${OMARCHY_PATH:-/usr/share/omarchy}/bin"
-if [ -d /usr/share/omarchy ] || [ -n "${OMARCHY_PATH:-}" ] || command -v omarchy >/dev/null 2>&1; then
-  mkdir -p "$(dirname "$PLUGIN_DST")"
-  rm -rf "$PLUGIN_DST"
-  cp -R "$PLUGIN_SRC" "$PLUGIN_DST"
-  echo "Installed Omarchy plugin to $PLUGIN_DST"
-
-  if ! command -v omarchy >/dev/null 2>&1; then
-    echo "Warning: omarchy command not found; plugin files copied but not enabled." >&2
-  elif ! omarchy plugin validate "$PLUGIN_DST"; then
-    echo "Warning: plugin validation failed; leaving plugin files in place." >&2
-  elif ! { omarchy-shell shell rescanPlugins && omarchy plugin enable othmane.refect right; }; then
-    echo "Warning: omarchy plugin enable failed; plugin files copied but not enabled." >&2
-  elif omarchy-restart-shell; then
-    echo "Restarted Omarchy shell"
-  else
-    echo "Warning: could not restart Omarchy shell; run omarchy-restart-shell manually." >&2
-  fi
-else
-  echo "Omarchy not detected; skipped bar plugin install."
-fi
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;

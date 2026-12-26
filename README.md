@@ -28,7 +28,7 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 - **Preset workflow**: per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
 - **Live audio routing**: per-app volume and mute, output selection, and automatic output following — Linux PipeWire virtual sink, Windows loopback, macOS 14.4+ Core Audio process tap
 - **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, and About/updates
-- **Omarchy integration**: optional panel plugin and live theme following on Linux
+- **Omarchy integration**: live theme following on Linux
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators
 - **Tray persistence**: closing the window keeps Refect running; launching again reopens it
 
@@ -50,7 +50,7 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 | --- | --- |
 | ![Command palette](docs/images/palette.png) | ![Keyboard shortcuts sheet](docs/images/shortcuts.png) |
 
-Extra themes apply across the window and Omarchy plugin:
+Extra themes apply across the window:
 
 ![Matrix extra theme](docs/images/themes-matrix.png)
 
@@ -85,7 +85,7 @@ Closing the window keeps audio running in the system tray. Launching Refect agai
 
 ## Install
 
-On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the agent skill (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply). When Omarchy is detected, it also installs the bar plugin and restarts the shell.
+On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the agent skill (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply).
 
 Release archives ship native packages for Linux (x86_64 and arm64 `.tar.gz`), macOS (x86_64 and arm64), and Windows (x86_64 `.zip`). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`.
 
@@ -137,7 +137,6 @@ The full manual is published at **[Refect Documentation](https://wixisse.github.
 - [Architecture](docs/ARCHITECTURE.md) — UI, audio backends, state, control channel and preset storage
 - [Themes](docs/THEMES.md) — color schemes, typography, themes and appearance synchronization
 - [CLI](docs/CLI.md) — live control, offline preset commands, JSON output and file paths
-- [Omarchy plugin](docs/PLUGIN.md) — plugin controls, installation, status sync and troubleshooting
 - [docs/images](docs/images/) — screenshots
 
 Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on Linux and macOS, or `%APPDATA%\refect` on Windows. Status cache lives in `$XDG_CACHE_HOME/refect` (`~/.cache/refect`) or `%LOCALAPPDATA%\refect`.
@@ -152,7 +151,6 @@ Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on L
 - `crates/refect-cli/` — command-line client
 - `vendor/ely/` — ELY NSH UI component library submodule (read-only)
 - `assets/` — dotted Papercraft icon templates, generated icons, tray icons, and bundled fonts
-- `plugins/othmane.refect/` — Omarchy bar plugin source
 - `skills/refect/` — agent skill for `refect-cli`
 - `docs/` — manual and screenshots
 

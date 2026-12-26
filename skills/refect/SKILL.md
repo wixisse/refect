@@ -40,8 +40,8 @@ refect-cli status                 # engine, preset, preamp, output, bands, apps
 refect-cli appearance             # text summary of appearance (use --json for full fields)
 refect-cli presets                # installed library grouped by AutoEQ / My presets
 refect-cli catalog                # bundled AutoEQ presets and whether each is installed
-refect-cli install "Sennheiser HD 600"   # install a bundled AutoEQ preset into app + plugin
-refect-cli remove "Sennheiser HD 600"   # remove it from the app + plugin (stays in catalog)
+refect-cli install "Sennheiser HD 600"   # install a bundled AutoEQ preset into the app
+refect-cli remove "Sennheiser HD 600"   # remove it from the app (stays in catalog)
 refect-cli preset "HD 600"        # select by exact or unique substring, case-insensitive
 refect-cli band 2 --freq 105 --gain 4 --q 0.7 --type lo-shelf
 refect-cli preamp -6
@@ -63,17 +63,17 @@ refect-cli app-mute 42 on
 refect-cli open                   # launch Refect, or open its window if already running
 ```
 
-Add `--json` anywhere for `{"ok":true,"data":...}` or `{"ok":false,"error":"..."}`. Mutating commands return the full status object, so one call tells you the resulting state. The running app mirrors the same status to `$XDG_CACHE_HOME/refect/status.json` (`~/.cache/refect/status.json`) on Linux and macOS, or `%LOCALAPPDATA%\refect\status.json` on Windows, so integrations such as the Omarchy plugin update instantly.
+Add `--json` anywhere for `{"ok":true,"data":...}` or `{"ok":false,"error":"..."}`. Mutating commands return the full status object, so one call tells you the resulting state. The running app mirrors the same status to `$XDG_CACHE_HOME/refect/status.json` (`~/.cache/refect/status.json`) on Linux and macOS, or `%LOCALAPPDATA%\refect\status.json` on Windows, so scripts and other tools update instantly.
 
 ### Presets, catalog and drafts
 
-- Bundled AutoEQ presets are **not installed by default**. Only installed AutoEQ names (tracked in `$XDG_CONFIG_HOME/refect/settings.json`, default `~/.config/refect/settings.json`, on Linux and macOS, or `%APPDATA%\refect\settings.json` on Windows) show in the app sidebar, `refect-cli presets`, and the plugin; use `refect-cli catalog` and `refect-cli install/remove` to manage them.
+- Bundled AutoEQ presets are **not installed by default**. Only installed AutoEQ names (tracked in `$XDG_CONFIG_HOME/refect/settings.json`, default `~/.config/refect/settings.json`, on Linux and macOS, or `%APPDATA%\refect\settings.json` on Windows) show in the app sidebar and `refect-cli presets`; use `refect-cli catalog` and `refect-cli install/remove` to manage them.
 - Saved "My presets" JSON files in `$XDG_CONFIG_HOME/refect/presets/` (default `~/.config/refect/presets/`) on Linux and macOS, or `%APPDATA%\refect\presets\` on Windows, always show.
 - The app keeps per-preset drafts while it runs: switching presets preserves unsaved edits, edited presets get a pencil marker and a revert action, and `refect-cli reset [preset]` discards only that preset's edits.
 
 ### Appearance
 
-`refect-cli appearance` prints a text summary. Use `refect-cli --json appearance` (or `status.appearance`) for the full fields: the resolved `dark` flag, `theme` (`system`, `dark`, `light`, or Linux-only `omarchy`), `theme_pack` (empty for Default or a theme id such as `dracula`), `theme_pack_name`, accent, corner factor, font, text scale, `reduced_motion`, and the full color map. The app and Omarchy plugin share this palette; color scheme and named theme are independent choices (except `Omarchy` on Linux, which follows the live theme).
+`refect-cli appearance` prints a text summary. Use `refect-cli --json appearance` (or `status.appearance`) for the full fields: the resolved `dark` flag, `theme` (`system`, `dark`, `light`, or Linux-only `omarchy`), `theme_pack` (empty for Default or a theme id such as `dracula`), `theme_pack_name`, accent, corner factor, font, text scale, `reduced_motion`, and the full color map. The app and CLI share this palette; color scheme and named theme are independent choices (except `Omarchy` on Linux, which follows the live theme).
 
 ## Offline preset work
 

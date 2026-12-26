@@ -14,7 +14,7 @@ Changing a theme does not change the color scheme, and changing the color scheme
 | `System` | Follows the desktop light/dark preference. The selected theme (`Vercel` on first run) supplies its palette; `Default` uses the built-in palette and chosen accent. |
 | `Dark` | Always uses the dark palette. |
 | `Light` | Always uses the light palette. |
-| `Omarchy` | Linux only. Follows the active Omarchy theme (`~/.local/state/omarchy/current/theme/colors.toml`) live, sharing accent, surfaces, and status colors with the plugin. |
+| `Omarchy` | Linux only. Follows the active Omarchy theme (`~/.local/state/omarchy/current/theme/colors.toml`) live, sharing its accent, surfaces, and status colors. |
 
 Omarchy mode hides the theme gallery and accent swatches and uses the theme's own accent.
 
@@ -60,7 +60,7 @@ Each entry in the theme gallery displays a five-band color strip showing the the
 
 ![Matrix extra theme applied](images/themes-matrix.png)
 
-A named theme replaces the window and plugin color roles: page, panel, raised surfaces, borders, text, controls, accent, and status colors. The desktop window uses flat theme surfaces without glow or gradients. The plugin's bar mark, panel border, accent chips, selected rows and buttons use the same palette roles as the app, so they stay in sync even when the app picks a theme that differs from the Omarchy shell theme.
+A named theme replaces the window's color roles: page, panel, raised surfaces, borders, text, controls, accent, and status colors. The desktop window uses flat theme surfaces without glow or gradients.
 
 ## Other appearance controls
 
@@ -69,12 +69,12 @@ A named theme replaces the window and plugin color roles: page, panel, raised su
 - **Text size**: `Small`, `Default`, or `Large`.
 - **Equalizer**: toggles for `Grid`, `Preamp line`, `Curve fill`, `Spectrum`, spectrum style (`Bars`, `Line`, `Mirror`, `Dots`), and `Auto preamp`.
 - **Sidebar animation**: toggles animated sidebar and drawer transitions.
-- **Reduced motion**: follows the system reduced-motion preference and propagates it to the Omarchy plugin.
+- **Reduced motion**: follows the system reduced-motion preference.
 - Older settings files may still contain `corner` and `app_style`; Refect keeps reading them for compatibility, while the appearance controls are no longer shown.
 
 ## Appearance data contract
 
-`refect-cli --json appearance` and the plugin consume the same JSON produced by `crates/refect-core/src/appearance.rs` (colors use `#aarrggbb`, alpha first); `refect-cli appearance` prints a text summary:
+`refect-cli --json appearance` exposes the JSON produced by `crates/refect-core/src/appearance.rs` (colors use `#aarrggbb`, alpha first); `refect-cli appearance` prints a text summary:
 
 - `dark`: resolved light/dark flag
 - `theme`: `system` | `dark` | `light` | `omarchy`

@@ -4,7 +4,7 @@ Presets are parametric equalizer settings: one preamp value and up to 10 editabl
 
 ## Browse and install
 
-The **Preset library** lists bundled `AutoEQ` and `Listening` presets. Choose **Install** to add a preset to the sidebar (and the Omarchy plugin on Linux). **Remove** removes a bundled preset from the installed list while keeping it available in the library. `My presets` holds saved and imported presets.
+The **Preset library** lists bundled `AutoEQ` and `Listening` presets. Choose **Install** to add a preset to the sidebar. **Remove** removes a bundled preset from the installed list while keeping it available in the library. `My presets` holds saved and imported presets.
 
 The app also includes a downloadable OPRA community catalog containing **12,594 headphone and in-ear EQ profiles across 6,230 products**. Opening the library fetches the searchable index; choosing **Install** downloads that profile under `Community` with `"source": "community"` and a `catalog_id` linking it to the catalog record, separate from `My presets`.
 

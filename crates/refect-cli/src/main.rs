@@ -21,8 +21,8 @@ Live control (talks to the running Refect):
   appearance                     Show the resolved palette, corners, font and text scale
   presets                        List installed presets (AutoEQ installed + My presets)
   catalog                        List bundled AutoEQ presets and whether each is installed
-  install <name>                 Install a bundled AutoEQ preset into the app and plugin
-  remove <name>                  Remove an installed AutoEQ preset from the app and plugin
+  install <name>                 Install a bundled AutoEQ preset into the app
+  remove <name>                  Remove an installed AutoEQ preset from the app
   preset <name>                  Select an installed preset (case-insensitive; substring works)
   rescan                         Reload presets from disk
   bypass [on|off]                Toggle or set bypass

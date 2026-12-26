@@ -14,7 +14,6 @@ Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+
 | `crates/refect-audio/` | Audio engine with one backend directory per platform |
 | `crates/refect-cli/` | Command-line client |
 | `assets/`, `themes/refect.json` | App/tray icons and pre-session fallback theme |
-| `plugins/othmane.refect/` | Omarchy bar plugin (Linux) |
 | `test/` | Fixed-data fixtures for UI tests and screenshots |
 
 ## Process, startup, and threads
@@ -75,9 +74,9 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 - Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. Minimum window width is 480 px.
 - Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. Dotted spectrum columns, sidebar group collapse, active-preset breathing marker, palette fade, toast rise, and menu transitions use the NSH animation system and respect reduced motion.
 
-## Omarchy plugin and install
+## Install
 
-On Linux, `./install.sh` packages the app to `~/.local/share/refect/app`, links `refect` and copies `refect-cli` into `~/.local/bin`, and installs icons, launcher, and agent skill. On Omarchy, it also installs `plugins/othmane.refect` and restarts the shell. See [PLUGIN.md](PLUGIN.md).
+On Linux, `./install.sh` packages the app to `~/.local/share/refect/app`, links `refect` and copies `refect-cli` into `~/.local/bin`, and installs icons, launcher, and agent skill.
 
 ## Tests and screenshots
 

@@ -158,8 +158,6 @@ Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on L
 
 - **[Raiden-MeixElysia (雷电芽衣)](https://github.com/Raiden-MeixElysia)** — NSH/ELY gallery
 - **[NSH](https://nsh.dev)** — native desktop host, TSX runtime, animation, tray, updater, and cross-platform packaging
-- **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)** — audio and interface component library
-- Contributors to Refect and the OPRA preset catalog
 
 ## License
 

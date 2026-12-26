@@ -98,14 +98,15 @@ function ListOptions(props: { list: Status["preset_list"]; drawn: boolean; accen
 
 function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void; onDelete: () => void }) {
   const saved = () => props.preset.group_key === "saved";
-  const height = () => (props.compact ? "h-12" : "h-16");
+  const box = () => (props.compact ? "min-h-12 py-1.5" : "min-h-16 py-2");
+  const line = () => (props.compact ? "min-h-9" : "min-h-12");
   const decibels = () => `${signed(props.preset.preamp)} dB`;
   const preamp = () => copy.rowPreamp(decibels());
   return (
-    <View class={`group ${height()} relative flex-row items-center gap-2`}>
+    <View class={`group ${box()} relative flex-row items-center gap-2`}>
       <View class="w-1 shrink-0 items-center">{props.preset.active && <BreathingBar class="h-4 w-1 rounded-full bg-accent" />}</View>
       <View
-        class={`flex-1 ${height()} flex-row items-center gap-3 group-hover:pr-[56px] group-focus-within:pr-[56px]`}
+        class={`flex-1 ${line()} flex-row items-center gap-3 group-hover:pr-[56px] group-focus-within:pr-[56px]`}
         role="button"
         accessibilityDescription={preamp()}
         accessibilityLabel={props.preset.modified ? copy.edited(props.preset.name) : props.preset.name}
@@ -116,13 +117,13 @@ function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void
         }}
       >
         <View class="shrink min-w-0 gap-1">
-          <Text class={props.preset.active ? "text-base font-semibold text-foreground truncate" : "text-base text-muted-foreground group-hover:text-foreground truncate"}>{props.preset.name}</Text>
-          {!props.compact && <Text class="text-xs text-muted-foreground tabular-nums">{preamp()}</Text>}
+          <Text class={props.preset.active ? "text-base font-semibold text-foreground whitespace-nowrap text-ellipsis" : "text-base text-muted-foreground group-hover:text-foreground whitespace-nowrap text-ellipsis"}>{props.preset.name}</Text>
+          {!props.compact && <Text class="text-xs text-muted-foreground whitespace-nowrap tabular-nums">{preamp()}</Text>}
         </View>
         {props.preset.modified && <DotIcon glyph="edit" small class="text-accent" />}
         {props.compact && <Text class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums group-hover:hidden group-focus-within:hidden">{decibels()}</Text>}
       </View>
-      <View class={`absolute right-0 w-[52px] ${height()} flex-row items-center justify-end gap-1 ${REVEALED}`}>
+      <View class={`absolute right-0 top-0 bottom-0 w-[52px] flex-row items-center justify-end gap-1 ${REVEALED}`}>
         {props.preset.modified && <DotIconButton small glyph="undo" label={copy.revertNamed(props.preset.name)} onPress={() => act("revert", props.preset)} />}
         <DotIconButton
           small
@@ -206,7 +207,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
   };
   return (
     <View class="w-72 h-full py-6 pl-6 pr-0 gap-5 bg-card">
-      <View class="group h-8 flex-row items-center gap-1 pr-6">
+      <View class="group min-h-8 flex-row items-center gap-1 pr-6">
         <Text class="flex-1 font-dot text-xl leading-6 font-black tracking-[0.02em] text-foreground truncate">{copy.presets}</Text>
         <ListOptions list={props.status.preset_list} drawn={props.drawn} accent={props.status.appearance.colors.accent} onHide={props.onHide} />
       </View>

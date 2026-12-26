@@ -45,13 +45,13 @@ export function DotIcon(props: { glyph: DotGlyph; class?: string; small?: boolea
 /** Button looks matching ELY's Button, with a dotted glyph before the label. */
 export function DotButton(props: { label: string; glyph?: DotGlyph; variant?: "primary" | "quiet"; size?: "small" | "default"; onPress: () => void; class?: string }) {
   const label = props.label.toUpperCase();
-  const height = props.size === "small" ? "h-8" : "h-10";
+  const height = props.size === "small" ? "min-h-8" : "min-h-10";
   const look =
     props.variant === "primary"
       ? "border-primary bg-primary text-primary-foreground active:border-accent active:bg-accent active:text-accent-foreground"
       : "border-muted-foreground bg-card text-muted-foreground hover:bg-muted hover:text-foreground active:border-primary active:bg-primary active:text-primary-foreground";
   return (
-    <View role="button" accessibilityLabel={label} class={`${height} px-2 flex-row items-center justify-center gap-1.5 rounded-[4px] border-2 font-mono text-xs font-medium uppercase focus-visible:border-ring ${look} ${props.class ?? ""}`} onPress={props.onPress}>
+    <View role="button" accessibilityLabel={label} class={`${height} px-2 py-1 flex-row items-center justify-center gap-1.5 rounded-[4px] border-2 font-mono text-xs font-medium uppercase focus-visible:border-ring ${look} ${props.class ?? ""}`} onPress={props.onPress}>
       {props.glyph && <DotIcon glyph={props.glyph} />}
       <Text class="text-xs font-mono font-medium uppercase">{label}</Text>
     </View>

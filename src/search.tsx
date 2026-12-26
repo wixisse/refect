@@ -21,7 +21,7 @@ export function Search(props: { label: string; value: string; large?: boolean; o
   });
   return (
     <View
-      class={`${props.large ? "h-10" : "h-8"} shrink-0 flex-row items-center gap-2 px-3 border-b border-border focus-within:border-ring bg-popover`}
+      class={`${props.large ? "min-h-10" : "min-h-8"} shrink-0 flex-row items-center gap-2 px-3 py-1 border-b border-border focus-within:border-ring bg-popover`}
       testID="search"
       role="search"
       focusable={false}
@@ -34,7 +34,7 @@ export function Search(props: { label: string; value: string; large?: boolean; o
       </View>
       <Input
         ref={(node: InputRef) => (input = node)}
-        class="flex-1 min-w-0 h-full font-mono text-sm text-card-foreground placeholder:text-muted-foreground caret-ring"
+        class="flex-1 min-w-0 self-stretch font-mono text-sm text-card-foreground placeholder:text-muted-foreground caret-ring"
         accessibilityLabel={props.label}
         placeholder={props.label}
         value={props.value}

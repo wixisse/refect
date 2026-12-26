@@ -70,7 +70,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 ## Responsive layout and motion
 
 - Wide windows show the collapsible preset sidebar with color-coded groups, counts, an active-preset marker, and hover curve preview; secondary controls appear on hover or focus.
-- **Mini mode** switches the main window to a compact 420×240 floating layout with preset switching, bypass, A/B, output, preamp, headroom, and a Full mode control.
+- **Mini mode** switches the main window to a compact 420×240 floating layout with preset switching, bypass, A/B, output, preamp, output level meter, and a Full mode control.
 - A **command palette** (`Ctrl/Cmd+K`) and keyboard shortcut sheet (`?`) expose navigation, preset, output, theme, and EQ actions; band/preamp edits have undo/redo.
 - Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. Minimum window width is 480 px.
 - Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. Dotted spectrum columns, sidebar group collapse, active-preset breathing marker, palette fade, toast rise, and menu transitions use the NSH animation system and respect reduced motion.

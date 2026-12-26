@@ -18,11 +18,11 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 ## Features
 
 - **10-band parametric EQ**: live response curve, draggable band points, floating band inspector, faders and knobs, preamp, bypass, auto preamp, and volume-matched A/B comparison
-- **Headroom readout**: live dB-to-clip LED readout, recent level bars, peak hold, sticky clip state with a dotted indicator, and click-to-reset
+- **Output level meter**: ELY's gallery LedBar driven by smoothed RMS output — green, accent and red LED zones with a live percent readout
 - **Fast editing**: undo/redo for band and preamp changes, reset band gain, band enable/disable, and band selection shortcuts
 - **Command palette** (`Ctrl/Cmd+K`): search and jump to pages, presets, outputs, actions, and themes
 - **Keyboard shortcuts sheet** (`?`) covering navigation, EQ editing, A/B, and undo/redo
-- **Mini mode**: a compact floating 420×240 window with preset switching, bypass, A/B, output, preamp stepper, headroom readout, and a Full mode return
+- **Mini mode**: a compact floating 420×240 window with preset switching, bypass, A/B, output, preamp stepper, level meter, and a Full mode return
 - **Preset sidebar**: collapsible color-coded groups with counts, active-preset marker, hover curve preview, search, filter/sort/density options, and a drawer below 1100 px width
 - **Library**: bundled AutoEQ and Listening packs plus the optional OPRA Community catalog (12,594 headphone profiles, loaded in batches of 100), with creator/measurement details and clear installed styling
 - **Preset workflow**: per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette

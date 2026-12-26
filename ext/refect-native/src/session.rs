@@ -70,6 +70,8 @@ pub struct View {
     /// How often the status changed, and the status.
     status: Mutex<(u64, String)>,
     meters: OnceLock<Arc<Shared>>,
+    /// When the UI last read the headroom, so a long gap does not replay an old peak.
+    headroom_at: Mutex<Option<Instant>>,
 }
 
 impl View {
@@ -92,7 +94,16 @@ impl View {
     /// How much room is left before the output clips, in dB; 60 while the engine is quiet or not running.
     pub fn headroom(&self) -> f32 {
         let running = self.meters.get().filter(|meters| meters.status().state == 1);
-        let peak = running.map_or(0.0, |meters| meters.levels().out_peak);
+        let peak = if let Some(meters) = running {
+            let mut last = self.headroom_at.lock().unwrap_or_else(PoisonError::into_inner);
+            let fresh = last.is_some_and(|at| at.elapsed() < Duration::from_millis(500));
+            *last = Some(Instant::now());
+            drop(last);
+            let window = meters.take_out_peak();
+            if fresh { window } else { meters.levels().out_peak }
+        } else {
+            0.0
+        };
         let peak_db = if peak > 1e-5 { (20.0 * peak.log10()).max(-60.0) } else { -60.0 };
         (-peak_db).clamp(-120.0, 60.0)
     }

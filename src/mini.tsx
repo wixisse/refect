@@ -69,7 +69,7 @@ export function MiniScreen() {
   });
   const now = () => status();
   return (
-    <View class="w-[420px] h-[240px] px-4 pb-4 gap-3">
+    <View class="w-[420px] h-[240px] px-4 pb-4 gap-2">
       {now() ? (
         <>
           <TitleBar class="h-12">

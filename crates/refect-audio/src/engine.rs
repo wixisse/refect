@@ -124,6 +124,8 @@ pub struct Shared {
     pub(crate) in_frames: AtomicU64,
     pub(crate) in_peak: AtomicU32,
     pub(crate) out_peak: AtomicU32,
+    /// Loudest peak played since the UI last read it; lets a meter cover the whole interval between reads.
+    pub(crate) out_peak_window: AtomicU32,
     /// The rate the bands are filtered at, in Hz; 0 before the first block.
     pub(crate) rate: AtomicU32,
     /// Smoothed output spectrum, one 0..1 level per bar.
@@ -145,6 +147,7 @@ impl Shared {
             in_frames: AtomicU64::new(0),
             in_peak: AtomicU32::new(0),
             out_peak: AtomicU32::new(0),
+            out_peak_window: AtomicU32::new(0),
             rate: AtomicU32::new(0),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0)),
         }
@@ -245,6 +248,12 @@ impl Shared {
         }
     }
 
+    /// The loudest peak played since the last call, in linear amplitude.
+    pub fn take_out_peak(&self) -> f32 {
+        let bits = self.out_peak_window.swap(0, Relaxed);
+        f32::from_bits(bits).max(0.0)
+    }
+
     /// Frames captured so far, and the peak level of the last captured / played block.
     pub fn levels(&self) -> Levels {
         let sh = self;
@@ -332,7 +341,11 @@ impl Processor {
         }
         self.process_block();
         self.analyzer.listen(&self.l, &self.r, &self.shared.spectrum);
-        self.shared.out_peak.store(peak(&self.l, &self.r).to_bits(), Relaxed);
+        let played = peak(&self.l, &self.r);
+        self.shared.out_peak.store(played.to_bits(), Relaxed);
+        if played.is_finite() && played > 0.0 {
+            self.shared.out_peak_window.fetch_max(played.to_bits(), Relaxed);
+        }
     }
 
     fn reload(&mut self) {

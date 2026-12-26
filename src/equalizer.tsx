@@ -1,7 +1,7 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
-import { BypassToggle } from "ely/audio";
-import { Button, DropdownMenu, Fader, Knob, SegmentedControl, SegmentDisplay, Sparkline, VolumeControl } from "ely/ui";
+import { BypassToggle, HeadroomIndicator } from "ely/audio";
+import { Button, DropdownMenu, Fader, Knob, SegmentedControl, VolumeControl } from "ely/ui";
 import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
@@ -14,7 +14,6 @@ import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } fro
 import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import { DottedLoader } from "./pixel";
 import type { App, Band, Output, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
@@ -132,14 +131,11 @@ function OutputMenu(props: { status: Status }) {
   );
 }
 
-const HISTORY = 16;
 const HEADROOM_FRAME = 100;
 
-/** The output's headroom left before clipping, in dB, on an LED readout with its recent level beside it. */
+/** The output's headroom left before clipping, from ELY's gallery HeadroomIndicator: LED bar, dB readout and clip lamp. */
 export function Headroom() {
   const level = signal(60);
-  const held = signal(60);
-  const history = signal<number[]>([]);
   effect(() => {
     let live = true;
     const sample = () => {
@@ -149,10 +145,8 @@ export function Headroom() {
       const target = Math.min(60, Math.max(-120, raw));
       const was = untracked(level);
       // Fast attack on louder peaks, slow release when the music gets quieter.
-      const next = target < was ? target : Math.min(target, was + Math.max(0.25, (target - was) * 0.06));
+      const next = target < was ? was + (target - was) * 0.65 : Math.min(target, was + Math.max(0.25, (target - was) * 0.06));
       level.set(Math.round(next * 10) / 10);
-      if (target < untracked(held)) held.set(Math.round(target * 10) / 10);
-      history.set([...untracked(history).slice(-(HISTORY - 1)), Math.min(60, Math.max(0, next))]);
     };
     queueMicrotask(() => live && sample());
     const meter = setInterval(sample, HEADROOM_FRAME);
@@ -161,19 +155,10 @@ export function Headroom() {
       clearInterval(meter);
     });
   });
-  const reset = () => held.set(untracked(level));
-  const db = () => String(Math.min(60, Math.max(-99, Math.max(0, Math.round(level())))));
-  const clipping = () => held() < 0;
+  const peak = () => -Math.min(60, Math.max(-120, level()));
   return (
-    <View class="flex-row items-center gap-3" testID="headroom">
-      <SegmentDisplay label={copy.headroom} value={db()} unit="dB" places={2} size="small" />
-      <View class="gap-1">
-        <Sparkline label={copy.headroom} values={history()} unit="dB" variant="bars" size="small" />
-        <View role="button" accessibilityLabel={copy.resetPeak} class="flex-row items-center gap-2 hover:text-foreground" onPress={reset}>
-          {clipping() && <DottedLoader count={3} class="text-destructive" />}
-          <Text class={clipping() ? "text-xs text-destructive tabular-nums" : "text-xs text-muted-foreground tabular-nums"}>{clipping() ? copy.clippingDb((-held()).toFixed(1)) : copy.peakDb((-held()).toFixed(1))}</Text>
-        </View>
-      </View>
+    <View testID="headroom">
+      <HeadroomIndicator peak={peak()} ceiling={0} />
     </View>
   );
 }

@@ -205,15 +205,18 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
     if (!untracked(() => props.status.creating)) start("flat");
   };
   return (
-    <View class="w-72 h-full p-6 gap-5 bg-card">
-      <View class="group h-8 flex-row items-center gap-1">
+    <View class="w-72 h-full py-6 pl-6 pr-0 gap-5 bg-card">
+      <View class="group h-8 flex-row items-center gap-1 pr-6">
         <Text class="flex-1 font-dot text-xl leading-6 font-black tracking-[0.02em] text-foreground truncate">{copy.presets}</Text>
         <ListOptions list={props.status.preset_list} drawn={props.drawn} accent={props.status.appearance.colors.accent} onHide={props.onHide} />
       </View>
-      <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} onCommand={openPalette} />
+      <View class="pr-6">
+        <Search label={copy.searchPresets} value={query()} onChange={(wanted) => query.set(wanted)} onEscape={props.onEscape} onCommand={openPalette} />
+      </View>
       <View class="flex-1" onMouseMove={(e) => (pointer = e.pagePosition)} onMouseLeave={left}>
         <List
           class="flex-1"
+          contentClass="pr-6"
           onScroll={() => void scrolled()}
           fadingEdgeLength={24}
           each={JSON.parse(rows()) as Row[]}
@@ -274,7 +277,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
           }}
         </List>
       </View>
-      <View class="gap-2">
+      <View class="gap-2 pr-6">
         <DotButton label={copy.newPreset} glyph="plus" variant="primary" onPress={create} class="w-full" />
         <View class="flex-row gap-2">
           <DotButton label={copy.library} glyph="library" variant="quiet" size="small" onPress={props.onBrowse} class="flex-1" />

@@ -186,12 +186,12 @@ fn status_summary(status: &Value) -> String {
     lines.join("\n")
 }
 
-fn css_hex(qml: &str) -> String {
-    // The socket sends QML colours as #AARRGGBB; print the usual #rrggbb.
-    if qml.len() == 9 && qml.starts_with('#') {
-        format!("#{}", &qml[3..])
+fn css_hex(argb: &str) -> String {
+    // Appearance colours arrive as #AARRGGBB; print the usual #rrggbb.
+    if argb.len() == 9 && argb.starts_with('#') {
+        format!("#{}", &argb[3..])
     } else {
-        qml.to_string()
+        argb.to_string()
     }
 }
 

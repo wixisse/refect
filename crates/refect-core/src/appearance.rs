@@ -195,13 +195,13 @@ fn page(c: &Palette, dark: bool) -> Color {
 /// The accents of the built-in look, by the name they are saved under.
 pub fn accents(dark: bool) -> Value {
     let all = [Accent::Amber, Accent::Blue, Accent::Teal, Accent::Rose];
-    all.map(|accent| json!({"id": accent, "color": accent_color(accent, dark).qml()})).into_iter().collect()
+    all.map(|accent| json!({"id": accent, "color": accent_color(accent, dark).argb()})).into_iter().collect()
 }
 
 /// Every theme's id, name and five preview colors; the first is the built-in look.
 pub fn previews(accent: Accent, dark: bool) -> Value {
     let c = builtin(accent, dark);
-    let preview = |id: &str, name: &str, colors: [Color; 5]| json!({"id": id, "name": name, "colors": colors.map(Color::qml).to_vec()});
+    let preview = |id: &str, name: &str, colors: [Color; 5]| json!({"id": id, "name": name, "colors": colors.map(Color::argb).to_vec()});
     let own = preview("", "", [page(&c, dark), c.panel, c.panel_hi, c.accent, c.ok]);
     let packs = themes::THEMES.iter().map(|pack| {
         let c = from_pack(pack, dark);
@@ -266,34 +266,34 @@ pub fn data(settings: &Settings, omarchy: Option<&Omarchy>, around: Surroundings
         "ui_scale": settings.user_scale,
         "reduced_motion": around.reduced_motion,
         "colors": {
-            "bg": c.bg.qml(),
-            "page": page.qml(),
-            "rail": c.rail.qml(),
-            "panel": c.panel.qml(),
-            "panel_hi": c.panel_hi.qml(),
-            "border": c.border.qml(),
-            "border_soft": c.border_soft.qml(),
-            "text": c.text.qml(),
-            "muted": c.muted.qml(),
-            "faint": c.faint.qml(),
-            "accent": c.accent.qml(),
-            "accent_text": c.accent_text.qml(),
-            "accent_soft": c.accent.alpha(0.15).qml(),
-            "accent_wash": c.accent.alpha(0.075).qml(),
-            "accent_line": c.accent.alpha(0.42).qml(),
-            "switch_on": c.switch_on.qml(),
-            "on_knob": c.on_knob.qml(),
-            "hover": c.hover.qml(),
-            "press": c.press.qml(),
-            "track": c.track.qml(),
-            "knob": c.knob.qml(),
-            "fill_neutral": c.fill_neutral.qml(),
-            "ok": c.ok.qml(),
-            "warn": c.warn.qml(),
-            "err": c.err.qml(),
-            "tint1": c.tint1.qml(),
-            "tint2": c.tint2.qml(),
-            "ink": ink.qml(),
+            "bg": c.bg.argb(),
+            "page": page.argb(),
+            "rail": c.rail.argb(),
+            "panel": c.panel.argb(),
+            "panel_hi": c.panel_hi.argb(),
+            "border": c.border.argb(),
+            "border_soft": c.border_soft.argb(),
+            "text": c.text.argb(),
+            "muted": c.muted.argb(),
+            "faint": c.faint.argb(),
+            "accent": c.accent.argb(),
+            "accent_text": c.accent_text.argb(),
+            "accent_soft": c.accent.alpha(0.15).argb(),
+            "accent_wash": c.accent.alpha(0.075).argb(),
+            "accent_line": c.accent.alpha(0.42).argb(),
+            "switch_on": c.switch_on.argb(),
+            "on_knob": c.on_knob.argb(),
+            "hover": c.hover.argb(),
+            "press": c.press.argb(),
+            "track": c.track.argb(),
+            "knob": c.knob.argb(),
+            "fill_neutral": c.fill_neutral.argb(),
+            "ok": c.ok.argb(),
+            "warn": c.warn.argb(),
+            "err": c.err.argb(),
+            "tint1": c.tint1.argb(),
+            "tint2": c.tint2.argb(),
+            "ink": ink.argb(),
         }
     })
 }

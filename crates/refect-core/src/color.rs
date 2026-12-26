@@ -67,8 +67,8 @@ impl Color {
         0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
     }
 
-    /// `#AARRGGBB`, the form QML reads.
-    pub fn qml(self) -> String {
+    /// `#AARRGGBB`, alpha first.
+    pub fn argb(self) -> String {
         let [r, g, b] = [self.r, self.g, self.b].map(|c| byte(encode(c)));
         format!("#{:02x}{r:02x}{g:02x}{b:02x}", byte(self.a))
     }
@@ -79,11 +79,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_reads_back_as_qml() {
-        assert_eq!(hex("#006ae6").unwrap().qml(), "#ff006ae6");
-        assert_eq!(Color::WHITE.alpha(0.05).qml(), "#0dffffff");
-        assert_eq!(hex("#06e").unwrap().qml(), "#ff0066ee");
-        assert_eq!(hex("#006ae680").unwrap().qml(), "#80006ae6");
+    fn hex_reads_back_as_argb() {
+        assert_eq!(hex("#006ae6").unwrap().argb(), "#ff006ae6");
+        assert_eq!(Color::WHITE.alpha(0.05).argb(), "#0dffffff");
+        assert_eq!(hex("#06e").unwrap().argb(), "#ff0066ee");
+        assert_eq!(hex("#006ae680").unwrap().argb(), "#80006ae6");
         for bad in ["006ae6", "#06", "#00ga00", "#+06ae6", "#é6ae6"] {
             assert_eq!(hex(bad), None, "{bad}");
         }
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn oklch_reaches_white_and_black() {
-        assert_eq!(oklch(1.0, 0.0, 0.0).qml(), "#ffffffff");
-        assert_eq!(oklch(0.0, 0.0, 0.0).qml(), "#ff000000");
+        assert_eq!(oklch(1.0, 0.0, 0.0).argb(), "#ffffffff");
+        assert_eq!(oklch(0.0, 0.0, 0.0).argb(), "#ff000000");
     }
 }

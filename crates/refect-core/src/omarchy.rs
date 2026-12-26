@@ -102,8 +102,8 @@ mod tests {
     fn a_theme_file_becomes_a_palette() {
         let theme = parse("# colours\nmode = \"dark\"\nbackground = \"#101418\"\nforeground = \"#e0e0e0\"\naccent = \"#7aa2f7\"\n").unwrap();
         assert!(theme.dark);
-        assert_eq!(theme.bg.qml(), "#ff101418");
-        assert_eq!(theme.accent.unwrap().qml(), "#ff7aa2f7");
+        assert_eq!(theme.bg.argb(), "#ff101418");
+        assert_eq!(theme.accent.unwrap().argb(), "#ff7aa2f7");
         assert!(!parse("background = \"#fafafa\"").unwrap().dark);
     }
 

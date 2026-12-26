@@ -126,6 +126,8 @@ pub struct Shared {
     pub(crate) out_peak: AtomicU32,
     /// Loudest peak played since the UI last read it; lets a meter cover the whole interval between reads.
     pub(crate) out_peak_window: AtomicU32,
+    /// RMS level of the last played block, linear amplitude.
+    pub(crate) out_rms: AtomicU32,
     /// The rate the bands are filtered at, in Hz; 0 before the first block.
     pub(crate) rate: AtomicU32,
     /// Smoothed output spectrum, one 0..1 level per bar.
@@ -148,6 +150,7 @@ impl Shared {
             in_peak: AtomicU32::new(0),
             out_peak: AtomicU32::new(0),
             out_peak_window: AtomicU32::new(0),
+            out_rms: AtomicU32::new(0),
             rate: AtomicU32::new(0),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0)),
         }
@@ -254,6 +257,11 @@ impl Shared {
         f32::from_bits(bits).max(0.0)
     }
 
+    /// RMS level of the last played block, linear amplitude.
+    pub fn rms(&self) -> f32 {
+        f32::from_bits(self.out_rms.load(Relaxed)).max(0.0)
+    }
+
     /// Frames captured so far, and the peak level of the last captured / played block.
     pub fn levels(&self) -> Levels {
         let sh = self;
@@ -295,6 +303,8 @@ pub(crate) struct Processor {
     pub(crate) l: Vec<f32>,
     pub(crate) r: Vec<f32>,
     analyzer: Analyzer,
+    /// Smoothed output power for the UI level meter, over roughly 300 ms.
+    rms_power: f32,
 }
 
 impl Processor {
@@ -313,6 +323,7 @@ impl Processor {
             l: vec![0.0; BLOCK],
             r: vec![0.0; BLOCK],
             analyzer: Analyzer::new(rate),
+            rms_power: 0.0,
         }
     }
 
@@ -346,6 +357,13 @@ impl Processor {
         if played.is_finite() && played > 0.0 {
             self.shared.out_peak_window.fetch_max(played.to_bits(), Relaxed);
         }
+        let energy: f32 = self.l.iter().chain(self.r.iter()).map(|sample| sample * sample).sum();
+        let power = energy / (2.0 * self.l.len() as f32);
+        // About 300 ms of output power, so the VU meter does not chase single audio blocks.
+        let blend = (self.l.len() as f32 / (self.rate * 0.3)).clamp(0.01, 0.5);
+        self.rms_power += (power - self.rms_power) * blend;
+        let rms = self.rms_power.max(0.0).sqrt();
+        self.shared.out_rms.store(if rms.is_finite() { rms.to_bits() } else { 0 }, Relaxed);
     }
 
     fn reload(&mut self) {

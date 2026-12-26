@@ -91,6 +91,11 @@ impl View {
         self.meters.get().map_or(0, |meters| meters.rate())
     }
 
+    /// RMS level of the last played block, linear amplitude; 0 while the engine is not running.
+    pub fn rms(&self) -> f32 {
+        self.meters.get().filter(|meters| meters.status().state == 1).map_or(0.0, |meters| meters.rms())
+    }
+
     /// How much room is left before the output clips, in dB; 60 while the engine is quiet or not running.
     pub fn headroom(&self) -> f32 {
         let running = self.meters.get().filter(|meters| meters.status().state == 1);

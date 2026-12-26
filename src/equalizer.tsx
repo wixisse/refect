@@ -1,7 +1,7 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
-import { BypassToggle, HeadroomIndicator } from "ely/audio";
-import { Button, DropdownMenu, Fader, Knob, SegmentedControl, VolumeControl } from "ely/ui";
+import { BypassToggle } from "ely/audio";
+import { Button, DropdownMenu, Fader, Knob, SegmentedControl, VolumeControl, VuMeter } from "ely/ui";
 import { Session } from "refect-native";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
@@ -131,34 +131,32 @@ function OutputMenu(props: { status: Status }) {
   );
 }
 
-const HEADROOM_FRAME = 100;
+const LEVEL_FRAME = 100;
 
-/** The output's headroom left before clipping, from ELY's gallery HeadroomIndicator: LED bar, dB readout and clip lamp. */
-export function Headroom() {
-  const level = signal(60);
+/** The output's RMS level on ELY's gallery VU meter: a swinging needle, red zone and VU readout. */
+export function LevelMeter() {
+  const vu = signal(-20);
   effect(() => {
     let live = true;
     const sample = () => {
-      const read = (Session as { headroom?: () => number }).headroom;
-      const raw = read ? read() : 60;
-      if (!Number.isFinite(raw)) return;
-      const target = Math.min(60, Math.max(-120, raw));
-      const was = untracked(level);
-      // Fast attack on louder peaks, slow release when the music gets quieter.
-      const next = target < was ? was + (target - was) * 0.65 : Math.min(target, was + Math.max(0.25, (target - was) * 0.06));
-      level.set(Math.round(next * 10) / 10);
+      const read = (Session as { rms?: () => number }).rms;
+      const rms = read ? read() : 0;
+      if (!Number.isFinite(rms)) return;
+      const db = rms > 1e-5 ? 20 * Math.log10(rms) : -60;
+      // Map the top of the RMS range (-36..-3 dBFS) onto the VU window (-20..+3 VU).
+      const next = -20 + (Math.min(-3, Math.max(-36, db)) + 36) * (23 / 33);
+      vu.set(Math.round(next * 10) / 10);
     };
     queueMicrotask(() => live && sample());
-    const meter = setInterval(sample, HEADROOM_FRAME);
+    const meter = setInterval(sample, LEVEL_FRAME);
     cleanup(() => {
       live = false;
       clearInterval(meter);
     });
   });
-  const peak = () => -Math.min(60, Math.max(-120, level()));
   return (
-    <View testID="headroom">
-      <HeadroomIndicator peak={peak()} ceiling={0} />
+    <View testID="level">
+      <VuMeter label={copy.outputLevel} channels={[copy.mix]} values={[vu()]} readout={copy.vuUnit} size="small" />
     </View>
   );
 }
@@ -179,7 +177,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
           <DotIconButton glyph="mini" label={copy.miniMode} onPress={() => setMini(true)} />
         </View>
       </View>
-      <Headroom />
+      <LevelMeter />
     </View>
   );
   return (

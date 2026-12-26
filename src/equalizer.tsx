@@ -87,17 +87,20 @@ function AbControl(props: { status: Status }) {
 }
 
 function OutputMenu(props: { status: Status }) {
-  const names = computed(() => JSON.stringify(props.status.outputs.map((output) => output.name)));
-  const none = computed(() => props.status.outputs.length === 0);
-  const many = computed(() => props.status.outputs.length > 1);
-  const named = (name: string) => props.status.outputs.find((output) => output.name === name);
-  const chosen = () => props.status.outputs.find((output) => output.selected)?.label ?? (props.status.outputs.length ? copy.output : copy.outputsEmpty);
+  // The dropdown's children outlive a single render; read the live status so
+  // the follow switch flips both ways while the menu stays open.
+  const current = () => status() ?? props.status;
+  const names = computed(() => JSON.stringify(current().outputs.map((output) => output.name)));
+  const none = computed(() => current().outputs.length === 0);
+  const many = computed(() => current().outputs.length > 1);
+  const named = (name: string) => current().outputs.find((output) => output.name === name);
+  const chosen = () => current().outputs.find((output) => output.selected)?.label ?? (current().outputs.length ? copy.output : copy.outputsEmpty);
   const hovered = signal(false);
   const focused = signal(false);
   const lit = () => hovered() || focused();
-  const accent = () => props.status.appearance.colors.accent;
+  const accent = () => current().appearance.colors.accent;
   const choose = (name: string) => {
-    const now = untracked(() => props.status);
+    const now = untracked(() => current());
     if (now.auto_output) setAutoOutput(false);
     setOutput(name);
   };
@@ -139,8 +142,8 @@ function OutputMenu(props: { status: Status }) {
         closeOnSelect={false}
         label={copy.followOutput}
         detail={copy.followOutputHint}
-        checked={props.status.auto_output}
-        onSelect={() => setAutoOutput(!untracked(() => props.status.auto_output))}
+        checked={current().auto_output}
+        onSelect={() => setAutoOutput(!untracked(() => current().auto_output))}
       />
     </Dropdown>
   );

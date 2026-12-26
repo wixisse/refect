@@ -110,6 +110,7 @@ impl State {
             library.entries.iter().any(|e| e.group.is_installable() && e.preset.name == *name)
         });
         let preset = flat("Flat");
+        let output = settings.output.clone();
         State {
             dir,
             settings,
@@ -131,7 +132,7 @@ impl State {
             drafts: BTreeMap::new(),
             origin: None,
             bypass: false,
-            output: String::new(),
+            output,
         }
     }
 
@@ -822,6 +823,12 @@ impl State {
     /// Records the output in use without opening its preset.
     pub fn note_output(&mut self, output: &str) {
         self.output = output.into();
+    }
+
+    /// Saves the output in use so the next launch starts on it again.
+    pub fn remember_output(&mut self, output: &str) -> Result<(), String> {
+        self.output = output.into();
+        self.change_settings(|settings| settings.output = output.into())
     }
 
     /// Records the output in use and opens the preset linked to it.

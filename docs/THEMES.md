@@ -70,6 +70,7 @@ A named theme replaces the window's color roles: page, panel, raised surfaces, b
 - **Equalizer**: toggles for `Grid`, `Preamp line`, `Curve fill`, `Spectrum`, spectrum style (`Bars`, `Line`, `Mirror`, `Dots`), and `Auto preamp`.
 - **Sidebar animation**: toggles animated sidebar and drawer transitions.
 - **Reduced motion**: follows the system reduced-motion preference.
+- **System blur**: on Linux, when Hyprland/Omarchy blur is enabled, window surfaces turn translucent so the desktop blurs behind the app; when blur is off the window stays opaque. macOS uses the system material when transparency is enabled.
 - Older settings files may still contain `corner` and `app_style`; Refect keeps reading them for compatibility, while the appearance controls are no longer shown.
 
 ## Appearance data contract

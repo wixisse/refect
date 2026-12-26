@@ -124,6 +124,16 @@ fn a_band_turned_back_on_keeps_its_type_and_wild_values_are_clamped() {
 }
 
 #[test]
+fn the_last_output_is_remembered_across_launches() {
+    let dir = folder("state-remember-output");
+    let mut s = State::open(dir.clone());
+    s.remember_output("hdmi").unwrap();
+    assert_eq!((s.output().to_string(), State::open(dir.clone()).output().to_string()), ("hdmi".into(), "hdmi".into()));
+    s.remember_output("usb").unwrap();
+    assert_eq!(State::open(dir).output(), "usb");
+}
+
+#[test]
 fn an_output_opens_its_linked_preset_and_reports_a_missing_one() {
     let mut s = State::open(folder("state-autoload"));
     s.set_installed(HD600, true).unwrap();

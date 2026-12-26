@@ -1,7 +1,21 @@
-import { computed, effect, setColorScheme, setFontScale, setTheme, untracked } from "nsh";
+import { cleanup, computed, effect, setColorScheme, setFontScale, setTheme, signal, untracked } from "nsh";
+import { Session } from "refect-native";
 import { copy } from "./copy";
 import { clear, message, reject, status } from "./session";
 import type { Appearance } from "./session";
+
+/** Whether the system compositor has backdrop blur enabled. */
+export const blur = signal(false);
+
+function systemBlur(): boolean {
+  const read = (Session as { systemBlur?: () => boolean }).systemBlur;
+  if (typeof read !== "function") return false;
+  try {
+    return read() === true;
+  } catch {
+    return false;
+  }
+}
 
 const FONTS: Record<string, string> = { sans: "Inter", poppins: "Poppins", noto: "Noto Sans", mono: "ELY Mono" };
 
@@ -12,9 +26,18 @@ export const css = (color: string) => `#${color.slice(3)}${color.slice(1, 3)}`;
 export const tint = (color: string, alpha: string) => `#${color.slice(3)}${alpha}`;
 
 /** The design tokens of the window and ELY's controls in these colors. */
-function tokensOf({ dark, font, app_style, colors }: Appearance) {
-  const [page, panel, raised, border, text, faint, accent, ink, ok, err] = (["page", "panel", "panel_hi", "border", "text", "faint", "accent", "ink", "ok", "err"] as const).map((name) => css(colors[name]));
-  const [inverse, onInverse] = dark ? [panel, text] : [text, page];
+function tokensOf({ dark, font, app_style, colors }: Appearance, glass = false) {
+  const raw = colors as Record<string, string>;
+  const solid = (name: string) => css(raw[name]);
+  const surface = (name: string, alpha: string) => (glass ? tint(raw[name], alpha) : solid(name));
+  const page = surface("page", "c7");
+  const panel = surface("panel", "c2");
+  const raised = surface("panel_hi", "a6");
+  const popover = glass ? tint(raw.panel, "dc") : panel;
+  const solidPage = solid("page");
+  const solidPanel = solid("panel");
+  const [border, text, faint, accent, ink, ok, err] = (["border", "text", "faint", "accent", "ink", "ok", "err"] as const).map((name) => css(colors[name]));
+  const [inverse, onInverse] = dark ? [solidPanel, text] : [text, solidPage];
   // Several themes give secondary text the color of titles.
   const quiet = `color-mix(in srgb, ${text} 35%, ${faint})`;
   return {
@@ -23,10 +46,10 @@ function tokensOf({ dark, font, app_style, colors }: Appearance) {
     foreground: text,
     card: panel,
     "card-foreground": text,
-    popover: panel,
+    popover,
     "popover-foreground": text,
     primary: text,
-    "primary-foreground": page,
+    "primary-foreground": solidPage,
     secondary: panel,
     "secondary-foreground": text,
     muted: raised,
@@ -63,11 +86,12 @@ function cornerRadius(look: Appearance): string {
 export function followLook() {
   const latest = computed(() => JSON.stringify(status()?.appearance ?? null));
   effect(() => {
+    const glass = blur();
     const look: Appearance | null = JSON.parse(latest());
     if (!look) return;
     untracked(() => {
       try {
-        const tokens = tokensOf(look);
+        const tokens = tokensOf(look, glass);
         setTheme({ cssVars: { theme: { radius: cornerRadius(look), "font-mono": "ELY Mono", "font-dot": "Doto" }, light: tokens, dark: tokens } });
         setColorScheme(look.theme === "system" ? "system" : look.dark ? "dark" : "light");
         const scale = look.text_scale * look.user_scale;
@@ -77,5 +101,14 @@ export function followLook() {
         queueMicrotask(() => reject("theme", copy.themeFailed(message(error))));
       }
     });
+  });
+  // The system's blur switch can change while the app runs; follow it live.
+  effect(() => {
+    queueMicrotask(() => blur.set(systemBlur()));
+    const timer = setInterval(() => {
+      const next = systemBlur();
+      if (next !== untracked(blur)) blur.set(next);
+    }, 1500);
+    cleanup(() => clearInterval(timer));
   });
 }

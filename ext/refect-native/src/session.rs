@@ -1,7 +1,7 @@
 //! The session: one thread owns the presets, the engine and the last look at the system's audio.
 
 use crate::commands;
-use refect_audio::{Handle, Shared, Snapshot, Status, next_output, system};
+use refect_audio::{Handle, OutputDevice, Shared, Snapshot, Status, next_output, system};
 use refect_core::appearance::{self, Surroundings};
 use refect_core::control::{Listener, Server};
 use refect_core::instance::Instance;
@@ -148,6 +148,8 @@ pub struct Session {
     view: Arc<View>,
     /// What is wrong now, by where it went wrong.
     problems: BTreeMap<&'static str, String>,
+    /// The first look at the audio after startup, which restores the saved output.
+    first_look: bool,
 }
 
 impl Session {
@@ -170,6 +172,7 @@ impl Session {
             published: String::new(),
             view: Arc::default(),
             problems: BTreeMap::new(),
+            first_look: true,
         };
         session.check_state();
         session
@@ -231,7 +234,7 @@ impl Session {
         }
     }
 
-    fn rescan(&self) {
+    pub(crate) fn rescan(&self) {
         if let Some(rescan) = self.audio.as_ref().and_then(|audio| audio.watch.rescan.as_ref()) {
             // Looking has stopped when this fails, which is reported already.
             let _ = rescan.send(());
@@ -261,6 +264,7 @@ impl Session {
             // `check_state` reports a link that cannot open.
             let _ = self.state.set_output(output);
         }
+        let _ = self.state.remember_output(output);
         self.apply();
         Ok(())
     }
@@ -314,6 +318,22 @@ impl Session {
         Ok(())
     }
 
+    /// A newly connected output to follow when auto output is on. Headset-like
+    /// devices win when a profile change also reveals monitors or other ports.
+    fn newly_connected<'a>(&self, before: &Snapshot, after: &'a Snapshot, current: &str) -> Option<&'a str> {
+        let fresh: Vec<&OutputDevice> = after.outputs.iter()
+            .filter(|o| o.name != current && !before.outputs.iter().any(|old| old.name == o.name))
+            .collect();
+        let headset = |o: &OutputDevice| {
+            let text = format!("{} {} {}", o.name, o.label, o.detail).to_ascii_lowercase();
+            ["headphone", "headset", "earbud", "airpod", "buds", "bluetooth", "bluez"].iter().any(|key| text.contains(key))
+        };
+        fresh.iter().find(|o| after.default_sink == o.name)
+            .or_else(|| fresh.iter().find(|o| headset(o)))
+            .or_else(|| fresh.last())
+            .map(|o| o.name.as_str())
+    }
+
     /// Takes a new look at the system's audio; says whether anything changed.
     fn look(&mut self, began: Instant, look: Result<Snapshot, String>) -> bool {
         let mut snapshot = match look {
@@ -335,20 +355,33 @@ impl Session {
             self.followed.clone_from(&snapshot.default_sink);
         }
         let changed = snapshot != self.snapshot;
+        let initial = std::mem::take(&mut self.first_look);
+        let saved = self.state.output().to_owned();
+        let preferred = if outdated {
+            None
+        } else if initial && !saved.is_empty() && snapshot.outputs.iter().any(|o| o.name == saved) {
+            Some(saved)
+        } else if self.state.settings().auto_output && !self.snapshot.outputs.is_empty() {
+            let current = self.output();
+            self.newly_connected(&self.snapshot, &snapshot, &current).map(str::to_owned)
+        } else {
+            None
+        };
         self.snapshot = snapshot;
-        if !outdated && (changed || self.followed != self.snapshot.default_sink) {
-            self.follow();
+        if !outdated && (changed || self.followed != self.snapshot.default_sink || preferred.is_some()) {
+            self.follow(preferred.as_deref());
         }
         self.check_state();
         changed
     }
 
     /// Moves to the output the system now prefers, or away from one that disappeared.
-    fn follow(&mut self) {
+    fn follow(&mut self, preferred: Option<&str>) {
         let current = self.state.output();
         let strayed = self.strayed(current);
-        let follow = self.state.settings().auto_output && (strayed || self.followed != self.snapshot.default_sink);
-        let Some(next) = next_output(&self.snapshot, current, follow).map(str::to_owned) else {
+        let prefer = preferred.filter(|name| self.snapshot.outputs.iter().any(|o| o.name == *name));
+        let follow = self.state.settings().auto_output && (strayed || self.followed != self.snapshot.default_sink || prefer.is_some());
+        let Some(next) = prefer.or_else(|| next_output(&self.snapshot, current, follow)).map(str::to_owned) else {
             // Nothing can be tried until an output is back; a failure stays reported.
             self.failed = None;
             return;
@@ -358,7 +391,12 @@ impl Session {
         if self.failed.as_ref() == Some(&choice) {
             return;
         }
+        let chosen = choice.0.clone();
         let switched = if choice.0 == current { self.send_to(&choice.0) } else { self.play_into(&choice.0) };
+        if switched.is_ok() && self.state.output().is_empty() {
+            self.state.note_output(&chosen);
+            let _ = self.state.remember_output(&chosen);
+        }
         self.followed(choice, switched);
     }
 
@@ -700,6 +738,45 @@ mod tests {
             assert!(view.status().1.contains("\"error\":null"));
             events.send(Event::Stop).unwrap();
         });
+    }
+
+    #[test]
+    fn newly_connected_headphones_are_followed_until_the_user_chooses_an_output() {
+        let mut s = session("hotplug");
+        let with = |outputs: &[(&str, &str)], default: &str, playback: Option<&str>| -> Result<Snapshot, String> {
+            Ok(Snapshot {
+                outputs: outputs.iter().map(|&(name, label)| OutputDevice {
+                    name: name.into(),
+                    label: label.into(),
+                    detail: label.into(),
+                    running: false,
+                }).collect(),
+                apps: Vec::new(),
+                playback_sink: playback.map(Into::into),
+                default_sink: default.into(),
+                route_error: None,
+            })
+        };
+        let speaker = [("speaker", "Built-in Speaker")];
+        let both = [("speaker", "Built-in Speaker"), ("headphones", "Headphones"), ("hdmi", "HDMI 2")];
+        s.look(Instant::now(), with(&speaker, "speaker", Some("speaker")));
+        assert_eq!(s.output(), "speaker");
+        // Refect owns the system default; playback still targets the built-in speaker.
+        s.look(Instant::now(), with(&speaker, "refect", Some("speaker")));
+        assert_eq!(s.output(), "speaker");
+        // Plugging in headphones makes them available; they are followed at once.
+        s.look(Instant::now(), with(&both, "refect", Some("speaker")));
+        assert_eq!((s.output().as_str(), s.state.settings().output.as_str()), ("headphones", "headphones"));
+        // Choosing an output turns auto output off, so later devices leave it alone.
+        s.state.change_settings(|settings| settings.auto_output = false).unwrap();
+        s.switch_output(0).unwrap();
+        assert_eq!((s.output().as_str(), s.state.settings().output.as_str()), ("speaker", "speaker"));
+        s.look(Instant::now(), with(&[("speaker", "Built-in Speaker"), ("headphones", "Headphones"), ("hdmi", "HDMI 2"), ("usb", "USB DAC")], "refect", Some("speaker")));
+        assert_eq!(s.output(), "speaker");
+        // Turning following back on resumes it for newly connected outputs.
+        s.state.change_settings(|settings| settings.auto_output = true).unwrap();
+        s.look(Instant::now(), with(&[("speaker", "Built-in Speaker"), ("headphones", "Headphones"), ("hdmi", "HDMI 2"), ("usb", "USB DAC"), ("bluez", "WH-1000XM5")], "refect", Some("speaker")));
+        assert_eq!(s.output(), "bluez");
     }
 
     #[test]

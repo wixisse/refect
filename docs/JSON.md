@@ -51,7 +51,7 @@ refect-cli import ./ParametricEQ.txt "My headphones" --select
 
 ## Settings and status JSON
 
-Preferences live in `settings.json` inside the config directory (`$XDG_CONFIG_HOME/refect` or `~/.config/refect` on Linux and macOS; `%APPDATA%\refect` on Windows). It stores appearance choices, equalizer display options, installed bundled AutoEQ names, and per-output autoload links. Saved presets are stored under `presets/`.
+Preferences live in `settings.json` inside the config directory (`$XDG_CONFIG_HOME/refect` or `~/.config/refect` on Linux and macOS; `%APPDATA%\refect` on Windows). It stores appearance choices, equalizer display options, installed bundled AutoEQ names, the last output device in use, and per-output autoload links. Saved presets are stored under `presets/`.
 
 The running app writes `status.json` atomically on change in the cache directory (`$XDG_CACHE_HOME/refect` or `~/.cache/refect` on Linux and macOS; `%LOCALAPPDATA%\refect` on Windows). `refect-cli --json status` returns the same envelope:
 

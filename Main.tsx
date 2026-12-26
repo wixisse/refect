@@ -11,7 +11,7 @@ import { mini, shown } from "./src/window";
 followLook();
 
 mount(() => (
-  <Window id="main" open={shown()} onOpenChange={(e) => shown.set(e.open)}>
+  <Window id="main" open={shown()} transparent backdrop="window" onOpenChange={(e) => shown.set(e.open)}>
     <View class={`${mini() ? "" : "flex-1 "}bg-background text-foreground`}>
       {mini() ? <MiniScreen /> : <EqualizerScreen />}
     </View>

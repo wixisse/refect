@@ -464,6 +464,7 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
             let on = on.unwrap_or(!s.state.settings().auto_output);
             s.state.change_settings(|settings| settings.auto_output = on)?;
             s.follow_again();
+            s.rescan();
             Ok(())
         }
         "output" if command["next"] == true => {

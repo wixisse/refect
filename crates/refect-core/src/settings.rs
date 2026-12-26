@@ -77,6 +77,8 @@ pub struct Settings {
     pub autoload: BTreeMap<String, String>,
     /// Follows the system's default output.
     pub auto_output: bool,
+    /// The output device Refect was last playing into, kept for the next launch.
+    pub output: String,
     pub preset_filter: PresetFilter,
     pub preset_sort: PresetSort,
     pub preset_compact: bool,
@@ -106,6 +108,7 @@ impl Default for Settings {
             auto_preamp: false,
             autoload: BTreeMap::new(),
             auto_output: true,
+            output: String::new(),
             preset_filter: PresetFilter::default(),
             preset_sort: PresetSort::default(),
             preset_compact: true,
@@ -143,6 +146,7 @@ impl Settings {
             auto_preamp: self.auto_preamp,
             autoload: std::mem::take(&mut self.autoload),
             auto_output: self.auto_output,
+            output: std::mem::take(&mut self.output),
             preset_filter: self.preset_filter,
             preset_sort: self.preset_sort,
             preset_compact: self.preset_compact,

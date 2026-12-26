@@ -46,6 +46,27 @@ impl Equalizer {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn system_blur_enabled() -> bool {
+    let output = std::process::Command::new("hyprctl").args(["-j", "getoption", "decoration:blur:enabled"]).output().ok();
+    output
+        .filter(|out| out.status.success())
+        .and_then(|out| serde_json::from_slice::<serde_json::Value>(&out.stdout).ok())
+        .and_then(|value| value.get("bool").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "macos")]
+fn system_blur_enabled() -> bool {
+    let out = std::process::Command::new("defaults").args(["read", "com.apple.universalaccess", "reduceTransparency"]).output().ok();
+    out.filter(|out| out.status.success()).map_or(true, |out| String::from_utf8_lossy(&out.stdout).trim() != "1")
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn system_blur_enabled() -> bool {
+    false
+}
+
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 
 pub(crate) fn running() -> MutexGuard<'static, Option<Running>> {
@@ -138,6 +159,11 @@ impl Session {
     /// How much room is left before the output clips, in dB; 60 before it runs or while quiet.
     pub fn headroom() -> f64 {
         running().as_ref().map_or(60.0, |running| f64::from(running.view().headroom()))
+    }
+
+    /// Whether the desktop asks for backdrop blur behind translucent windows.
+    pub fn system_blur() -> bool {
+        system_blur_enabled()
     }
 
     /// Gives the system its sound back. Not `async`: a quitting app waits only 200 ms for promises.

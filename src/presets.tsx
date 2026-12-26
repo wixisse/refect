@@ -7,7 +7,7 @@ import { signed } from "./format";
 import { ActionItem, Dropdown, OptionsMenu } from "./menu";
 import { Search } from "./search";
 import { DotButton, DotIcon, DotIconButton } from "./icons";
-import { css } from "./look";
+import { css, tint } from "./look";
 import { openPalette } from "./palette";
 import { BreathingBar } from "./pixel";
 import { clear, command, message, opened, preview, reject, setPresetList } from "./session";
@@ -40,8 +40,6 @@ const foldedGroups = signal<GroupKey[]>([]);
 /** The group heading the pointer or keyboard focus is on. */
 const activeGroup = signal<GroupKey | null>(null);
 
-/** A theme color at another alpha, as CSS writes it. */
-const tint = (color: string, alpha: string) => `#${color.slice(3)}${alpha}`;
 
 /** One theme hue per group, so each list reads apart at a glance. */
 const GROUP_TINT: Record<GroupKey, keyof Status["appearance"]["colors"]> = {

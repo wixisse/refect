@@ -8,6 +8,9 @@ const FONTS: Record<string, string> = { sans: "Inter", poppins: "Poppins", noto:
 /** `#aarrggbb` as CSS writes it. */
 export const css = (color: string) => `#${color.slice(3)}${color.slice(1, 3)}`;
 
+/** A theme color at another alpha, as CSS writes it. */
+export const tint = (color: string, alpha: string) => `#${color.slice(3)}${alpha}`;
+
 /** The design tokens of the window and ELY's controls in these colors. */
 function tokensOf({ dark, font, app_style, colors }: Appearance) {
   const [page, panel, raised, border, text, faint, accent, ink, ok, err] = (["page", "panel", "panel_hi", "border", "text", "faint", "accent", "ink", "ok", "err"] as const).map((name) => css(colors[name]));

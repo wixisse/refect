@@ -8,6 +8,7 @@ import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { DotIcon, DotIconButton } from "./icons";
 import { Library } from "./library";
+import { tint } from "./look";
 import { CheckItem, Dropdown } from "./menu";
 import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
 import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status, undoEdit } from "./session";
@@ -79,6 +80,10 @@ function OutputMenu(props: { status: Status }) {
   const many = computed(() => props.status.outputs.length > 1);
   const named = (name: string) => props.status.outputs.find((output) => output.name === name);
   const chosen = () => props.status.outputs.find((output) => output.selected)?.label ?? (props.status.outputs.length ? copy.output : copy.outputsEmpty);
+  const hovered = signal(false);
+  const focused = signal(false);
+  const lit = () => hovered() || focused();
+  const accent = () => props.status.appearance.colors.accent;
   const choose = (name: string) => {
     const now = untracked(() => props.status);
     if (now.auto_output) setAutoOutput(false);
@@ -88,9 +93,22 @@ function OutputMenu(props: { status: Status }) {
     <Dropdown
       align="end"
       trigger={
-        <View role="button" accessibilityLabel={copy.output} accessibilityValue={{ text: chosen() }} class="h-12 max-w-[240px] flex-row items-center gap-3 px-3 rounded-lg hover:bg-muted focus-visible:bg-muted">
+        <View
+          role="button"
+          accessibilityLabel={copy.output}
+          accessibilityValue={{ text: chosen() }}
+          class="h-12 max-w-[240px] flex-row items-center gap-3 rounded-md border px-3 transition duration-100 ease-out"
+          style={{
+            backgroundColor: lit() ? tint(accent(), "24") : "transparent",
+            borderColor: lit() ? tint(accent(), "80") : "transparent",
+          }}
+          onMouseEnter={() => hovered.set(true)}
+          onMouseLeave={() => hovered.set(false)}
+          onFocusIn={() => focused.set(true)}
+          onFocusOut={() => focused.set(false)}
+        >
           <Text class="shrink text-sm font-semibold text-foreground truncate">{chosen()}</Text>
-          <View class="text-muted-foreground">
+          <View class={lit() ? "text-accent" : "text-muted-foreground"}>
             <DotIcon glyph="chevronDown" />
           </View>
         </View>
@@ -162,7 +180,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
   const playing = () => (
     <View class={props.narrow ? "gap-4" : "gap-3 items-end"}>
       <View class={props.narrow ? "flex-row items-center justify-between gap-6" : "flex-row items-start gap-6"}>
-        <View class={props.narrow ? "-ml-3 shrink" : "shrink-0"}>
+        <View class="shrink-0">
           <OutputMenu status={props.status} />
         </View>
         <View class={props.narrow ? "w-40 shrink-0" : "shrink-0"}>

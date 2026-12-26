@@ -1,3 +1,5 @@
+<img src="assets/refect-128.png" width="64" align="right" alt="Refect icon">
+
 # Refect
 
 Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including Omarchy), Windows, and macOS 14.4+. The interface is built with **[NSH 0.11.0](https://nsh.dev)** (TSX) and **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)**; the audio engine, presets, state, and local control channel are Rust.
@@ -40,13 +42,19 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 | --- | --- |
 | ![Preset library](docs/images/catalog.png) | ![Edited preset draft](docs/images/edited.png) |
 
-| Narrow window | Floating preset drawer |
+| Narrow window | Mini mode |
 | --- | --- |
-| ![Narrow layout](docs/images/narrow.png) | ![Narrow drawer open](docs/images/narrow-drawer.png) |
+| ![Narrow layout](docs/images/narrow.png) | ![Mini mode](docs/images/mini.png) |
+
+| Command palette | Keyboard shortcuts |
+| --- | --- |
+| ![Command palette](docs/images/palette.png) | ![Keyboard shortcuts sheet](docs/images/shortcuts.png) |
 
 Extra themes apply across the window and Omarchy plugin:
 
-![Matrix extra theme](docs/images/themes-matrix.png)
+| Matrix extra theme | Refect icon |
+| --- | --- |
+| ![Matrix extra theme](docs/images/themes-matrix.png) | ![Refect dotted equalizer icon](assets/refect-512.png) |
 
 More screenshots are in [docs/images](docs/images/).
 

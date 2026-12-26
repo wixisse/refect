@@ -12,6 +12,10 @@ The preset library combines local saved presets, bundled AutoEQ profiles, and an
 
 ![Refect equalizer](images/eq.png)
 
+| Mini mode | Command palette |
+| --- | --- |
+| ![Mini mode](images/mini.png) | ![Command palette](images/palette.png) |
+
 ## Get started
 
 - [Install and run Refect](BUILDING.html#install-and-run)

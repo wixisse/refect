@@ -16,6 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 pub const SINK_NAME: &str = "refect";
+/// The graph quantum requested from PipeWire, in frames at 48 kHz (~5.3 ms).
+/// Keeps browser video and other low-latency audio in sync after equalizing.
+const LATENCY: &str = "256/48000";
 
 /// The app's handle on the audio engine. Dropping it restores the previous default sink.
 pub struct Handle {
@@ -149,6 +152,7 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
                 "media.class" => "Audio/Sink",
                 "audio.position" => "[ FL FR ]",
                 "monitor.channel-volumes" => "false",
+                "node.latency" => LATENCY,
             },
         )
         .map_err(|e| failed("create sink", e))?;
@@ -169,6 +173,7 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
             "media.category" => "Capture",
             "media.role" => "Music",
             "node.name" => "refect-capture",
+            "node.latency" => LATENCY,
             "stream.capture.sink" => "true",
             "target.object" => SINK_NAME,
         },
@@ -215,6 +220,7 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
             "media.category" => "Playback",
             "media.role" => "Music",
             "node.name" => "refect-playback",
+            "node.latency" => LATENCY,
             "target.object" => device.as_str(),
         },
     )

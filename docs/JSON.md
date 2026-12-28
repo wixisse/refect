@@ -1,3 +1,8 @@
+---
+layout: default
+title: JSON and files
+---
+
 # JSON and preset files
 
 Refect reads its own preset JSON, EasyEffects equalizer JSON, and AutoEQ `ParametricEQ.txt` files. It exports Refect JSON or EasyEffects-compatible JSON.

@@ -1,3 +1,8 @@
+---
+layout: default
+title: App updates
+---
+
 # App updates
 
 Refect checks GitHub Releases (`latest.json`) once at startup and on demand with **Check for updates** in **Settings → About**. Network errors do not affect audio.

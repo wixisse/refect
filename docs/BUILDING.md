@@ -1,6 +1,43 @@
+---
+layout: default
+title: Build and install
+---
+
 # Build and install
 
-## Requirements
+## Install a release
+
+No build tools are needed. Each installer downloads the official GitHub release archive, verifies its SHA-256 checksum against the release manifest, and installs for the current user without admin rights.
+
+**Linux** (x86_64 or arm64):
+
+```sh
+curl -fsSL https://wixisse.github.io/refect/install.sh | sh
+```
+
+**macOS** (14.4+, Apple Silicon or Intel):
+
+```sh
+curl -fsSL https://wixisse.github.io/refect/install.sh | sh
+```
+
+**Windows** (10/11 x64, PowerShell 5.1 or newer):
+
+```powershell
+irm https://wixisse.github.io/refect/install.ps1 | iex
+```
+
+Pin a release by appending `sh -s -- --version 0.2.0` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.2.0'` before the Windows command.
+
+- **Linux** installs the app under `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and adds the icon, metainfo and desktop launcher. `BIN_DIR`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override the defaults. PipeWire, `pipewire-pulse`, `pactl` and GTK 4 are required at runtime.
+- **macOS** installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications` (or `REFECT_APP_DIR`).
+- **Windows** installs into `%LOCALAPPDATA%\Programs\Refect` (or `REFECT_INSTALL_DIR`) and adds a Start menu shortcut. Quit Refect from the tray before updating; a forced exit can leave the default output muted.
+
+`refect-cli` is not bundled in release archives; build it from source with `cargo build --release -p refect-cli`.
+
+## Build from source
+
+### Requirements
 
 - Rust stable 1.97 or later
 - NSH CLI 0.11.0:
@@ -11,7 +48,7 @@
 - macOS: macOS 14.4 or later
 - Windows: at least two audio outputs
 
-## Install and run
+### Install and run
 
 From the repository root:
 
@@ -30,9 +67,7 @@ cargo build --release -p refect-cli
 cargo test -p refect-core -p refect-dsp -p refect-audio -p refect-cli -p refect-native
 ```
 
-On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places a `refect` link and `refect-cli` in `~/.local/bin`, and installs icons, a desktop launcher, and the agent skill. `BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` override default paths.
-
-Release archives ship native packages for Linux (x86_64 and arm64 `.tar.gz`), macOS (x86_64 and arm64), and Windows (x86_64 `.zip`). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`.
+On Linux, `./install.sh` in a checkout packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the agent skill (`BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` apply). On macOS, use the release installer above or package manually with `nsh package --target macos .`.
 
 Closing the window keeps the equalizer active in the tray. Launching Refect again reopens the existing window on Windows and Linux (including desktops without a tray); on macOS the second process exits.
 
@@ -40,7 +75,7 @@ Closing the window keeps the equalizer active in the tray. Launching Refect agai
 
 - **Linux**: uses a PipeWire virtual output named `Refect` and routes equalized audio to the selected output.
 - **Windows**: mutes the system default output, captures it, and plays equalized audio to a second output. The default output is excluded from the target list. Normal exit restores mute state; if Refect is force-killed, unmute the default output manually.
-- **macOS**: uses a Core Audio process tap and needs only one output. First run requests system audio recording permission. Release packages are not notarized and must be allowed manually on first open. App volume is controlled by Refect and resets to 100% after restart.
+- **macOS**: uses a Core Audio process tap and needs only one output. First run requests system audio recording permission. Release packages are ad-hoc signed, not notarized, and may need to be allowed on first open. App volume is controlled by Refect and resets to 100% after restart.
 
 ## Development map
 

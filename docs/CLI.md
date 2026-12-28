@@ -1,3 +1,8 @@
+---
+layout: default
+title: Command line
+---
+
 # refect-cli
 
 `refect-cli` talks to the running Refect app over a local control channel (a Unix socket on Linux and macOS, or a named pipe on Windows; see [Transport](#transport)) and also works offline for preset files. Add `--json` anywhere for machine-readable output: `{"ok":true,"data":...}` or `{"ok":false,"error":"..."}`.

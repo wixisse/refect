@@ -1,3 +1,8 @@
+---
+layout: default
+title: Presets
+---
+
 # Presets
 
 Presets are parametric equalizer settings: one preamp value and up to 10 editable filter bands in the current desktop editor. A preset can correct measured headphone response, tune a particular output, or apply a subjective tonal preference. Keep those purposes clear in the name and description so listeners know what the values mean.

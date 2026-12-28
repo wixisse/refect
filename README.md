@@ -58,11 +58,13 @@ More screenshots are in [docs/images](docs/images/).
 
 ## Requirements
 
-- Rust stable 1.97+ and NSH CLI 0.11.0
-- Submodule `vendor/ely`: `git submodule update --init --depth 1`
-- Linux: PipeWire, `pipewire-pulse`, `pactl` (`pulseaudio-utils` on Debian/Ubuntu, `libpulse` on Arch); build packages `clang`, `libclang-dev`, `libpipewire-0.3-dev`, `pkg-config`, `libgtk-4-dev`, `libxkbcommon-dev`
-- Windows: at least two audio outputs (Refect mutes the system default output and routes to another output; if the default stays muted after a crash, reopen and quit Refect to restore it)
-- macOS: macOS 14.4+ and system audio recording permission on first launch
+Release installs need no build tools:
+
+- Linux: PipeWire, `pipewire-pulse`, `pactl` (`pulseaudio-utils` on Debian/Ubuntu, `libpulse` on Arch), GTK 4, and the PipeWire runtime library
+- Windows: Windows 10 or 11 x64 with at least two audio outputs (Refect mutes the system default output and routes to another output; if the default stays muted after a crash, reopen and quit Refect to restore it)
+- macOS: macOS 14.4+ (Apple Silicon or Intel) and system audio recording permission on first launch
+
+Building from source additionally needs Rust stable 1.97+, NSH CLI 0.11.0, the `vendor/ely` submodule (`git submodule update --init --depth 1`), and on Linux the build packages `clang`, `libclang-dev`, `libpipewire-0.3-dev`, `pkg-config`, `libgtk-4-dev`, `libxkbcommon-dev`.
 
 ## Build and run
 
@@ -85,9 +87,29 @@ Closing the window keeps audio running in the system tray. Launching Refect agai
 
 ## Install
 
-On Linux, `./install.sh` packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the agent skill (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply).
+One command downloads the latest release archive, verifies its SHA-256 checksum against the release manifest, and installs per-user without admin rights.
 
-Release archives ship native packages for Linux (x86_64 and arm64 `.tar.gz`), macOS (x86_64 and arm64), and Windows (x86_64 `.zip`). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`.
+**Linux** (x86_64 or arm64):
+
+```sh
+curl -fsSL https://wixisse.github.io/refect/install.sh | sh
+```
+
+**macOS** (14.4+, Apple Silicon or Intel; installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications`):
+
+```sh
+curl -fsSL https://wixisse.github.io/refect/install.sh | sh
+```
+
+**Windows** (10/11 x64, PowerShell 5.1+; installs into `%LOCALAPPDATA%\Programs\Refect` and adds a Start menu shortcut):
+
+```powershell
+irm https://wixisse.github.io/refect/install.ps1 | iex
+```
+
+To pin a release, run `... | sh -s -- --version 0.2.0` on Linux or macOS, or set `$env:REFECT_VERSION = '0.2.0'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
+
+On Linux the installer places the app in `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and installs the app icon, metainfo and desktop launcher (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`. Cloning the repository and running `./install.sh` on Linux still builds from source and also installs `refect-cli` and the agent skill.
 
 ## Keyboard shortcuts
 

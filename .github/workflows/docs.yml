@@ -25,6 +25,10 @@ jobs:
         with:
           source: ./docs
           destination: ./_site
+      - name: Include the installers on the site
+        run: |
+          cp install.sh install.ps1 _site/
+          chmod +x _site/install.sh
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./_site

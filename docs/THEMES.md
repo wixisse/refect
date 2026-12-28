@@ -1,3 +1,8 @@
+---
+layout: default
+title: Themes
+---
+
 # Themes and appearance
 
 Refect has two independent appearance choices:

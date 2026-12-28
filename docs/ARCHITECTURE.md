@@ -1,3 +1,8 @@
+---
+layout: default
+title: Architecture
+---
+
 # Refect architecture
 
 Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (PipeWire, including Omarchy). The UI is written in TSX with NSH 0.11.0 and the ELY NSH UI component library (`vendor/ely`). Audio processing, state, persistence, and local IPC are written in Rust.
@@ -49,7 +54,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 - **Linux**: `$XDG_RUNTIME_DIR/refect.sock`, fallback `/tmp/refect-<uid>.sock`
 - **macOS**: `refect/refect.sock` under `getconf DARWIN_USER_CACHE_DIR`, restricted to the current user
 - **Windows**: named pipe `\\.\pipe\refect-<user SID>` restricted to the current user
-- **Protocol**: one JSON request per line, one JSON reply per line. In addition to `refect-cli` subcommands, the channel accepts direct `settings`, `preset-list`, and `autoload` JSON requests. See [CLI.md](CLI.md).
+- **Protocol**: one JSON request per line, one JSON reply per line. In addition to `refect-cli` subcommands, the channel accepts direct `settings`, `preset-list`, and `autoload` JSON requests. See [CLI.html](CLI.html).
 
 ## Presets
 
@@ -64,7 +69,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 - Settings is a single page with Appearance, Equalizer, Presets, and About sections.
 - A searchable ribbon gallery lists `Default` and 46 named themes (`Vercel` on first run). When a named theme is active, the accent row shows its color and `From <theme>`.
 - Interface fonts are `Sans` and `Mono`; headings use Doto and controls use the dotted icon set. `Omarchy` color scheme appears only on Linux and follows the active Omarchy theme live.
-- Window surfaces use flat theme colors without glow or gradients. See [THEMES.md](THEMES.md).
+- Window surfaces use flat theme colors without glow or gradients. See [THEMES.html](THEMES.html).
 
 ## Responsive layout and motion
 

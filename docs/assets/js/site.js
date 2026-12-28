@@ -857,14 +857,14 @@
 
   /* ── Screenshot gallery ────────────────────────────────── */
   const shots = [
-    { src: 'assets/shots/orng-light.png', title: 'Orng, light', desc: 'Warm paper surfaces, sharp corners and Doto headings. The full 10-band curve, draggable nodes, faders and knobs in one place.' },
+    { src: 'assets/shots/orng-light.png', title: 'Orng, light', desc: 'The full equalizer in the Orng light palette: paper surfaces, sharp corners, Doto headings, the 10-band curve, faders and knobs.' },
     { src: 'assets/shots/orng-dark.png', title: 'Orng, dark', desc: 'The same editor in ink and amber. Every surface, line and control follows the active palette.' },
-    { src: 'assets/shots/osaka-jade.png', title: 'Osaka Jade', desc: 'One of 46 named themes. Searchable palettes cover light and dark, each with a live preview strip.' },
-    { src: 'assets/shots/auto-switch.png', title: 'Auto-switch headphones', desc: 'Plug in a headset and Refect switches to it. Unplug and it returns to the speaker or interface you were using before.' },
-    { src: 'assets/shots/ab-dark.png', title: 'Loudness-matched A/B', desc: 'Compare flat against shaped without volume tricks. B is trimmed to match A, so the difference you hear is tone.' },
-    { src: 'assets/shots/library.png', title: 'OPRA library', desc: 'Search 12,594 measured profiles, install in a click, and keep AutoEQ and Listening packs close at hand.' },
-    { src: 'assets/shots/settings-light.png', title: 'Appearance, light', desc: 'Pick color scheme, accent, font, text size, equalizer display options and output links in one compact settings page.' },
-    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'A 420 × 240 floating window with preset switching, bypass, A/B, preamp and output meter. It stays out of the way.' }
+    { src: 'assets/shots/osaka-jade.png', title: 'Osaka Jade', desc: 'One of 46 named themes, each with light and dark variants and its own accent. Here the jade palette takes over the whole window.' },
+    { src: 'assets/shots/auto-switch.png', title: 'Auto-switch headphones', desc: 'Sennheiser HD 650 takes over the output the moment it connects. Unplug it and Refect returns to the speaker or interface you were using before.' },
+    { src: 'assets/shots/ab-dark.png', title: 'Loudness-matched A/B', desc: 'A/B mode splits the preset toggle in the top bar so you can flip between A and B instantly. B is trimmed to match the loudness of A, so you hear tone, not volume.' },
+    { src: 'assets/shots/library.png', title: 'OPRA library', desc: 'Search 12,594 measured profiles across 6,230 products, install in a click, and keep bundled AutoEQ and Listening packs close at hand.' },
+    { src: 'assets/shots/settings-light.png', title: 'Appearance settings', desc: 'Pick a color scheme, accent, font, text size and any of 46 named themes from a searchable gallery with live preview strips.' },
+    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'A 420 × 240 floating window with the active preset, bypass, A/B, preamp and level meter. Captured at 2× so the controls stay crisp.', mini: true, width: 840, height: 480 }
   ];
   const shotImage = $('#shot-image'), shotTitle = $('#shot-title'), shotDesc = $('#shot-desc'), shotIndex = $('#shot-index'), shotTotal = $('#shot-total');
   const shotThumbs = $('#shot-thumbs'), shotMain = $('#shot-main'), lightbox = $('#lightbox'), lightboxImage = $('#lightbox-image'), lightboxClose = $('#lightbox-close');
@@ -884,7 +884,13 @@
     shotAt = clamp(index, 0, shots.length - 1);
     const shot = shots[shotAt];
     const apply = () => {
-      if (shotImage) { shotImage.src = shot.src; shotImage.alt = `Refect — ${shot.title}`; }
+      shotMain?.classList.toggle('is-mini', Boolean(shot.mini));
+      if (shotImage) {
+        shotImage.src = shot.src;
+        shotImage.alt = shot.mini ? 'Refect mini mode: Late Night preset with bypass, A/B, preamp and level meter' : `Refect — ${shot.title}`;
+        shotImage.width = shot.width || 1360;
+        shotImage.height = shot.height || 820;
+      }
       if (shotTitle) shotTitle.textContent = shot.title;
       if (shotDesc) shotDesc.textContent = shot.desc;
       if (shotIndex) shotIndex.textContent = String(shotAt + 1).padStart(2, '0');
@@ -903,6 +909,7 @@
   shots.forEach((shot, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'shot-thumb'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === 0));
+    if (shot.mini) b.dataset.shot = 'mini';
     b.innerHTML = `<img src="${shot.src}" alt="" width="76" height="46" loading="lazy"><span>${shot.title}</span>`;
     b.addEventListener('click', () => paintShot(i));
     shotThumbs?.appendChild(b);

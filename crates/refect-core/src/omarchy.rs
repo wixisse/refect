@@ -58,11 +58,24 @@ fn load_from(path: &Path) -> Result<Omarchy, String> {
     parse(&text).ok_or_else(|| format!("Omarchy theme at {} has no valid background color.", path.display()))
 }
 
+/// A value from one `key = value` line, without its quotes and trailing comment.
+fn value_of(raw: &str) -> &str {
+    let raw = raw.trim();
+    if let Some(rest) = raw.strip_prefix('"') {
+        return match rest.find('"') { Some(end) => &rest[..end], None => rest };
+    }
+    if let Some(rest) = raw.strip_prefix('\'') {
+        return match rest.find('\'') { Some(end) => &rest[..end], None => rest };
+    }
+    raw.split_whitespace().next().unwrap_or("")
+}
+
 fn parse(text: &str) -> Option<Omarchy> {
     let mut mode = None;
     let mut colors = HashMap::new();
     for (key, value) in text.lines().filter(|line| !line.trim_start().starts_with('#')).filter_map(|line| line.split_once('=')) {
-        let (key, value) = (key.trim(), value.trim().trim_matches('"'));
+        let key = key.trim();
+        let value = value_of(value);
         if key == "mode" {
             mode = Some(value == "dark");
         } else if let Some(color) = hex(value) {
@@ -105,6 +118,17 @@ mod tests {
         assert_eq!(theme.bg.argb(), "#ff101418");
         assert_eq!(theme.accent.unwrap().argb(), "#ff7aa2f7");
         assert!(!parse("background = \"#fafafa\"").unwrap().dark);
+    }
+
+    #[test]
+    fn theme_values_ignore_inline_comments() {
+        let theme = parse("mode = \"dark\" # appearance\nbackground = \"#23221f\"  # silhouette\nforeground = \"#fbe4c5\" # sun\naccent = \"#ed9998\" # sunrise\n").unwrap();
+        assert!(theme.dark);
+        assert_eq!(theme.bg.argb(), "#ff23221f");
+        assert_eq!(theme.text.argb(), "#fffbe4c5");
+        assert_eq!(theme.accent.unwrap().argb(), "#ffed9998");
+        assert_eq!(value_of(" '#aabbcc' # note "), "#aabbcc");
+        assert_eq!(value_of(" #112233 # note "), "#112233");
     }
 
     #[test]

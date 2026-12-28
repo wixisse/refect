@@ -113,7 +113,6 @@ const base = computed<Entry[]>(() => {
   }
   action("auto-preamp", copy.autoPreamp, now.auto_preamp ? copy.switchOn : copy.switchOff, "settings", () => setAutoPreamp(!untracked(status)!.auto_preamp));
   action("mini", copy.miniMode, "", "mini", () => setMini(true));
-  action(now.look.simple_mode ? "advanced" : "simple", now.look.simple_mode ? copy.openAdvanced : copy.simpleMode, "", "mini", () => setLook({ simple_mode: !untracked(status)!.look.simple_mode }));
   action("checkup", copy.checkSetup, "", "check", () => show("checkup"));
   action("rescan", copy.rescan, "", "search", () => void command("rescan", { cmd: "rescan" }));
   if (canUndo()) action("undo", copy.undo, "", "undo", () => void undoEdit());

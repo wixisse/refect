@@ -12,9 +12,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 /// The settings that only change how the window looks.
-const LOOK: [&str; 17] = [
+const LOOK: [&str; 16] = [
     "theme", "theme_pack", "accent", "font", "text_size", "user_scale", "corner", "app_style", "show_grid", "show_preamp", "fill_curve", "show_spectrum",
-    "viz", "sidebar_animation", "sidebar_pinned", "simple_mode", "language",
+    "viz", "sidebar_animation", "sidebar_pinned", "language",
 ];
 
 pub fn look(settings: &Settings) -> Value {

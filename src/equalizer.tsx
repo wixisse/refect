@@ -15,7 +15,6 @@ import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
 import type { App, Band, Status } from "./session";
 import { Settings } from "./settings";
-import { SimpleScreen } from "./simple";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
 
@@ -87,7 +86,6 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
           <View class={props.narrow ? "flex-1 flex-row gap-3" : "flex-1 gap-3"}>
             <View class={props.narrow ? "flex-1 flex-row items-center gap-3" : "flex-row items-center gap-6"}>
               <Text class={`font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
-              <Button label={copy.simpleMode} variant="outline" size="small" onPress={() => setLook({ simple_mode: true })} />
             </View>
             <PresetActions status={props.status} narrow={props.narrow} />
           </View>
@@ -260,7 +258,6 @@ function Problems(props: { text: string }) {
 export function EqualizerScreen() {
   const selected = signal(1);
   const home = () => show("equalizer");
-  const simple = computed(() => status()?.look.simple_mode === true);
   const docked = computed(() => !narrow() && status()?.look.sidebar_pinned === true);
   const room = computed(() => windowSize().width - (docked() ? SIDEBAR : 0) - (narrow() ? 64 : 96));
   const oneRow = computed(() => room() >= ONE_ROW);
@@ -336,20 +333,18 @@ export function EqualizerScreen() {
     <View class="flex-1">
       {ready() ? (
         <View class="flex-1 flex-row">
-          {!simple() && (narrow() ? (
+          {narrow() ? (
             <Drawer open={drawer()} onClose={() => drawer.set(false)}>{() => sidebar(true)}</Drawer>
           ) : (
             <Docked open={docked()}>{() => sidebar(false)}</Docked>
-          ))}
-          <View class={narrow() ? "flex-1 p-8 gap-9" : `flex-1 p-12 gap-12 ${docked() && !simple() ? "ml-72" : ""}`}>
+          )}
+          <View class={narrow() ? "flex-1 p-8 gap-9" : `flex-1 p-12 gap-12 ${docked() ? "ml-72" : ""}`}>
             {page() === "library" ? (
               <Library status={now()} onBack={home} />
             ) : page() === "settings" ? (
               <Settings status={now()} onBack={home} />
             ) : page() === "checkup" ? (
               <Checkup status={now()} onBack={home} onSettings={() => show("settings")} />
-            ) : simple() ? (
-              <SimpleScreen status={now()} />
             ) : (
               <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
@@ -363,7 +358,7 @@ export function EqualizerScreen() {
                 {!plain() && !beside() && <Apps status={now()} beside={false} />}
               </Scroll>
             )}
-            {problems() !== "" && !(simple() && page() === "equalizer") && <Problems text={problems()} />}
+            {problems() !== "" && <Problems text={problems()} />}
           </View>
         </View>
       ) : (

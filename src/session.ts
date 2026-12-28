@@ -68,7 +68,6 @@ export interface Look {
   viz: string;
   sidebar_animation: boolean;
   sidebar_pinned: boolean;
-  simple_mode: boolean;
   language: string;
 }
 

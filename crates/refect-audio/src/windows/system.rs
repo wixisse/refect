@@ -167,7 +167,7 @@ fn read() -> WinResult<(Snapshot, Option<String>)> {
             }
         }
         if id != default_sink {
-            outputs.push(OutputDevice { name: id, label, detail: property(&device, &PKEY_Device_FriendlyName)?, running });
+            outputs.push(OutputDevice { name: id, label, detail: property(&device, &PKEY_Device_FriendlyName)?, running, form_factor: String::new(), icon: String::new() });
         }
     }
     let mut apps: Vec<AppStream> = apps.into_iter().map(|(_, app)| app).collect();

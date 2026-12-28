@@ -44,7 +44,7 @@ refect-cli band 2 --freq 105 --gain 4 --q 0.7 --type lo-shelf
 refect-cli outputs                        # hardware outputs (* = current)
 refect-cli output "Built-in Speaker"
 refect-cli output next                    # cycle hardware outputs
-refect-cli output auto on                 # follow system default output
+refect-cli output auto on                 # switch to new headphones, return when they leave
 refect-cli output auto off
 refect-cli apps                           # app streams with ids
 refect-cli app-volume 42 60               # 0..100 percent

@@ -22,7 +22,7 @@ fn session(tag: &str) -> (Folder, Session) {
     std::fs::create_dir_all(&dir).unwrap();
     let around = Surroundings { system_dark: true, reduced_motion: false };
     let mut session = Session::new(State::open(dir.clone()), dir.join("status.json"), around);
-    let output = |name: &str| OutputDevice { name: name.into(), label: format!("{name} label"), detail: String::new(), running: false };
+    let output = |name: &str| OutputDevice { name: name.into(), label: format!("{name} label"), detail: String::new(), running: false, form_factor: String::new(), icon: String::new() };
     session.snapshot = Snapshot {
         outputs: ["speaker", "hdmi", "usb"].map(output).into(),
         apps: vec![AppStream { id: 42, name: "Player".into(), detail: String::new(), volume: 1.0, mute: false, sink: "speaker".into() }],

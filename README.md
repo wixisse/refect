@@ -6,7 +6,7 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 
 Refect 0.2 is the NSH + ELY rewrite.
 
-![Refect equalizer](docs/images/eq.png)
+<img src="docs/media/refect-hero.gif" alt="Refect — Shape what you hear">
 
 ## Built with NSH and ELY
 
@@ -26,7 +26,7 @@ Refect 0.2 is the NSH + ELY rewrite.
 - **Preset sidebar**: collapsible color-coded groups with counts, active-preset marker, hover curve preview, search, filter/sort/density options, and a drawer below 1100 px width
 - **Library**: bundled AutoEQ and Listening packs plus the optional OPRA Community catalog (12,594 headphone profiles, loaded in batches of 100), with creator/measurement details and clear installed styling
 - **Preset workflow**: per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
-- **Live audio routing**: per-app volume and mute, output selection, and automatic output following — switches to newly connected headphones/devices and remembers the last output until you choose another; Linux PipeWire virtual sink, Windows loopback, macOS 14.4+ Core Audio process tap
+- **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink, Windows loopback, macOS 14.4+ Core Audio process tap
 - **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, About/updates, and system blur with translucent surfaces when the desktop enables blur
 - **Omarchy integration**: live theme following on Linux
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators

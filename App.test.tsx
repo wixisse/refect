@@ -597,11 +597,11 @@ test("a pointer that stops on the way, or goes straight down, opens the item und
   expect(app.shows("Detailed")).toBe(true);
 });
 
-test("the output menu turns following the system default off", async () => {
+test("the output menu turns auto-switch headphones off", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.press("label:Output");
-  await app.press("Follow system default");
+  await app.press("Auto-switch headphones");
   await app.waitUntil(() => sent.length === 1);
   expect(sent[0]).toEqual({ cmd: "auto-output", on: false });
 });
@@ -637,12 +637,12 @@ test("a submenu opened again at once keeps its safe triangle", async () => {
   expect(app.shows("Name")).toBe(false);
 });
 
-test("following the system default can be turned off without an output", async () => {
+test("auto-switch headphones can be turned off without an output", async () => {
   const sent: Command[] = [];
   const app = await open("./test/NoOutputs.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("No output devices found");
   await app.press("label:Output");
-  await app.press("Follow system default");
+  await app.press("Auto-switch headphones");
   await app.waitUntil(() => sent.length === 1);
   expect(sent[0].cmd).toBe("auto-output");
 });
@@ -690,8 +690,8 @@ test("the keyboard keeps its place in the menus while the status changes", async
   await app.wait(300);
   await app.keyboard.press("enter");
   await app.waitUntil(() => sent.length >= 2);
-  expect(sent.some((command) => command.cmd === "auto-output" && command.on === false)).toBe(true);
   expect(sent.some((command) => command.cmd === "output" && command.name === "b")).toBe(true);
+  expect(sent.some((command) => command.cmd === "auto-output")).toBe(false);
 });
 
 test("a preset under the pointer is asked for its bands, the open one is not", async () => {

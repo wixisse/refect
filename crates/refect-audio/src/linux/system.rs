@@ -184,11 +184,14 @@ fn read_snapshot() -> Result<Snapshot, String> {
             }
             let description = sink["description"].as_str().unwrap_or("").trim();
             let state = sink["state"].as_str().unwrap_or("");
+            let hint = |key: &str| sink["properties"][key].as_str().unwrap_or("").trim().to_ascii_lowercase();
             outputs.push(OutputDevice {
                 name: name.to_string(),
                 label: output_label(name, description),
                 detail: description.to_string(),
                 running: state.eq_ignore_ascii_case("RUNNING"),
+                form_factor: hint("device.form_factor"),
+                icon: hint("device.icon_name"),
             });
         }
     }

@@ -125,6 +125,112 @@ fn relocate(snapshot: &mut Snapshot, output: Option<String>) {
     snapshot.playback_sink = output;
 }
 
+/// What kind of listening a device is mainly for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeviceRole {
+    /// Headphones, headsets, earbuds and Bluetooth headsets.
+    Personal,
+    /// USB audio interfaces, DACs and Bluetooth speakers or headphones with no clearer hint.
+    External,
+    /// Built-in or clearly speaker-only outputs.
+    Internal,
+    /// HDMI, DisplayPort and other video outputs.
+    Display,
+    Unknown,
+}
+
+/// Lower-case text from every hint an output gives, for matching without caring about case.
+fn device_text(output: &OutputDevice) -> String {
+    format!("{} {} {} {} {}", output.name, output.label, output.detail, output.form_factor, output.icon).to_ascii_lowercase()
+}
+
+/// Classifies an output from the system hints first, then its names. A dock's video port and a
+/// speaker re-enumerating on resume must not look like a fresh pair of headphones.
+fn device_role(output: &OutputDevice) -> DeviceRole {
+    let text = device_text(output);
+    let form = output.form_factor.trim().to_ascii_lowercase();
+    let icon = output.icon.trim().to_ascii_lowercase();
+    let has = |keys: &[&str]| keys.iter().any(|key| text.contains(key));
+    if icon.contains("video-display") || form == "display" || form == "monitor" || has(&["hdmi", "displayport"]) {
+        return DeviceRole::Display;
+    }
+    if form == "headset"
+        || form == "headphones"
+        || form == "hands-free"
+        || form == "handset"
+        || icon.contains("headset")
+        || icon.contains("headphone")
+        || icon.contains("hands-free")
+        || has(&["headphone", "headset", "earbud", "earphone", "airpod", "buds", "in-ear", "iem", "wh-1000", "wf-1000", "quietcomfort", "freebuds"])
+    {
+        return DeviceRole::Personal;
+    }
+    let wireless = has(&["bluez", "bluetooth"]);
+    let usb = has(&["usb"]);
+    let speaker = form == "speaker" || icon == "audio-speakers" || has(&["speaker", "soundbar", "stereo system", "home theater"]);
+    let internal = has(&["built-in", "builtin", "platform-", "pci-", "internal", "onboard", "sof-", "hda"]);
+    if speaker && !usb && !wireless {
+        return DeviceRole::Internal;
+    }
+    if usb || wireless {
+        return DeviceRole::External;
+    }
+    if internal {
+        return DeviceRole::Internal;
+    }
+    DeviceRole::Unknown
+}
+
+/// Prefers a hinted headset over a guessed one when several arrive at once.
+fn device_score(output: &OutputDevice) -> u8 {
+    let text = device_text(output);
+    let form = output.form_factor.trim().to_ascii_lowercase();
+    let icon = output.icon.trim().to_ascii_lowercase();
+    if device_role(output) == DeviceRole::Personal {
+        if form == "headset" || form == "headphones" {
+            0
+        } else if icon.contains("headset") || icon.contains("headphone") {
+            1
+        } else if ["headphone", "headset", "earbud", "earphone", "airpod", "buds", "in-ear", "iem"].iter().any(|key| text.contains(key)) {
+            2
+        } else {
+            3
+        }
+    } else if text.contains("usb") {
+        4
+    } else {
+        5
+    }
+}
+
+/// A newly connected output worth moving to on its own. A fresh personal device always wins
+/// when one arrives; non-personal devices only count when one arrives by itself and is external
+/// (a USB DAC or generic adapter). Monitors, docks with several new ports, and built-in speakers
+/// never pull audio away.
+fn pick_new_output<'a>(before: &Snapshot, after: &'a Snapshot, current: &str) -> Option<&'a str> {
+    let fresh: Vec<&OutputDevice> = after
+        .outputs
+        .iter()
+        .filter(|output| output.name != current && !before.outputs.iter().any(|old| old.name == output.name))
+        .collect();
+    if fresh.is_empty() {
+        return None;
+    }
+    if let Some(chosen) = fresh.iter().find(|output| after.default_sink == output.name) {
+        return Some(chosen.name.as_str());
+    }
+    let mut personal: Vec<&OutputDevice> = fresh.iter().copied().filter(|output| device_role(output) == DeviceRole::Personal).collect();
+    if !personal.is_empty() {
+        personal.sort_by(|a, b| device_score(a).cmp(&device_score(b)).then_with(|| a.label.cmp(&b.label)).then_with(|| a.name.cmp(&b.name)));
+        return Some(personal[0].name.as_str());
+    }
+    let current_personal = after.outputs.iter().find(|output| output.name == current).is_some_and(|output| device_role(output) == DeviceRole::Personal);
+    if !current_personal && fresh.len() == 1 && device_role(fresh[0]) == DeviceRole::External {
+        return Some(fresh[0].name.as_str());
+    }
+    None
+}
+
 pub struct Session {
     pub state: State,
     pub snapshot: Snapshot,
@@ -136,6 +242,8 @@ pub struct Session {
     failed: Option<Choice>,
     /// When the user last chose an output; earlier looks do not decide it.
     output_at: Option<Instant>,
+    /// The last non-headphone output, to return to when headphones leave.
+    return_to: String,
     /// When the user last changed an app; earlier looks may show it as it was.
     apps_at: Option<Instant>,
     /// The user opened or edited a preset, so the first output keeps it.
@@ -163,6 +271,7 @@ impl Session {
             followed: String::new(),
             failed: None,
             output_at: None,
+            return_to: String::new(),
             apps_at: None,
             kept: false,
             around,
@@ -272,6 +381,9 @@ impl Session {
     pub(crate) fn switch_output(&mut self, i: usize) -> Result<(), String> {
         let output = self.snapshot.outputs.get(i).ok_or("no such output device")?.name.clone();
         self.play_into(&output)?;
+        if self.snapshot.outputs.iter().find(|o| o.name == output).is_some_and(|o| device_role(o) != DeviceRole::Personal) {
+            self.return_to = output.clone();
+        }
         self.report("output", None);
         self.followed = self.snapshot.default_sink.clone();
         self.failed = None;
@@ -318,20 +430,28 @@ impl Session {
         Ok(())
     }
 
-    /// A newly connected output to follow when auto output is on. Headset-like
-    /// devices win when a profile change also reveals monitors or other ports.
-    fn newly_connected<'a>(&self, before: &Snapshot, after: &'a Snapshot, current: &str) -> Option<&'a str> {
-        let fresh: Vec<&OutputDevice> = after.outputs.iter()
-            .filter(|o| o.name != current && !before.outputs.iter().any(|old| old.name == o.name))
-            .collect();
-        let headset = |o: &OutputDevice| {
-            let text = format!("{} {} {}", o.name, o.label, o.detail).to_ascii_lowercase();
-            ["headphone", "headset", "earbud", "airpod", "buds", "bluetooth", "bluez"].iter().any(|key| text.contains(key))
+    /// The quiet output to return to when the current one disappears. Headphones leave to the
+    /// speaker or interface heard before them, not to the first device in the list.
+    fn return_output<'a>(&self, snapshot: &'a Snapshot, current: &str) -> Option<&'a str> {
+        let find = |name: &str| snapshot.outputs.iter().find(|output| output.name == name);
+        if !self.return_to.is_empty() && self.return_to != current {
+            if let Some(previous) = find(&self.return_to).filter(|output| device_role(output) != DeviceRole::Personal) {
+                return Some(previous.name.as_str());
+            }
+        }
+        let rank = |role: DeviceRole| match role {
+            DeviceRole::Internal => 0u8,
+            DeviceRole::External => 1u8,
+            DeviceRole::Unknown => 2u8,
+            DeviceRole::Display => 3u8,
+            DeviceRole::Personal => 4u8,
         };
-        fresh.iter().find(|o| after.default_sink == o.name)
-            .or_else(|| fresh.iter().find(|o| headset(o)))
-            .or_else(|| fresh.last())
-            .map(|o| o.name.as_str())
+        snapshot
+            .outputs
+            .iter()
+            .filter(|output| output.name != current && device_role(output) != DeviceRole::Personal)
+            .min_by(|a, b| rank(device_role(a)).cmp(&rank(device_role(b))).then_with(|| a.label.cmp(&b.label)).then_with(|| a.name.cmp(&b.name)))
+            .map(|output| output.name.as_str())
     }
 
     /// Takes a new look at the system's audio; says whether anything changed.
@@ -363,7 +483,7 @@ impl Session {
             Some(saved)
         } else if self.state.settings().auto_output && !self.snapshot.outputs.is_empty() {
             let current = self.output();
-            self.newly_connected(&self.snapshot, &snapshot, &current).map(str::to_owned)
+            pick_new_output(&self.snapshot, &snapshot, &current).map(str::to_owned)
         } else {
             None
         };
@@ -377,11 +497,13 @@ impl Session {
 
     /// Moves to the output the system now prefers, or away from one that disappeared.
     fn follow(&mut self, preferred: Option<&str>) {
-        let current = self.state.output();
-        let strayed = self.strayed(current);
+        let current = self.state.output().to_owned();
+        let strayed = self.strayed(&current);
         let prefer = preferred.filter(|name| self.snapshot.outputs.iter().any(|o| o.name == *name));
         let follow = self.state.settings().auto_output && (strayed || self.followed != self.snapshot.default_sink || prefer.is_some());
-        let Some(next) = prefer.or_else(|| next_output(&self.snapshot, current, follow)).map(str::to_owned) else {
+        let lost = !current.is_empty() && !self.snapshot.outputs.iter().any(|o| o.name == current);
+        let fallback = if prefer.is_none() && lost { self.return_output(&self.snapshot, &current).map(str::to_owned) } else { None };
+        let Some(next) = prefer.map(str::to_owned).or(fallback).or_else(|| next_output(&self.snapshot, &current, follow).map(str::to_owned)) else {
             // Nothing can be tried until an output is back; a failure stays reported.
             self.failed = None;
             return;
@@ -392,10 +514,19 @@ impl Session {
             return;
         }
         let chosen = choice.0.clone();
+        let chosen_role = self.snapshot.outputs.iter().find(|output| output.name == chosen).map_or(DeviceRole::Unknown, device_role);
+        let left_role = self.snapshot.outputs.iter().find(|output| output.name == current).map_or(DeviceRole::Unknown, device_role);
         let switched = if choice.0 == current { self.send_to(&choice.0) } else { self.play_into(&choice.0) };
-        if switched.is_ok() && self.state.output().is_empty() {
-            self.state.note_output(&chosen);
-            let _ = self.state.remember_output(&chosen);
+        if switched.is_ok() {
+            if chosen_role == DeviceRole::Personal && current != chosen && left_role != DeviceRole::Personal && left_role != DeviceRole::Unknown {
+                self.return_to = current.to_owned();
+            } else if chosen_role != DeviceRole::Personal {
+                self.return_to = chosen.clone();
+            }
+            if self.state.output().is_empty() {
+                self.state.note_output(&chosen);
+                let _ = self.state.remember_output(&chosen);
+            }
         }
         self.followed(choice, switched);
     }
@@ -679,7 +810,7 @@ mod tests {
     }
 
     fn seen(default: &str, playback: Option<&str>) -> Result<Snapshot, String> {
-        let output = |name: &str| OutputDevice { name: name.into(), label: name.into(), detail: String::new(), running: false };
+        let output = |name: &str| OutputDevice { name: name.into(), label: name.into(), detail: String::new(), running: false, form_factor: String::new(), icon: String::new() };
         Ok(Snapshot {
             outputs: ["speaker", "hdmi", "usb"].map(output).into(),
             apps: Vec::new(),
@@ -750,6 +881,8 @@ mod tests {
                     label: label.into(),
                     detail: label.into(),
                     running: false,
+                    form_factor: String::new(),
+                    icon: String::new(),
                 }).collect(),
                 apps: Vec::new(),
                 playback_sink: playback.map(Into::into),
@@ -777,6 +910,113 @@ mod tests {
         s.state.change_settings(|settings| settings.auto_output = true).unwrap();
         s.look(Instant::now(), with(&[("speaker", "Built-in Speaker"), ("headphones", "Headphones"), ("hdmi", "HDMI 2"), ("usb", "USB DAC"), ("bluez", "WH-1000XM5")], "refect", Some("speaker")));
         assert_eq!(s.output(), "bluez");
+    }
+
+    fn device(name: &str, label: &str, form_factor: &str, icon: &str) -> OutputDevice {
+        OutputDevice {
+            name: name.into(),
+            label: label.into(),
+            detail: label.into(),
+            running: false,
+            form_factor: form_factor.into(),
+            icon: icon.into(),
+        }
+    }
+
+    fn snapshot_of(outputs: Vec<OutputDevice>, default_sink: &str, playback: Option<&str>) -> Result<Snapshot, String> {
+        Ok(Snapshot { outputs, apps: Vec::new(), playback_sink: playback.map(Into::into), default_sink: default_sink.into(), route_error: None })
+    }
+
+    #[test]
+    fn only_personal_devices_and_alone_external_devices_steal_the_output() {
+        let mut s = session("smart-pick");
+        let speaker = device("alsa_output.pci-platform.HiFi__Speaker__sink", "Built-in Speaker", "speaker", "audio-speakers");
+        let hdmi = device("alsa_output.pci-platform.HiFi__HDMI1__sink", "HDMI / DisplayPort", "", "video-display");
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), speaker.name);
+        // A display appearing never pulls audio away from the speaker.
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone(), device("hdmi2", "HDMI 2", "", "video-display")], "refect", Some("speaker")));
+        assert_eq!(s.output(), speaker.name);
+        // A dock that reveals video and USB audio together is not guessed to be headphones.
+        let hdmi2 = device("hdmi2", "HDMI 2", "", "video-display");
+        let dock = device("dock", "USB Audio Dock", "speaker", "audio-card");
+        s.look(
+            Instant::now(),
+            snapshot_of(vec![speaker.clone(), hdmi.clone(), hdmi2.clone(), dock.clone(), device("hdmi3", "HDMI 3", "", "video-display")], "refect", Some("speaker")),
+        );
+        assert_eq!(s.output(), speaker.name);
+        // A single new USB DAC is followed, and leaving it returns to the speaker.
+        let dac = device("dac", "USB DAC", "", "audio-card");
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone(), hdmi2.clone(), dac.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), dac.name);
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone(), hdmi2.clone()], "refect", None));
+        assert_eq!(s.output(), speaker.name);
+        // A headset whose label says nothing headphone-like is still recognized by PipeWire's form factor.
+        let opaque = device("usb_audio", "AB13X 650A USB Adapter", "headset", "audio-card");
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone(), opaque.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), opaque.name);
+        // While on headphones, a dock arriving with several new ports leaves them alone.
+        s.look(
+            Instant::now(),
+            snapshot_of(
+                vec![speaker.clone(), hdmi.clone(), opaque.clone(), device("iface", "USB Audio Interface", "", "audio-card"), device("hdmi2", "HDMI 2", "", "video-display")],
+                "refect",
+                Some(&opaque.name),
+            ),
+        );
+        assert_eq!(s.output(), opaque.name);
+        // Another headset arriving is followed, preferring the one the system calls headphones.
+        let clearer = device("sony", "WH-1000XM5", "headphones", "audio-headphones");
+        s.look(Instant::now(), snapshot_of(vec![speaker, hdmi, opaque, device("iface", "USB Audio Interface", "", "audio-card"), clearer.clone()], "refect", Some("usb_audio")));
+        assert_eq!(s.output(), clearer.name);
+    }
+
+    #[test]
+    fn unplugging_headphones_returns_to_the_output_heard_before_them() {
+        let mut s = session("return-to");
+        let hdmi = device("hdmi", "HDMI / DisplayPort", "", "video-display");
+        let speaker = device("speaker", "Built-in Speaker", "speaker", "audio-speakers");
+        let dac = device("dac", "USB DAC", "", "audio-card");
+        let headset = device("headset", "AB13X Headset Adapter", "headset", "audio-card");
+        // Start on the speaker even though the HDMI output comes first in the list.
+        s.look(Instant::now(), snapshot_of(vec![hdmi.clone(), speaker.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), speaker.name);
+        s.look(Instant::now(), snapshot_of(vec![hdmi.clone(), speaker.clone(), headset.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), headset.name);
+        // Unplugging the headphones goes back to the speaker, not the first output (HDMI).
+        s.look(Instant::now(), snapshot_of(vec![hdmi.clone(), speaker.clone()], "refect", None));
+        assert_eq!(s.output(), speaker.name);
+        // With no remembered output, the quiet fallback still prefers the speaker over HDMI.
+        s.return_to.clear();
+        let mut again = session("return-to-fallback");
+        again.look(Instant::now(), snapshot_of(vec![hdmi.clone(), speaker.clone(), dac.clone()], "refect", Some("speaker")));
+        let second = device("headset2", "Headset", "headset", "audio-headset");
+        again.look(Instant::now(), snapshot_of(vec![hdmi.clone(), speaker.clone(), dac.clone(), second.clone()], "refect", Some("speaker")));
+        assert_eq!(again.output(), second.name);
+        again.return_to.clear();
+        again.look(Instant::now(), snapshot_of(vec![hdmi, speaker.clone(), dac], "refect", None));
+        assert_eq!(again.output(), speaker.name);
+    }
+
+    #[test]
+    fn a_manual_choice_holds_until_new_headphones_arrive() {
+        let mut s = session("manual-auto");
+        let speaker = device("speaker", "Built-in Speaker", "speaker", "audio-speakers");
+        let hdmi = device("hdmi", "HDMI / DisplayPort", "", "video-display");
+        let headphones = device("headphones", "Sony WH-1000XM5", "headphones", "audio-headphones");
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone()], "refect", Some("speaker")));
+        assert_eq!(s.output(), speaker.name);
+        // Picking HDMI by hand holds while auto-switch remains enabled.
+        s.switch_output(1).unwrap();
+        assert_eq!(s.output(), hdmi.name);
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone()], "refect", Some(&hdmi.name)));
+        assert_eq!(s.output(), hdmi.name);
+        // The next headphones still take over, and leaving them returns to the manual pick.
+        s.look(Instant::now(), snapshot_of(vec![speaker.clone(), hdmi.clone(), headphones.clone()], "refect", Some(&hdmi.name)));
+        assert_eq!(s.output(), headphones.name);
+        assert!(s.state.settings().auto_output);
+        s.look(Instant::now(), snapshot_of(vec![speaker, hdmi.clone()], "refect", None));
+        assert_eq!(s.output(), hdmi.name);
     }
 
     #[test]

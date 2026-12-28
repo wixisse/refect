@@ -211,7 +211,7 @@ fn read_outputs() -> Result<Vec<OutputDevice>, HalError> {
             }
             let label = hal::string(device, kAudioObjectPropertyName)?;
             let running = hal::get::<u32>(device, kAudioDevicePropertyDeviceIsRunningSomewhere)? != 0;
-            Ok(Some(OutputDevice { name, label, detail: String::new(), running }))
+            Ok(Some(OutputDevice { name, label, detail: String::new(), running, form_factor: String::new(), icon: String::new() }))
         };
         outputs.extend(present(output())?.flatten());
     }

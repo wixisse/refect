@@ -100,8 +100,7 @@ function OutputMenu(props: { status: Status }) {
   const lit = () => hovered() || focused();
   const accent = () => current().appearance.colors.accent;
   const choose = (name: string) => {
-    const now = untracked(() => current());
-    if (now.auto_output) setAutoOutput(false);
+    // A manual pick holds until the next headphone arrives; auto-switch stays on.
     setOutput(name);
   };
   return (

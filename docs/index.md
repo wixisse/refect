@@ -10,6 +10,8 @@ Refect is a 10-band parametric equalizer for Windows, macOS 14.4+, and Linux (Pi
 
 The preset library combines local saved presets, bundled AutoEQ profiles, and an optional online OPRA catalog with 12,594 community headphone profiles loaded in batches of 100.
 
+![Refect — Shape what you hear](media/refect-hero.gif)
+
 ![Refect equalizer](images/eq.png)
 
 | Mini mode | Command palette |

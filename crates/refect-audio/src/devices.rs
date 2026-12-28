@@ -12,6 +12,10 @@ pub struct OutputDevice {
     pub label: String,
     pub detail: String,
     pub running: bool,
+    /// The system's form-factor hint, lower-case (for example `headset`, `headphones`, `speaker`), or empty.
+    pub form_factor: String,
+    /// The system's icon hint, lower-case (for example `audio-headphones`, `video-display`), or empty.
+    pub icon: String,
 }
 
 /// One application audio stream that can be muted or turned down.
@@ -82,7 +86,7 @@ mod tests {
     use super::*;
 
     fn snapshot(default: &str, playback: Option<&str>) -> Snapshot {
-        let output = |name: &str| OutputDevice { name: name.into(), label: name.into(), detail: String::new(), running: name == "hdmi" };
+        let output = |name: &str| OutputDevice { name: name.into(), label: name.into(), detail: String::new(), running: name == "hdmi", form_factor: String::new(), icon: String::new() };
         Snapshot {
             outputs: ["speaker", "hdmi", "usb"].map(output).into(),
             apps: Vec::new(),

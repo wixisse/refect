@@ -36,7 +36,7 @@ Live control (talks to the running Refect):
   outputs                        List hardware outputs
   output <name|label|index>      Switch equalized playback to an output
   output next                    Cycle to the next hardware output
-  output auto [on|off]           Follow the system default output automatically
+  output auto [on|off]           Switch to new headphones, return when they leave
   apps                           List application audio streams
   ab [a|b|on|off|toggle]         Run an A/B comparison of two versions of the open preset
   ab --match on|off              Match the loudness of the two A/B slots

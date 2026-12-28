@@ -23,14 +23,15 @@ interface Theme {
 
 type Choice = [value: string, name: string];
 
-const SCHEMES: Choice[] = [["system", copy.schemeSystem], ["dark", copy.schemeDark], ["light", copy.schemeLight]];
-const OMARCHY: Choice = ["omarchy", copy.schemeOmarchy];
-const ACCENTS: Record<string, string> = { amber: copy.accentAmber, blue: copy.accentBlue, teal: copy.accentTeal, rose: copy.accentRose };
-const FONTS: Choice[] = [["sans", copy.fontSans], ["mono", copy.fontMono]];
+const schemeChoices = (): Choice[] => [["system", copy.schemeSystem], ["dark", copy.schemeDark], ["light", copy.schemeLight]];
+const omarchyChoice = (): Choice => ["omarchy", copy.schemeOmarchy];
+const accentNames = (): Record<string, string> => ({ amber: copy.accentAmber, blue: copy.accentBlue, teal: copy.accentTeal, rose: copy.accentRose });
+const fontChoices = (): Choice[] => [["sans", copy.fontSans], ["mono", copy.fontMono]];
 /** Fonts Refect does not ship, which older settings may name. */
-const OTHER_FONTS: Choice[] = [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
-const SIZES: Choice[] = [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
-const STYLES: Choice[] = [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+const otherFontChoices = (): Choice[] => [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
+const sizeChoices = (): Choice[] => [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
+const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+const languageChoices = (): Choice[] => [["system", copy.languageSystem], ["en", copy.languageEnglish], ["fr", copy.languageFrench], ["es", copy.languageSpanish]];
 
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
@@ -93,7 +94,7 @@ function Accent(props: { status: Status }) {
       <Text class="font-mono text-xs uppercase font-medium text-foreground">{copy.accent}</Text>
       {from() === null ? (
         <View class="h-10 flex-row items-center gap-3" role="radiogroup" accessibilityLabel={copy.accent}>
-          {accents().map(({ id, color }) => <Swatch color={css(color)} name={ACCENTS[id]} chosen={props.status.look.accent === id} onPress={() => setLook({ accent: id })} />)}
+          {accents().map(({ id, color }) => <Swatch color={css(color)} name={accentNames()[id]} chosen={props.status.look.accent === id} onPress={() => setLook({ accent: id })} />)}
         </View>
       ) : (
         <View class="h-10 flex-row items-center gap-3">
@@ -130,15 +131,16 @@ function Themes(props: { status: Status }) {
 
 function AppearanceSettings(props: { look: Look; status: Status }) {
   const omarchy = computed(() => props.look.theme === "omarchy");
-  const schemes = () => (platform.os === "linux" || omarchy() ? [...SCHEMES, OMARCHY] : SCHEMES);
-  const fonts = () => [...FONTS, ...OTHER_FONTS.filter(([font]) => font === props.look.font)];
+  const schemes = () => (platform.os === "linux" || omarchy() ? [...schemeChoices(), omarchyChoice()] : schemeChoices());
+  const fonts = () => [...fontChoices(), ...otherFontChoices().filter(([font]) => font === props.look.font)];
   return (
     <Section title={copy.appearance}>
       <Controls>
         <Choose label={copy.scheme} choices={schemes()} value={props.look.theme} onChoose={(theme) => setLook({ theme: theme as Look["theme"] })} />
         <Accent status={props.status} />
         <Choose label={copy.font} choices={fonts()} value={props.look.font} onChoose={(font) => setLook({ font })} />
-        <Choose label={copy.textSize} choices={SIZES} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
+        <Choose label={copy.textSize} choices={sizeChoices()} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
+        <Choose label={copy.language} choices={languageChoices()} value={props.look.language} onChoose={(language) => setLook({ language })} />
         <Toggle label={copy.sidebarAnimation} on={props.look.sidebar_animation} onChange={(sidebar_animation) => setLook({ sidebar_animation })} />
       </Controls>
       {!omarchy() && (
@@ -160,7 +162,7 @@ function GraphSettings(props: { look: Look }) {
       <Toggle label={copy.preampLine} on={props.look.show_preamp} onChange={(show_preamp) => setLook({ show_preamp })} />
       <Toggle label={copy.curveFill} on={props.look.fill_curve} onChange={(fill_curve) => setLook({ fill_curve })} />
       <Toggle label={copy.spectrum} on={props.look.show_spectrum} onChange={(show_spectrum) => setLook({ show_spectrum })} />
-      {props.look.show_spectrum && <Choose label={copy.spectrumStyle} choices={STYLES} value={props.look.viz} onChoose={(viz) => setLook({ viz })} />}
+      {props.look.show_spectrum && <Choose label={copy.spectrumStyle} choices={styleChoices()} value={props.look.viz} onChoose={(viz) => setLook({ viz })} />}
     </Controls>
   );
 }

@@ -89,6 +89,8 @@ pub struct Settings {
     pub sidebar_animation: bool,
     /// Shows the simplified controls until the full editor is opened.
     pub simple_mode: bool,
+    /// UI language: "system" follows the desktop, otherwise a locale tag such as "en", "fr" or "es".
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -118,6 +120,7 @@ impl Default for Settings {
             sidebar_pinned: true,
             sidebar_animation: true,
             simple_mode: false,
+            language: "system".into(),
         }
     }
 }

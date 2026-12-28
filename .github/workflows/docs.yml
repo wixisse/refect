@@ -27,8 +27,8 @@ jobs:
           destination: ./_site
       - name: Include the installers on the site
         run: |
-          cp install.sh install.ps1 _site/
-          chmod +x _site/install.sh
+          sudo install -m 755 install.sh _site/install.sh
+          sudo install -m 644 install.ps1 _site/install.ps1
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./_site

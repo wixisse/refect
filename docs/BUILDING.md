@@ -24,7 +24,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 **Windows** (10/11 x64, PowerShell 5.1 or newer):
 
 ```powershell
-irm https://wixisse.github.io/refect/install.ps1 | iex
+irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
 Pin a release by appending `sh -s -- --version 0.2.0` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.2.0'` before the Windows command.

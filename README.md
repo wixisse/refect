@@ -106,7 +106,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 **Windows** (10/11 x64, PowerShell 5.1+; installs into `%LOCALAPPDATA%\Programs\Refect` and adds a Start menu shortcut):
 
 ```powershell
-irm https://wixisse.github.io/refect/install.ps1 | iex
+irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
 To pin a release, run `... | sh -s -- --version 0.2.0` on Linux or macOS, or set `$env:REFECT_VERSION = '0.2.0'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.

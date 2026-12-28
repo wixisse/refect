@@ -1,7 +1,9 @@
 # Refect installer for Windows.
 #
 # PowerShell 5.1 or newer:
-#   irm https://wixisse.github.io/refect/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
+# (raw.githubusercontent.com serves text/plain; GitHub Pages serves .ps1 files as
+# application/octet-stream, which Windows PowerShell 5.1 cannot pipe to iex.)
 #
 # Optional environment variables:
 #   REFECT_VERSION        Install a specific release (for example 0.2.0 or v0.2.0)

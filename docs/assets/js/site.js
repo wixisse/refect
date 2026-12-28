@@ -939,12 +939,13 @@
     windows: {
       code: [
         '<span class="tok-c"># Windows 10 / 11 x64 — PowerShell 5.1 or newer</span>',
-        '<span class="tok-cmd">irm</span> https://wixisse.github.io/refect/install.ps1 | <span class="tok-k">iex</span>',
+        '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.2.0\'; <span class="tok-cmd">irm</span> https://wixisse.github.io/refect/install.ps1 | <span class="tok-k">iex</span>'
+        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.2.0\'',
+        '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>'
       ].join('\n'),
-      raw: 'irm https://wixisse.github.io/refect/install.ps1 | iex',
+      raw: 'irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex',
       note: '<span>Windows 10 / 11 x64</span><span>SHA-256 verified · no admin</span>'
     }
   };

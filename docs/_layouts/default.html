@@ -22,7 +22,7 @@
       --line: rgba(18, 18, 20, 0.16); --line-2: rgba(18, 18, 20, 0.3); --line-strong: #121214;
       --accent: #b4380a; --amber: #ff9f0a; --on-amber: #1c1304;
       --code-bg: #17171a; --code-fg: #ecebe5;
-      --inline-bg: #e7e2d8; --inline-fg: #8a2e05;
+      --inline-bg: #e9e3d8; --inline-fg: #8a2e05;
       --shadow: #121214;
       --header-bg: rgba(242, 240, 235, 0.88);
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -86,8 +86,10 @@
     main hr { margin: 38px 0; border: 0; border-top: 1.5px solid var(--line); }
     main blockquote { margin: 22px 0; padding: 14px 18px; border-left: 4px solid var(--amber); border-radius: 0 6px 6px 0; background: var(--panel); }
     main blockquote p { margin: 0; }
-    main code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--inline-bg); color: var(--inline-fg); font: 0.85em/1.4 var(--font-mono); overflow-wrap: anywhere; }
-    main pre { margin: 20px 0; padding: 18px 20px; overflow-x: auto; border: 1.5px solid var(--line-strong); border-radius: 6px; background: var(--code-bg); color: var(--code-fg); box-shadow: 5px 5px 0 var(--shadow); font: 13px/1.66 var(--font-mono); tab-size: 2; }
+    main code { padding: 2px 6px; border: 0; border-radius: 3px; background: var(--inline-bg); color: var(--inline-fg); font: 0.85em/1.4 var(--font-mono); overflow-wrap: anywhere; }
+    html[data-theme="ink"] main :not(pre) > code { border: 1px solid var(--line); }
+    main pre { margin: 20px 0; padding: 18px 20px; overflow-x: auto; border: 1.5px solid var(--line-strong); border-radius: 6px; background: var(--code-bg); color: var(--code-fg); font: 13px/1.66 var(--font-mono); tab-size: 2; }
+    html[data-theme="ink"] main pre { box-shadow: 5px 5px 0 var(--shadow); }
     main pre code { padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; overflow-wrap: normal; white-space: pre; }
     main kbd { display: inline-block; padding: 1px 6px; border: 1.5px solid var(--line-2); border-bottom-width: 2.5px; border-radius: 4px; background: var(--panel); font: 0.82em/1.5 var(--font-mono); color: var(--text); }
     main table { display: block; width: 100%; max-width: 100%; margin: 20px 0 24px; overflow-x: auto; border: 1.5px solid var(--line-strong); border-radius: 6px; border-collapse: collapse; box-shadow: 5px 5px 0 var(--shadow); font-size: 13.5px; }
@@ -121,7 +123,7 @@
       .shell { padding: 24px 18px 60px; }
       main h1 { margin-bottom: 24px; padding-bottom: 18px; }
       main h2 { margin-top: 38px; }
-      main pre { padding: 14px; font-size: 12px; box-shadow: 4px 4px 0 var(--shadow); }
+      main pre { padding: 14px; font-size: 12px; }
       main table { box-shadow: 4px 4px 0 var(--shadow); }
       main img { box-shadow: 4px 4px 0 var(--shadow); }
       .foot { padding: 18px 18px 26px; }

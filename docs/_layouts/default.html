@@ -28,6 +28,7 @@
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
     html[data-theme="ink"] {
+      color-scheme: dark;
       --bg: #121214; --panel: #1b1b1f; --panel-2: #25252a;
       --text: #f2f0eb; --body: #d2cfc7; --muted: #bcb9b1; --faint: #a09d95;
       --line: rgba(242, 240, 235, 0.17); --line-2: rgba(242, 240, 235, 0.34); --line-strong: #f2f0eb;
@@ -38,7 +39,7 @@
       --header-bg: rgba(18, 18, 20, 0.88);
     }
     *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    html { color-scheme: light; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.68 var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transition: background-color 0.25s ease, color 0.25s ease; }
     ::selection { background: var(--amber); color: #121214; }
     a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); transition: color 0.16s, text-decoration-color 0.16s; }
@@ -180,6 +181,12 @@
     (() => {
       const root = document.documentElement;
       const btn = document.getElementById('theme-btn');
+      const readTheme = () => {
+        try {
+          const saved = localStorage.getItem('refect-theme');
+          return saved === 'ink' || saved === 'paper' ? saved : null;
+        } catch (e) { return null; }
+      };
       const sync = () => {
         if (!btn) return;
         const ink = root.dataset.theme === 'ink';
@@ -187,14 +194,22 @@
         btn.setAttribute('aria-label', label);
         btn.title = label;
       };
-      btn?.addEventListener('click', () => {
-        const next = root.dataset.theme === 'ink' ? 'paper' : 'ink';
+      const applyTheme = (theme, persist) => {
+        const next = theme === 'ink' ? 'ink' : 'paper';
         root.dataset.theme = next;
-        try { localStorage.setItem('refect-theme', next); } catch (e) {}
+        if (persist) { try { localStorage.setItem('refect-theme', next); } catch (e) {} }
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'ink' ? '#121214' : '#f2f0eb');
         sync();
+      };
+      btn?.addEventListener('click', () => applyTheme(root.dataset.theme === 'ink' ? 'paper' : 'ink', true));
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'refect-theme') applyTheme(event.newValue === 'ink' ? 'ink' : 'paper', false);
       });
-      sync();
+      window.addEventListener('pageshow', () => {
+        const stored = readTheme();
+        if (stored && stored !== root.dataset.theme) applyTheme(stored, false);
+      });
+      applyTheme(root.dataset.theme === 'ink' ? 'ink' : 'paper', false);
     })();
   </script>
 </body>

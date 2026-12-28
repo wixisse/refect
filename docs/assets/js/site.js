@@ -70,18 +70,30 @@
 
   /* ── Theme toggle ──────────────────────────────────────── */
   const themeToggle = $('#theme-toggle');
-  let storedTheme = 'paper';
-  try { storedTheme = localStorage.getItem('refect-theme') || 'paper'; } catch (_) { /* private mode */ }
-  function setTheme(theme) {
+  function readStoredTheme() {
+    try {
+      const saved = localStorage.getItem('refect-theme');
+      return saved === 'ink' || saved === 'paper' ? saved : null;
+    } catch (_) { return null; }
+  }
+  function syncThemeUi(theme) {
+    const ink = theme === 'ink';
+    const label = ink ? 'Switch to paper mode' : 'Switch to ink mode';
+    if (themeToggle) { themeToggle.setAttribute('aria-label', label); themeToggle.title = label; }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ink ? '#121214' : '#f2f0eb');
+  }
+  function setTheme(theme, persist = true) {
+    theme = theme === 'ink' ? 'ink' : 'paper';
     root.dataset.theme = theme;
-    try { localStorage.setItem('refect-theme', theme); } catch (_) { /* ignore */ }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ink' ? '#121214' : '#f2f0eb');
-    if (themeToggle) themeToggle.setAttribute('aria-label', theme === 'ink' ? 'Switch to paper mode' : 'Switch to ink mode');
+    if (persist) { try { localStorage.setItem('refect-theme', theme); } catch (_) { /* private mode */ } }
+    syncThemeUi(theme);
     refreshMarks();
     syncDotColors();
   }
-  if (storedTheme === 'ink') root.dataset.theme = 'ink';
-  themeToggle?.addEventListener('click', () => setTheme(root.dataset.theme === 'ink' ? 'paper' : 'ink'));
+  const initialTheme = readStoredTheme() === 'ink' ? 'ink' : 'paper';
+  if (initialTheme === 'ink') root.dataset.theme = 'ink';
+  syncThemeUi(initialTheme);
+  themeToggle?.addEventListener('click', () => setTheme(root.dataset.theme === 'ink' ? 'paper' : 'ink', true));
   refreshMarks();
 
   /* ── Header, menu, scroll progress ─────────────────────── */
@@ -974,5 +986,13 @@
   });
 
   /* ── Keep dot field & colour state fresh ───────────────── */
-  window.addEventListener('pageshow', () => { resizeDots(); if (reduced) drawDots(0); });
+  window.addEventListener('pageshow', () => {
+    const stored = readStoredTheme();
+    if (stored && stored !== root.dataset.theme) setTheme(stored, false);
+    resizeDots(); if (reduced) drawDots(0);
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'refect-theme') return;
+    setTheme(event.newValue === 'ink' ? 'ink' : 'paper', false);
+  });
 })();

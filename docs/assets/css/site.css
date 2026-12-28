@@ -45,6 +45,7 @@
 }
 
 html[data-theme="ink"] {
+  color-scheme: dark;
   --bg: #121214;
   --bg-elev: #1b1b1f;
   --bg-soft: #25252a;
@@ -63,7 +64,7 @@ html[data-theme="ink"] {
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { color-scheme: light; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--bg);
@@ -133,6 +134,9 @@ h1, h2, h3, h4, p { margin-top: 0; }
 .header-actions { display: flex; align-items: center; gap: 9px; margin-left: auto; }
 .icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; background: transparent; border: 1.5px solid var(--line-2); border-radius: 4px; cursor: pointer; color: var(--fg); transition: border-color 0.18s, background-color 0.18s, color 0.18s; }
 .icon-button:hover { border-color: var(--fg); background: var(--bg-soft); }
+.theme-toggle .theme-moon { display: none; }
+html[data-theme="ink"] .theme-toggle .theme-sun { display: none; }
+html[data-theme="ink"] .theme-toggle .theme-moon { display: block; }
 .menu-button { display: none; width: 40px; height: 38px; background: transparent; border: 1.5px solid var(--fg); border-radius: 4px; align-items: center; justify-content: center; cursor: pointer; margin-left: auto; }
 .menu-lines, .menu-lines::before, .menu-lines::after { display: block; width: 17px; height: 2px; background: var(--fg); position: relative; content: ""; transition: transform 0.2s var(--ease), top 0.2s var(--ease), background-color 0.2s; }
 .menu-lines::before, .menu-lines::after { position: absolute; left: 0; }

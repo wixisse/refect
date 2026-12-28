@@ -6,6 +6,8 @@ Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including 
 
 Refect 0.2 is the NSH + ELY rewrite.
 
+**[Website](https://wixisse.github.io/refect/)** · **[Install](#install)** · **[Documentation](https://wixisse.github.io/refect/PRESETS.html)** · **[NSH gallery](https://nsh.dev/gallery)** · **[ELY gallery](https://elynsh-shadcn.elydora.com/gallery/)**
+
 <img src="docs/media/refect-hero.gif" alt="Refect — Shape what you hear">
 
 ## Built with NSH and ELY
@@ -146,20 +148,21 @@ refect-cli auto-preamp on
 refect-cli autoload "Sennheiser HD 600"
 ```
 
-See [docs/CLI.md](docs/CLI.md) for the full command list and JSON formats.
+See the [CLI guide](https://wixisse.github.io/refect/CLI.html) for the full command list and JSON formats.
 
 ## Documentation
 
-The full manual is published at **[Refect Documentation](https://wixisse.github.io/refect/)**.
+The website is **[wixisse.github.io/refect](https://wixisse.github.io/refect/)** — interactive EQ demo, NSH × ELY control gallery, screenshots and install commands. The manual is published alongside it:
 
-- [Preset guide](docs/PRESETS.md) — browse, install, create, edit and remove presets
-- [JSON guide](docs/JSON.md) — preset formats, settings and runtime status data
-- [Build guide](docs/BUILDING.md) — requirements, NSH and Cargo builds, Linux installer and platform notes
-- [App updates](docs/UPDATES.md) — GitHub release checks, integrity verification and supported packages
-- [Architecture](docs/ARCHITECTURE.md) — UI, audio backends, state, control channel and preset storage
-- [Themes](docs/THEMES.md) — color schemes, typography, themes and appearance synchronization
-- [CLI](docs/CLI.md) — live control, offline preset commands, JSON output and file paths
-- [docs/images](docs/images/) — screenshots
+- [Preset guide](https://wixisse.github.io/refect/PRESETS.html) — browse, install, create, edit and remove presets
+- [JSON guide](https://wixisse.github.io/refect/JSON.html) — preset formats, settings and runtime status data
+- [Build and install](https://wixisse.github.io/refect/BUILDING.html) — release installers, requirements, NSH and Cargo builds, platform notes
+- [App updates](https://wixisse.github.io/refect/UPDATES.html) — GitHub release checks, integrity verification and supported packages
+- [Architecture](https://wixisse.github.io/refect/ARCHITECTURE.html) — UI, audio backends, state, control channel and preset storage
+- [Themes](https://wixisse.github.io/refect/THEMES.html) — color schemes, typography, themes and appearance synchronization
+- [CLI](https://wixisse.github.io/refect/CLI.html) — live control, offline preset commands, JSON output and file paths
+- [NSH gallery](https://nsh.dev/gallery) and [ELY NSH Shadcn gallery](https://elynsh-shadcn.elydora.com/gallery/) — the component galleries this interface builds on
+- The markdown sources live in [docs/](docs/), with screenshots in [docs/images](docs/images/)
 
 Settings and presets live in `$XDG_CONFIG_HOME/refect` (`~/.config/refect`) on Linux and macOS, or `%APPDATA%\refect` on Windows. Status cache lives in `$XDG_CACHE_HOME/refect` (`~/.cache/refect`) or `%LOCALAPPDATA%\refect`.
 

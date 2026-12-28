@@ -67,6 +67,12 @@ Each entry in the theme gallery displays a five-band color strip showing the the
 
 A named theme replaces the window's color roles: page, panel, raised surfaces, borders, text, controls, accent, and status colors. The desktop window uses flat theme surfaces without glow or gradients.
 
+## Language
+
+Settings → Appearance → Language offers 31 languages by native name, plus **System** (the default). System follows the desktop's preferred languages in order, resolving regional tags to the closest translation (`ja-JP` → `ja`, `pt-BR` → `pt`, `zh-TW` → Traditional Chinese). Arabic, Hebrew and Persian switch the layout to right-to-left.
+
+Translations are JSON dictionaries in `locales/` with the same keys as `locales/en.json`; regional aliases such as `no` and `zh-TW` are kept for system matching and hidden from the picker. Add a new locale by copying `locales/en.json`, translating the `copy` values (keeping every `%{placeholder}` intact), saving it under its BCP 47 tag, and adding its native name to the picker map in `src/settings.tsx`.
+
 ## Other appearance controls
 
 - **Accent**: `Amber`, `Blue`, `Teal`, or `Rose` when using `Default`; displays the theme's accent and `From <theme>` when a named theme is active.

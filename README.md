@@ -4,7 +4,7 @@
 
 Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including Omarchy), Windows, and macOS 14.4+. The interface is built with **[NSH 0.11.0](https://nsh.dev)** (TSX) and **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)**; the audio engine, presets, state, and local control channel are Rust.
 
-Refect 0.2 is the NSH + ELY rewrite.
+Refect 0.3 is the NSH + ELY rewrite.
 
 **[Website](https://wixisse.github.io/refect/)** · **[Install](#install)** · **[Documentation](https://wixisse.github.io/refect/PRESETS.html)** · **[NSH gallery](https://nsh.dev/gallery)** · **[ELY gallery](https://elynsh-shadcn.elydora.com/gallery/)**
 
@@ -27,10 +27,13 @@ Refect 0.2 is the NSH + ELY rewrite.
 - **Mini mode**: a compact floating 420×240 window with preset switching, bypass, A/B, output, preamp stepper, level meter, and a Full mode return
 - **Preset sidebar**: collapsible color-coded groups with counts, active-preset marker, hover curve preview, search, filter/sort/density options, and a drawer below 1100 px width
 - **Library**: bundled AutoEQ and Listening packs plus the optional OPRA Community catalog (12,594 headphone profiles, loaded in batches of 100), with creator/measurement details and clear installed styling
+- **Suggested for this output**: matches connected headphones and audio devices by name against bundled, installed and catalog profiles, and ranks nearby installed profiles by similarity to saved presets and edits. Suggestions stay on-device, can be installed or opened in one step, kept for that output, dismissed, and turned off or restored under **Settings → Suggestions**
+- **Setup check**: a plain-language diagnostic page for engine state, output, preset, apps, theme, sample rate and platform-specific next steps, opened from the command palette
+- **Languages**: 31 languages with a native-name picker, automatic system-language following (including regional tags), and right-to-left layout for Arabic, Hebrew and Persian
 - **Preset workflow**: per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
 - **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink, Windows loopback, macOS 14.4+ Core Audio process tap
-- **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, About/updates, and system blur with translucent surfaces when the desktop enables blur
-- **Omarchy integration**: live theme following on Linux
+- **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, language, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, suggestion controls, About/updates, and system blur with translucent surfaces when the desktop enables blur
+- **Omarchy integration**: live theme following on Linux, including themes with inline comments such as Rose Meridian
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators
 - **Tray persistence**: closing the window keeps Refect running; launching again reopens it
 
@@ -109,7 +112,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-To pin a release, run `... | sh -s -- --version 0.2.1` on Linux or macOS, or set `$env:REFECT_VERSION = '0.2.1'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
+To pin a release, run `... | sh -s -- --version 0.3.0` on Linux or macOS, or set `$env:REFECT_VERSION = '0.3.0'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
 
 Release downloads include `tar.gz` and AppImage builds for Linux (x86_64 and arm64), `.zip` archives with `Refect.exe` for Windows (x64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 
@@ -161,7 +164,7 @@ The website is **[wixisse.github.io/refect](https://wixisse.github.io/refect/)**
 - [Build and install](https://wixisse.github.io/refect/BUILDING.html) — release installers, requirements, NSH and Cargo builds, platform notes
 - [App updates](https://wixisse.github.io/refect/UPDATES.html) — GitHub release checks, integrity verification and supported packages
 - [Architecture](https://wixisse.github.io/refect/ARCHITECTURE.html) — UI, audio backends, state, control channel and preset storage
-- [Themes](https://wixisse.github.io/refect/THEMES.html) — color schemes, typography, themes and appearance synchronization
+- [Themes](https://wixisse.github.io/refect/THEMES.html) — color schemes, typography, languages, themes and appearance synchronization
 - [CLI](https://wixisse.github.io/refect/CLI.html) — live control, offline preset commands, JSON output and file paths
 - [AI skill](https://wixisse.github.io/refect/AI.html) — install the agent skill for OpenCode, Claude Code and other AI assistants
 - [NSH gallery](https://nsh.dev/gallery) and [ELY NSH Shadcn gallery](https://elynsh-shadcn.elydora.com/gallery/) — the component galleries this interface builds on

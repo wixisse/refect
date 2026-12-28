@@ -12,9 +12,10 @@ Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+
 | Path | Role |
 | --- | --- |
 | `App.tsx`, `Main.tsx` | Session startup and main window entry |
-| `src/` | UI modules: `curve.tsx`, `equalizer.tsx`, `mini.tsx`, `palette.tsx`, `presets.tsx`, `library.tsx`, `settings.tsx`, `menu.tsx`, `icons.tsx`, `pixel.tsx`, `session.ts`, `tray.ts`, `updates.ts`, `copy.ts` |
-| `ext/refect-native/` | Rust native module exported to TSX: session thread, commands, online catalog |
-| `crates/refect-core/` | Preset library, settings, state machine, themes, and local control channel |
+| `src/` | UI modules: `curve.tsx`, `equalizer.tsx`, `controls.tsx`, `checkup.tsx`, `suggestions.ts`, `mini.tsx`, `palette.tsx`, `presets.tsx`, `library.tsx`, `settings.tsx`, `menu.tsx`, `icons.tsx`, `pixel.tsx`, `session.ts`, `tray.ts`, `updates.ts`, `copy.ts` |
+| `locales/` | JSON UI translations (31 languages plus regional aliases) |
+| `ext/refect-native/` | Rust native module exported to TSX: session thread, commands, online catalog, suggestions |
+| `crates/refect-core/` | Preset library, settings, state machine, themes, local suggestions, and local control channel |
 | `crates/refect-dsp/` | Filter math, response curve calculation, and preset formats |
 | `crates/refect-audio/` | Audio engine with one backend directory per platform |
 | `crates/refect-cli/` | Command-line client |

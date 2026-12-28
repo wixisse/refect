@@ -1,15 +1,18 @@
 import { appInfo, computed, effect, platform, Scroll, signal, Text, untracked, View } from "nsh";
 import type { ViewRef } from "nsh";
 import type { JSX } from "nsh/jsx-runtime";
+import { availableLocales } from "nsh/i18n";
 import { Button, SegmentedControl, Switch } from "ely/ui";
 import { Session } from "refect-native";
 import { copy } from "./copy";
-import { DotButton, DotIconButton } from "./icons";
+import { DotButton, DotIcon, DotIconButton } from "./icons";
 import { css } from "./look";
+import { CheckItem, Dropdown } from "./menu";
 import { Search } from "./search";
-import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook } from "./session";
+import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook, setSuggestions } from "./session";
 import type { Look, Status } from "./session";
 import { narrow } from "./slide";
+import { resetDismissedSuggestions } from "./suggestions";
 import { check, download, openRelease, restart, step, update, updateError } from "./updates";
 import { aboutAsked } from "./window";
 
@@ -23,14 +26,53 @@ interface Theme {
 
 type Choice = [value: string, name: string];
 
-const SCHEMES: Choice[] = [["system", copy.schemeSystem], ["dark", copy.schemeDark], ["light", copy.schemeLight]];
-const OMARCHY: Choice = ["omarchy", copy.schemeOmarchy];
-const ACCENTS: Record<string, string> = { amber: copy.accentAmber, blue: copy.accentBlue, teal: copy.accentTeal, rose: copy.accentRose };
-const FONTS: Choice[] = [["sans", copy.fontSans], ["mono", copy.fontMono]];
+const schemeChoices = (): Choice[] => [["system", copy.schemeSystem], ["dark", copy.schemeDark], ["light", copy.schemeLight]];
+const omarchyChoice = (): Choice => ["omarchy", copy.schemeOmarchy];
+const accentNames = (): Record<string, string> => ({ amber: copy.accentAmber, blue: copy.accentBlue, teal: copy.accentTeal, rose: copy.accentRose });
+const fontChoices = (): Choice[] => [["sans", copy.fontSans], ["mono", copy.fontMono]];
 /** Fonts Refect does not ship, which older settings may name. */
-const OTHER_FONTS: Choice[] = [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
-const SIZES: Choice[] = [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
-const STYLES: Choice[] = [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+const otherFontChoices = (): Choice[] => [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
+const sizeChoices = (): Choice[] => [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
+const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+
+/** Each language named in its own script, so it is easy to find whichever language the app is showing. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  ar: "العربية",
+  bn: "বাংলা",
+  cs: "Čeština",
+  da: "Dansk",
+  de: "Deutsch",
+  el: "Ελληνικά",
+  en: "English",
+  es: "Español",
+  fa: "فارسی",
+  fi: "Suomi",
+  fr: "Français",
+  he: "עברית",
+  hi: "हिन्दी",
+  hu: "Magyar",
+  id: "Bahasa Indonesia",
+  it: "Italiano",
+  ja: "日本語",
+  ko: "한국어",
+  nb: "Norsk bokmål",
+  nl: "Nederlands",
+  pl: "Polski",
+  pt: "Português",
+  ro: "Română",
+  ru: "Русский",
+  sv: "Svenska",
+  th: "ไทย",
+  tr: "Türkçe",
+  uk: "Українська",
+  vi: "Tiếng Việt",
+  zh: "简体中文",
+  "zh-Hant": "繁體中文",
+};
+
+const languageName = (code: string) => LANGUAGE_NAMES[code] ?? code;
+/** Regional aliases kept so system tags like zh-TW or no resolve to the right translation, but not listed twice. */
+const LANGUAGE_ALIASES = new Set(["no", "zh-TW", "zh-HK"]);
 
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
@@ -58,6 +100,39 @@ function Choose(props: { label: string; choices: Choice[]; value: string; onChoo
 
 function Toggle(props: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return <Switch label={props.label} on={copy.switchOn} off={copy.switchOff} checked={props.on} onChange={(e) => props.onChange(e.value)} />;
+}
+
+/** A compact, scrollable language picker that lists every shipped locale by its native name. */
+function LanguageSelect(props: { value: string }) {
+  const value = () => (props.value === "" ? "system" : props.value);
+  const chosen = () => (value() === "system" ? copy.languageSystem : languageName(value()));
+  const languages = () => [...new Set(availableLocales())].filter((code) => !LANGUAGE_ALIASES.has(code)).sort((a, b) => languageName(a).localeCompare(languageName(b)));
+  return (
+    <View class="gap-2">
+      <Text class="font-mono text-xs uppercase font-medium text-foreground">{copy.language}</Text>
+      <Dropdown
+        align="start"
+        trigger={
+          <View
+            role="button"
+            accessibilityLabel={copy.language}
+            accessibilityValue={{ text: chosen() }}
+            class="h-10 w-56 flex-row items-center justify-between gap-3 rounded-md border border-border bg-card px-3 transition duration-100 ease-out hover:bg-muted"
+          >
+            <Text class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{chosen()}</Text>
+            <DotIcon glyph="chevronDown" class="text-muted-foreground" />
+          </View>
+        }
+      >
+        <Scroll class="max-h-[360px] w-64" contentClass="gap-0">
+          <CheckItem role="menuitemradio" label={copy.languageSystem} checked={value() === "system"} onSelect={() => setLook({ language: "system" })} />
+          {[languages()].map((list) => list.map((code) => (
+            <CheckItem role="menuitemradio" label={languageName(code)} checked={value() === code} onSelect={() => setLook({ language: code })} />
+          )))}
+        </Scroll>
+      </Dropdown>
+    </View>
+  );
 }
 
 function ThemeTile(props: { theme: Theme; chosen: boolean }) {
@@ -93,7 +168,7 @@ function Accent(props: { status: Status }) {
       <Text class="font-mono text-xs uppercase font-medium text-foreground">{copy.accent}</Text>
       {from() === null ? (
         <View class="h-10 flex-row items-center gap-3" role="radiogroup" accessibilityLabel={copy.accent}>
-          {accents().map(({ id, color }) => <Swatch color={css(color)} name={ACCENTS[id]} chosen={props.status.look.accent === id} onPress={() => setLook({ accent: id })} />)}
+          {accents().map(({ id, color }) => <Swatch color={css(color)} name={accentNames()[id]} chosen={props.status.look.accent === id} onPress={() => setLook({ accent: id })} />)}
         </View>
       ) : (
         <View class="h-10 flex-row items-center gap-3">
@@ -130,15 +205,16 @@ function Themes(props: { status: Status }) {
 
 function AppearanceSettings(props: { look: Look; status: Status }) {
   const omarchy = computed(() => props.look.theme === "omarchy");
-  const schemes = () => (platform.os === "linux" || omarchy() ? [...SCHEMES, OMARCHY] : SCHEMES);
-  const fonts = () => [...FONTS, ...OTHER_FONTS.filter(([font]) => font === props.look.font)];
+  const schemes = () => (platform.os === "linux" || omarchy() ? [...schemeChoices(), omarchyChoice()] : schemeChoices());
+  const fonts = () => [...fontChoices(), ...otherFontChoices().filter(([font]) => font === props.look.font)];
   return (
     <Section title={copy.appearance}>
       <Controls>
         <Choose label={copy.scheme} choices={schemes()} value={props.look.theme} onChoose={(theme) => setLook({ theme: theme as Look["theme"] })} />
         <Accent status={props.status} />
         <Choose label={copy.font} choices={fonts()} value={props.look.font} onChoose={(font) => setLook({ font })} />
-        <Choose label={copy.textSize} choices={SIZES} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
+        <Choose label={copy.textSize} choices={sizeChoices()} value={props.look.text_size} onChoose={(text_size) => setLook({ text_size })} />
+        <LanguageSelect value={props.look.language} />
         <Toggle label={copy.sidebarAnimation} on={props.look.sidebar_animation} onChange={(sidebar_animation) => setLook({ sidebar_animation })} />
       </Controls>
       {!omarchy() && (
@@ -160,7 +236,7 @@ function GraphSettings(props: { look: Look }) {
       <Toggle label={copy.preampLine} on={props.look.show_preamp} onChange={(show_preamp) => setLook({ show_preamp })} />
       <Toggle label={copy.curveFill} on={props.look.fill_curve} onChange={(fill_curve) => setLook({ fill_curve })} />
       <Toggle label={copy.spectrum} on={props.look.show_spectrum} onChange={(show_spectrum) => setLook({ show_spectrum })} />
-      {props.look.show_spectrum && <Choose label={copy.spectrumStyle} choices={STYLES} value={props.look.viz} onChoose={(viz) => setLook({ viz })} />}
+      {props.look.show_spectrum && <Choose label={copy.spectrumStyle} choices={styleChoices()} value={props.look.viz} onChoose={(viz) => setLook({ viz })} />}
     </Controls>
   );
 }
@@ -212,6 +288,20 @@ async function openFolder() {
   } catch (error) {
     reject(FOLDER, copy.folderFailed(message(error)));
   }
+}
+
+function SuggestionSettings(props: { status: Status }) {
+  return (
+    <Section title={copy.suggestions}>
+      <View class="gap-5">
+        <Toggle label={copy.suggestToggle} on={props.status.suggestions} onChange={setSuggestions} />
+        <Text class="max-w-[640px] text-sm leading-6 text-muted-foreground">{copy.suggestHint}</Text>
+      </View>
+      <View class="flex-row flex-wrap items-center gap-3 border-t border-border pt-5">
+        <Button label={copy.suggestReset} variant="outline" size="small" onPress={() => void resetDismissedSuggestions()} />
+      </View>
+    </Section>
+  );
 }
 
 /** The one thing to do about updates now. */
@@ -269,6 +359,7 @@ export function Settings(props: { status: Status; onBack: () => void }) {
             </View>
           </Section>
           <PresetSettings status={props.status} />
+          <SuggestionSettings status={props.status} />
           <View ref={(view) => (about = view)}>
             <Section title={copy.about}>
               <Updates />

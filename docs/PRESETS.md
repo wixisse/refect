@@ -17,6 +17,17 @@ The library shows how many bundled presets are installed. Community results load
 
 OPRA data is licensed under CC BY-SA 4.0. The catalog source and generator are in [`catalog/opra/`](https://github.com/wixisse/refect/tree/main/catalog/opra) and [`scripts/import_opra.py`](https://github.com/wixisse/refect/blob/main/scripts/import_opra.py).
 
+## Suggested profiles
+
+The top of the Library can show a **Suggested for this output** panel. It ranks two kinds of ideas:
+
+- **Output matches** — the name and detail your system reports for the current output (for example `Sony WH-1000XM5` or `Sennheiser HD 650`) are matched against bundled, installed and cached OPRA profiles. Speaker and display outputs skip headphone corrections.
+- **Taste matches** — saved presets in `My presets`, plus unsaved edits to the open preset, form a tone-shape target. Installed and bundled presets closest to that shape are suggested as alternatives.
+
+A profile can be opened with **Use** (or **Install & use** for an uninstalled catalog or bundled profile), or linked with **Always** so that output opens it automatically. **Dismiss** hides an item; restore dismissed items or switch suggestions off under **Settings → Suggestions**. When the current curve peaks above 0 dB with auto preamp off, a small suggestion offers to enable **Auto preamp**.
+
+All matching happens locally; no audio or usage data leaves the device. Dismissed ids live in `suggestions.json` in the config directory.
+
 ## Create a preset
 
 Open **New preset** from the sidebar. The form provides a name field and three starting points:

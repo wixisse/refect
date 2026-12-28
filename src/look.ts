@@ -1,4 +1,5 @@
 import { cleanup, computed, effect, setColorScheme, setFontScale, setTheme, signal, untracked } from "nsh";
+import { setLocale } from "nsh/i18n";
 import { Session } from "refect-native";
 import { copy } from "./copy";
 import { clear, message, reject, status } from "./session";
@@ -101,6 +102,11 @@ export function followLook() {
         queueMicrotask(() => reject("theme", copy.themeFailed(message(error))));
       }
     });
+  });
+  // Follow the chosen language, or the desktop's languages when set to system.
+  effect(() => {
+    const language = status()?.look.language ?? "system";
+    setLocale(language === "system" || language === "" ? null : language);
   });
   // The system's blur switch can change while the app runs; follow it live.
   effect(() => {

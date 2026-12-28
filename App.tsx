@@ -3,6 +3,7 @@ import { colorScheme, effect, platform, reduceMotion } from "nsh";
 import { Application } from "nsh/desktop";
 import { Session } from "refect-native";
 import { start } from "./src/session";
+import { watchSuggestions } from "./src/suggestions";
 import { stayInTray } from "./src/tray";
 import { check } from "./src/updates";
 
@@ -13,6 +14,7 @@ if (platform.os === "macos") {
   Application.setQuitRequestOptions({ system: true });
 }
 if (start(colorScheme() === "dark", reduceMotion())) {
+  watchSuggestions();
   stayInTray();
   effect(() => Session.surroundings(colorScheme() === "dark", reduceMotion()));
   void check();

@@ -1,20 +1,19 @@
 import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
-import { Button, DropdownMenu, Fader, Knob, LedBar, VolumeControl } from "ely/ui";
-import { Session } from "refect-native";
+import { AbControl, LevelMeter, OutputMenu } from "./controls";
+import { Button, DropdownMenu, Fader, Knob, VolumeControl } from "ely/ui";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
-import { DotIcon, DotIconButton, GhostIconButton } from "./icons";
+import { DotIconButton } from "./icons";
+import { Checkup } from "./checkup";
 import { Library } from "./library";
-import { tint } from "./look";
-import { CheckItem, Dropdown } from "./menu";
 import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
 import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import type { App, Band, Output, Status } from "./session";
+import type { App, Band, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
@@ -54,140 +53,6 @@ function Dial(props: { label: string; value: number; min: number; max: number; s
 }
 
 /** The A/B comparison: one compact button while it is off, the two slots and a stop while it is on. */
-function AbControl(props: { status: Status }) {
-  const ab = () => props.status.ab;
-  return (
-    <View class="h-12 flex-row items-center gap-3">
-      {ab() ? (
-        <>
-          <View role="group" accessibilityLabel={copy.ab} class="h-8 flex-row rounded-[4px] border-2 border-foreground bg-card overflow-hidden">
-            {[0, 1].map((slot) => {
-              const on = () => ab()!.slot === slot;
-              const label = slot === 0 ? "A" : "B";
-              return (
-                <View
-                  role="button"
-                  accessibilityLabel={`${copy.ab} ${label}`}
-                  class={`w-8 items-center justify-center ${slot > 0 ? "border-l border-border" : ""} ${on() ? "bg-foreground" : "bg-card hover:bg-muted"}`}
-                  onPress={() => setAb({ slot: slot === 0 ? "a" : "b" })}
-                >
-                  <Text class={`font-mono text-xs font-semibold ${on() ? "text-background" : "text-muted-foreground"}`}>{label}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <GhostIconButton glyph="check" label={copy.abMatch} accent={props.status.appearance.colors.accent} on={ab()!.match} onPress={() => setAb({ match: !untracked(() => ab()!.match) })} />
-          <DotIconButton glyph="close" label={copy.abStop} onPress={() => setAb({ stop: true })} />
-        </>
-      ) : (
-        <Button label={copy.ab} variant="outline" size="small" onPress={() => setAb({ active: true })} />
-      )}
-    </View>
-  );
-}
-
-function OutputMenu(props: { status: Status }) {
-  // The dropdown's children outlive a single render; read the live status so
-  // the follow switch flips both ways while the menu stays open.
-  const current = () => status() ?? props.status;
-  const names = computed(() => JSON.stringify(current().outputs.map((output) => output.name)));
-  const none = computed(() => current().outputs.length === 0);
-  const many = computed(() => current().outputs.length > 1);
-  const named = (name: string) => current().outputs.find((output) => output.name === name);
-  const chosen = () => current().outputs.find((output) => output.selected)?.label ?? (current().outputs.length ? copy.output : copy.outputsEmpty);
-  const hovered = signal(false);
-  const focused = signal(false);
-  const lit = () => hovered() || focused();
-  const accent = () => current().appearance.colors.accent;
-  const choose = (name: string) => {
-    // A manual pick holds until the next headphone arrives; auto-switch stays on.
-    setOutput(name);
-  };
-  return (
-    <Dropdown
-      align="end"
-      trigger={
-        <View
-          role="button"
-          accessibilityLabel={copy.output}
-          accessibilityValue={{ text: chosen() }}
-          class="h-12 max-w-[240px] flex-row items-center gap-3 rounded-md border px-3 transition duration-100 ease-out"
-          style={{
-            backgroundColor: lit() ? tint(accent(), "24") : "transparent",
-            borderColor: lit() ? tint(accent(), "80") : "transparent",
-          }}
-          onMouseEnter={() => hovered.set(true)}
-          onMouseLeave={() => hovered.set(false)}
-          onFocusIn={() => focused.set(true)}
-          onFocusOut={() => focused.set(false)}
-        >
-          <Text class="shrink text-sm font-semibold text-foreground truncate">{chosen()}</Text>
-          <View class={lit() ? "text-accent" : "text-muted-foreground"}>
-            <DotIcon glyph="chevronDown" />
-          </View>
-        </View>
-      }
-    >
-      {none() ? (
-        <Text class="px-3 py-2 text-[13px] text-muted-foreground">{copy.outputsEmpty}</Text>
-      ) : many() ? (
-        (JSON.parse(names()) as string[]).map((name) => {
-          const output = computed<Output>((last) => named(name) ?? last ?? untracked(() => named(name)!));
-          return <CheckItem role="menuitemradio" label={output().label} detail={output().detail} checked={output().selected} onSelect={() => choose(name)} />;
-        })
-      ) : null}
-      <CheckItem
-        class={many() ? "mt-1" : ""}
-        closeOnSelect={false}
-        label={copy.followOutput}
-        detail={copy.followOutputHint}
-        checked={current().auto_output}
-        onSelect={() => setAutoOutput(!untracked(() => current().auto_output))}
-      />
-    </Dropdown>
-  );
-}
-
-const LEVEL_FRAME = 100;
-
-/** The output's RMS level on ELY's gallery LedBar, with RMS and peak headroom readouts. */
-export function LevelMeter() {
-  const level = signal(0);
-  const rmsDb = signal(-60);
-  const headroom = signal(60);
-  effect(() => {
-    let live = true;
-    const sample = () => {
-      const readRms = (Session as { rms?: () => number }).rms;
-      const rms = readRms ? readRms() : 0;
-      if (Number.isFinite(rms)) {
-        const db = rms > 1e-5 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
-        rmsDb.set(db);
-        level.set(Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000);
-      }
-      const readHeadroom = (Session as { headroom?: () => number }).headroom;
-      const left = readHeadroom ? readHeadroom() : 60;
-      if (Number.isFinite(left)) headroom.set(left);
-    };
-    queueMicrotask(() => live && sample());
-    const meter = setInterval(sample, LEVEL_FRAME);
-    cleanup(() => {
-      live = false;
-      clearInterval(meter);
-    });
-  });
-  const clipping = () => headroom() < 0;
-  return (
-    <View testID="level" class="w-[232px] max-w-full gap-1">
-      <LedBar label={copy.outputLevel} value={level()} readout="{value}%" segments={20} size="small" />
-      <View class="flex-row items-center justify-between gap-2">
-        <Text class="font-mono text-[10px] text-muted-foreground tabular-nums">{copy.levelRms(signed(rmsDb()))}</Text>
-        <Text class={clipping() ? "font-mono text-[10px] text-destructive tabular-nums" : "font-mono text-[10px] text-muted-foreground tabular-nums"}>{clipping() ? copy.levelClip(Math.abs(headroom()).toFixed(1)) : copy.levelHeadroom(headroom().toFixed(1))}</Text>
-      </View>
-    </View>
-  );
-}
-
 function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void) | null }) {
   const creating = computed(() => props.status.creating);
   const playing = () => (
@@ -219,7 +84,9 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
           <Naming />
         ) : (
           <View class={props.narrow ? "flex-1 flex-row gap-3" : "flex-1 gap-3"}>
-            <Text class={`font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
+            <View class={props.narrow ? "flex-1 flex-row items-center gap-3" : "flex-row items-center gap-6"}>
+              <Text class={`font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
+            </View>
             <PresetActions status={props.status} narrow={props.narrow} />
           </View>
         )}
@@ -476,6 +343,8 @@ export function EqualizerScreen() {
               <Library status={now()} onBack={home} />
             ) : page() === "settings" ? (
               <Settings status={now()} onBack={home} />
+            ) : page() === "checkup" ? (
+              <Checkup status={now()} onBack={home} onSettings={() => show("settings")} />
             ) : (
               <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />

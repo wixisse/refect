@@ -3,7 +3,7 @@ import { TitleBar } from "nsh/base";
 import { BypassToggle } from "ely/audio";
 import { Button, SegmentedControl } from "ely/ui";
 import { copy } from "./copy";
-import { LevelMeter } from "./equalizer";
+import { LevelMeter } from "./controls";
 import { signed } from "./format";
 import { DotButton, DotIconButton } from "./icons";
 import { command, preview, setAb, setBypass, setPreamp, status } from "./session";

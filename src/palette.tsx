@@ -55,11 +55,12 @@ const cursor = signal(0);
 const base = computed<Entry[]>(() => {
   const now = status();
   if (!now) return [];
-  const page = (name: "equalizer" | "library" | "settings") => () => show(name);
+  const page = (name: "equalizer" | "library" | "settings" | "checkup") => () => show(name);
   const entries: Entry[] = [
     { id: "page-equalizer", section: copy.palettePages, label: copy.equalizer, glyph: "settings", run: page("equalizer") },
     { id: "page-library", section: copy.palettePages, label: copy.library, glyph: "library", run: page("library") },
     { id: "page-settings", section: copy.palettePages, label: copy.settings, glyph: "settings", run: page("settings") },
+    { id: "page-checkup", section: copy.palettePages, label: copy.checkSetup, glyph: "check", run: page("checkup") },
   ];
   const pick = (preset: { name: string; file: string | null; catalog_id: string | null }, section: string): Entry => ({
     id: `${section}-${preset.file ?? preset.name}`,
@@ -112,6 +113,8 @@ const base = computed<Entry[]>(() => {
   }
   action("auto-preamp", copy.autoPreamp, now.auto_preamp ? copy.switchOn : copy.switchOff, "settings", () => setAutoPreamp(!untracked(status)!.auto_preamp));
   action("mini", copy.miniMode, "", "mini", () => setMini(true));
+  action(now.look.simple_mode ? "advanced" : "simple", now.look.simple_mode ? copy.openAdvanced : copy.simpleMode, "", "mini", () => setLook({ simple_mode: !untracked(status)!.look.simple_mode }));
+  action("checkup", copy.checkSetup, "", "check", () => show("checkup"));
   action("rescan", copy.rescan, "", "search", () => void command("rescan", { cmd: "rescan" }));
   if (canUndo()) action("undo", copy.undo, "", "undo", () => void undoEdit());
   if (canRedo()) action("redo", copy.redo, "", "redo", () => void redoEdit());

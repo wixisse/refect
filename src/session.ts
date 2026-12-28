@@ -68,6 +68,7 @@ export interface Look {
   viz: string;
   sidebar_animation: boolean;
   sidebar_pinned: boolean;
+  simple_mode: boolean;
 }
 
 /** The look the settings resolve to; colors are `#aarrggbb`. */

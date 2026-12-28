@@ -31,7 +31,7 @@ export function setMini(on: boolean) {
     }
   }
 }
-type Page = "equalizer" | "library" | "settings";
+type Page = "equalizer" | "library" | "settings" | "checkup";
 export const page = signal<Page>("equalizer");
 /** Whether a narrow window shows its presets. */
 export const drawer = signal(false);

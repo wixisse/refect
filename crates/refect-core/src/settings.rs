@@ -87,6 +87,8 @@ pub struct Settings {
     pub installed: BTreeSet<String>,
     pub sidebar_pinned: bool,
     pub sidebar_animation: bool,
+    /// Shows the simplified controls until the full editor is opened.
+    pub simple_mode: bool,
 }
 
 impl Default for Settings {
@@ -115,6 +117,7 @@ impl Default for Settings {
             installed: BTreeSet::new(),
             sidebar_pinned: true,
             sidebar_animation: true,
+            simple_mode: false,
         }
     }
 }

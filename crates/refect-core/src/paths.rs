@@ -8,13 +8,21 @@ fn env_dir(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
+/// Beta builds keep their own settings, cache, lock and control channel.
+pub fn channel_suffix() -> &'static str {
+    match std::env::var("REFECT_CHANNEL").as_deref() {
+        Ok("beta") => "-beta",
+        _ => "",
+    }
+}
+
 fn refect_dir(windows: &str, xdg: &str, home: &str) -> Result<PathBuf, String> {
     let base = if cfg!(windows) {
         env_dir(windows)
     } else {
         env_dir(xdg).or_else(|| env_dir("HOME").map(|dir| dir.join(home)))
     };
-    base.map(|dir| dir.join("refect")).ok_or_else(|| FOLDER_UNKNOWN.into())
+    base.map(|dir| dir.join(format!("refect{}", channel_suffix()))).ok_or_else(|| FOLDER_UNKNOWN.into())
 }
 
 /// `%APPDATA%\refect` on Windows; `$XDG_CONFIG_HOME/refect` or `~/.config/refect` elsewhere.
@@ -36,7 +44,7 @@ pub fn run_dir() -> Result<PathBuf, String> {
     if len == 0 || len > path.len() {
         return Err(std::io::Error::last_os_error().to_string());
     }
-    Ok(Path::new(std::ffi::OsStr::from_bytes(&path[..len - 1])).join("refect"))
+    Ok(Path::new(std::ffi::OsStr::from_bytes(&path[..len - 1])).join(format!("refect{}", channel_suffix())))
 }
 
 /// Where the running Refect holds its lock.

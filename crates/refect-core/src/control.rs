@@ -131,12 +131,13 @@ mod unix {
         crate::paths::run_dir().map(|dir| dir.join("refect.sock")).map_err(Error::other)
     }
 
-    /// `$XDG_RUNTIME_DIR/refect.sock`, or a per-user path in `/tmp`.
+    /// `$XDG_RUNTIME_DIR/refect.sock`, or a per-user path in `/tmp`; beta builds add `-beta`.
     #[cfg(not(target_os = "macos"))]
     fn path() -> Result<PathBuf> {
+        let name = format!("refect{}.sock", crate::paths::channel_suffix());
         Ok(match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
-            Some(dir) => PathBuf::from(dir).join("refect.sock"),
-            None => PathBuf::from(format!("/tmp/refect-{}.sock", unsafe { libc::getuid() })),
+            Some(dir) => PathBuf::from(dir).join(name),
+            None => PathBuf::from(format!("/tmp/refect{}-{}.sock", crate::paths::channel_suffix(), unsafe { libc::getuid() })),
         })
     }
 
@@ -237,7 +238,7 @@ mod windows_pipe {
     }
 
     fn pipe_name(sid: &str) -> String {
-        format!(r"\\.\pipe\refect-{sid}")
+        format!(r"\\.\pipe\refect{}-{sid}", crate::paths::channel_suffix())
     }
 
     pub fn connect() -> Result<Stream> {

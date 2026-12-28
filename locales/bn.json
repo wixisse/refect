@@ -267,6 +267,20 @@
     "suggestEnable": "চালু করুন",
     "suggestNotice": "এই আউটপুটের জন্য %{count}টি প্রোফাইলের পরামর্শ",
     "suggestView": "দেখুন",
-    "suggestAction": "পরামর্শকৃত প্রোফাইল দেখান"
+    "suggestAction": "পরামর্শকৃত প্রোফাইল দেখান",
+    "spatial": "স্থানিক অডিও",
+    "spatialHint": "স্টেরিও স্টেজ প্রশস্ত করুন, হার্ড-প্যান করা হেডফোনের তীক্ষ্ণতা কমিয়ে আনুন বা সামান্য রুম যোগ করুন।",
+    "spatialMode": "মোড",
+    "spatialCrossfeed": "ক্রসফিড",
+    "spatialWide": "প্রশস্ত",
+    "spatialRoom": "রুম",
+    "spatialAmount": "পরিমাণ",
+    "spatialBassMono": "বেস মোনো",
+    "spatialBassHint": "এই ফ্রিকোয়েন্সির নিচে বেস কেন্দ্রীভূত রাখে। 0 দিলে এটি বন্ধ হয়ে যায়।",
+    "spatialSpace": "ঘরের আকার",
+    "spatialStudio": "স্টুডিও",
+    "spatialSmallRoom": "ছোট ঘর",
+    "spatialBigHall": "বড় হল",
+    "spatialCathedral": "ক্যাথিড্রাল"
   }
 }

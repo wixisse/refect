@@ -267,6 +267,20 @@
     "suggestEnable": "सक्षम करें",
     "suggestNotice": "इस आउटपुट के लिए %{count} प्रोफ़ाइलें सुझाई गईं",
     "suggestView": "देखें",
-    "suggestAction": "सुझाई गई प्रोफ़ाइलें दिखाएँ"
+    "suggestAction": "सुझाई गई प्रोफ़ाइलें दिखाएँ",
+    "spatial": "स्पेशियल ऑडियो",
+    "spatialHint": "स्टीरियो स्टेज को चौड़ा करें, हार्ड-पैन किए गए हेडफ़ोन को नरम करें या थोड़ा रूम जोड़ें।",
+    "spatialMode": "मोड",
+    "spatialCrossfeed": "क्रॉसफ़ीड",
+    "spatialWide": "वाइड",
+    "spatialRoom": "रूम",
+    "spatialAmount": "मात्रा",
+    "spatialBassMono": "बेस मोनो",
+    "spatialBassHint": "इस फ़्रीक्वेंसी से नीचे बेस को केंद्र में रखता है। 0 इसे बंद कर देता है।",
+    "spatialSpace": "कमरे का आकार",
+    "spatialStudio": "स्टूडियो",
+    "spatialSmallRoom": "छोटा कमरा",
+    "spatialBigHall": "बड़ा हॉल",
+    "spatialCathedral": "कैथेड्रल"
   }
 }

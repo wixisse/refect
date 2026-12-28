@@ -267,6 +267,20 @@
     "suggestEnable": "Включить",
     "suggestNotice": "Для этого выхода рекомендовано профилей: %{count}",
     "suggestView": "Просмотреть",
-    "suggestAction": "Показать рекомендованные профили"
+    "suggestAction": "Показать рекомендованные профили",
+    "spatial": "Пространственное аудио",
+    "spatialHint": "Расширяет стереосцену, смягчает жёсткое панорамирование в наушниках или добавляет немного объёма помещения.",
+    "spatialMode": "Режим",
+    "spatialCrossfeed": "Кроссфид",
+    "spatialWide": "Широкий",
+    "spatialRoom": "Комната",
+    "spatialAmount": "Величина",
+    "spatialBassMono": "Моно баса",
+    "spatialBassHint": "Удерживает бас в центре ниже этой частоты. 0 отключает функцию.",
+    "spatialSpace": "Размер комнаты",
+    "spatialStudio": "Студия",
+    "spatialSmallRoom": "Маленькая комната",
+    "spatialBigHall": "Большой зал",
+    "spatialCathedral": "Собор"
   }
 }

@@ -267,6 +267,20 @@
     "suggestEnable": "Povolit",
     "suggestNotice": "Návrhy profilů pro tento výstup: %{count}",
     "suggestView": "Zobrazit",
-    "suggestAction": "Zobrazit navržené profily"
+    "suggestAction": "Zobrazit navržené profily",
+    "spatial": "Prostorový zvuk",
+    "spatialHint": "Rozšiřte stereo jeviště, zjemnOppte tvrdé panning na sluchátkách nebo přidejte trochu prostoru.",
+    "spatialMode": "Režim",
+    "spatialCrossfeed": "Přeslech",
+    "spatialWide": "Šíře",
+    "spatialRoom": "Místnost",
+    "spatialAmount": "Míra",
+    "spatialBassMono": "Mono basy",
+    "spatialBassHint": "Udržuje basy vycentrované pod touto frekvencí. 0 je vypne.",
+    "spatialSpace": "Velikost místnosti",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Malá místnost",
+    "spatialBigHall": "Velký sál",
+    "spatialCathedral": "Katedrála"
   }
 }

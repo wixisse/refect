@@ -58,7 +58,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
         keys(&status),
         [
             "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bypass", "creating", "engine", "error", "library", "linked",
-            "look", "output", "output_label", "outputs", "preset", "preset_list", "suggestions", "underruns"
+            "look", "output", "output_label", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
         ]
     );
     assert_eq!(keys(&status["preset"]), ["bands", "current", "group", "modified", "name", "opened", "preamp"]);
@@ -544,6 +544,25 @@ fn suggestions_match_a_headphone_output_and_ignore_speakers() {
     let data = ask(&mut s, json!({"cmd": "suggest"}));
     assert_eq!(data["output"]["category"], "speaker");
     assert!(data["items"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn spatial_settings_round_trip_and_validate() {
+    let (_folder, mut s) = session("spatial");
+    let changed = ask(&mut s, json!({"cmd": "spatial", "set": {"enabled": true, "mode": "room", "space": "big-hall", "amount": 80, "bass_cutoff": 120}}));
+    assert_eq!(changed["spatial"]["enabled"], true);
+    assert_eq!(changed["spatial"]["mode"], "room");
+    assert_eq!(changed["spatial"]["space"], "big-hall");
+    assert_eq!(changed["spatial"]["amount"], 80.0);
+    assert_eq!(changed["spatial"]["bass_cutoff"], 120.0);
+    assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Room);
+    assert_eq!(s.state.settings().spatial.space, refect_dsp::spatial::SpatialSpace::BigHall);
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"space": "arena"}})), "space must be studio, small-room, big-hall or cathedral");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide or room");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 120}})), "amount must be between 0 and 100");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 10}})), "bass_cutoff must be 0 or between 20 and 400 Hz");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"unknown": 1}})), "unknown spatial setting \"unknown\"");
+    assert_eq!(s.state.settings().spatial.amount, 80.0);
 }
 
 #[test]

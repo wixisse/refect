@@ -5,7 +5,7 @@ import { Session } from "refect-native";
 import { copy } from "./copy";
 import { DotIcon } from "./icons";
 import type { DotGlyph } from "./icons";
-import { command, preview, recent, redoEdit, setAb, setAutoPreamp, setBypass, setLook, setOutput, status, undoEdit } from "./session";
+import { command, preview, recent, redoEdit, setAb, setAutoPreamp, setBypass, setLook, setOutput, setSpatial, status, undoEdit } from "./session";
 import { canRedo, canUndo } from "./session";
 import { setMini, show } from "./window";
 
@@ -114,6 +114,7 @@ const base = computed<Entry[]>(() => {
   action("auto-preamp", copy.autoPreamp, now.auto_preamp ? copy.switchOn : copy.switchOff, "settings", () => setAutoPreamp(!untracked(status)!.auto_preamp));
   action("mini", copy.miniMode, "", "mini", () => setMini(true));
   action("checkup", copy.checkSetup, "", "check", () => show("checkup"));
+  action("spatial", copy.spatial, now.spatial.enabled ? copy.switchOn : copy.switchOff, "settings", () => setSpatial({ enabled: !untracked(status)!.spatial.enabled }));
   action("suggest", copy.suggestAction, "", "library", () => show("library"));
   action("rescan", copy.rescan, "", "search", () => void command("rescan", { cmd: "rescan" }));
   if (canUndo()) action("undo", copy.undo, "", "undo", () => void undoEdit());

@@ -267,6 +267,20 @@
     "suggestEnable": "Enable",
     "suggestNotice": "%{count} profiles suggested for this output",
     "suggestView": "View",
-    "suggestAction": "Show suggested profiles"
+    "suggestAction": "Show suggested profiles",
+    "spatial": "Spatial audio",
+    "spatialHint": "Widen the stereo stage, soften hard-panned headphones or add a little room.",
+    "spatialMode": "Mode",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Wide",
+    "spatialRoom": "Room",
+    "spatialAmount": "Amount",
+    "spatialBassMono": "Bass mono",
+    "spatialBassHint": "Keeps bass centred below this frequency. 0 turns it off.",
+    "spatialSpace": "Room size",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Small room",
+    "spatialBigHall": "Big hall",
+    "spatialCathedral": "Cathedral"
   }
 }

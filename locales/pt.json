@@ -267,6 +267,20 @@
     "suggestEnable": "Ativar",
     "suggestNotice": "%{count} perfis sugeridos para esta saída",
     "suggestView": "Ver",
-    "suggestAction": "Mostrar perfis sugeridos"
+    "suggestAction": "Mostrar perfis sugeridos",
+    "spatial": "Áudio espacial",
+    "spatialHint": "Amplie o palco estéreo, suavize fones com som totalmente panado ou adicione um pouco de ambiência.",
+    "spatialMode": "Modo",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Amplo",
+    "spatialRoom": "Sala",
+    "spatialAmount": "Quantidade",
+    "spatialBassMono": "Graves mono",
+    "spatialBassHint": "Mantém os graves centralizados abaixo desta frequência. 0 desativa o efeito.",
+    "spatialSpace": "Tamanho do ambiente",
+    "spatialStudio": "Estúdio",
+    "spatialSmallRoom": "Sala pequena",
+    "spatialBigHall": "Salão grande",
+    "spatialCathedral": "Catedral"
   }
 }

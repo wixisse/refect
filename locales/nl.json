@@ -267,6 +267,20 @@
     "suggestEnable": "Inschakelen",
     "suggestNotice": "%{count} profielen voorgesteld voor deze uitvoer",
     "suggestView": "Bekijken",
-    "suggestAction": "Voorgestelde profielen tonen"
+    "suggestAction": "Voorgestelde profielen tonen",
+    "spatial": "Ruimtelijke audio",
+    "spatialHint": "Verbreed het stereobeeld, verzacht hard gepande koptelefoonweergave of voeg wat ruimte toe.",
+    "spatialMode": "Modus",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Breed",
+    "spatialRoom": "Ruimte",
+    "spatialAmount": "Hoeveelheid",
+    "spatialBassMono": "Basmono",
+    "spatialBassHint": "Houdt de bas gecentreerd onder deze frequentie. 0 schakelt dit uit.",
+    "spatialSpace": "Ruimteformaat",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Kleine ruimte",
+    "spatialBigHall": "Grote hal",
+    "spatialCathedral": "Kathedraal"
   }
 }

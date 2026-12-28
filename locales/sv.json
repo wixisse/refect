@@ -267,6 +267,20 @@
     "suggestEnable": "Aktivera",
     "suggestNotice": "%{count} profiler föreslagna för den här utgången",
     "suggestView": "Visa",
-    "suggestAction": "Visa föreslagna profiler"
+    "suggestAction": "Visa föreslagna profiler",
+    "spatial": "Rumsligt ljud",
+    "spatialHint": "Bredda stereobilden, mjuka upp hårt panorerade hörlurar eller lägg till lite rum.",
+    "spatialMode": "Läge",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Bred",
+    "spatialRoom": "Rum",
+    "spatialAmount": "Mängd",
+    "spatialBassMono": "Basmono",
+    "spatialBassHint": "Håller basen centrerad under den här frekvensen. 0 stänger av funktionen.",
+    "spatialSpace": "Rumsstorlek",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Litet rum",
+    "spatialBigHall": "Stor sal",
+    "spatialCathedral": "Katedral"
   }
 }

@@ -2,7 +2,7 @@ import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracke
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
 import { AbControl, LevelMeter, OutputMenu } from "./controls";
-import { Button, DropdownMenu, Fader, Knob, VolumeControl } from "ely/ui";
+import { Button, DropdownMenu, Fader, Knob, SegmentedControl, Slider, Switch, VolumeControl } from "ely/ui";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
@@ -10,10 +10,10 @@ import { DotIconButton } from "./icons";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, settled, status, undoEdit } from "./session";
+import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import type { App, Band, Status } from "./session";
+import type { App, Band, SpatialSettings, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
@@ -211,6 +211,52 @@ function BandFader(props: { band: Band; selected: boolean; onSelect: () => void 
   );
 }
 
+const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room"];
+const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
+
+/** Spatial audio row in the main equalizer: one toggle, expanding into mode, space and tone controls. */
+function SpatialBar(props: { status: Status }) {
+  const enabled = computed(() => props.status.spatial.enabled);
+  const mode = computed(() => props.status.spatial.mode);
+  const space = computed(() => props.status.spatial.space);
+  const amount = computed(() => props.status.spatial.amount);
+  const bassCutoff = computed(() => props.status.spatial.bass_cutoff);
+  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom]);
+  const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
+  const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
+  const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));
+  return (
+    <View class="flex-row items-start gap-x-6 border-y border-border py-4">
+      <View class="w-28 shrink-0">
+        <Switch label={copy.spatial} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setSpatial({ enabled: e.value })} />
+      </View>
+      <View class="flex-1 min-w-0 gap-4">
+        {enabled() ? (
+          <>
+            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+              <SegmentedControl label={copy.spatialMode} items={modeItems()} value={modeIndex()} onChange={(e) => setSpatial({ mode: SPATIAL_MODES[e.index] })} />
+              {mode() === "room" && (
+                <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => setSpatial({ space: SPATIAL_SPACES[e.index] })} />
+              )}
+            </View>
+            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+              <View class="w-44">
+                <Slider label={copy.spatialAmount} value={[amount()]} range={{ min: 0, max: 100, step: 5 }} format="{value}%" onChange={(e) => setSpatial({ amount: e.value[0] })} />
+              </View>
+              <View class="w-44">
+                <Slider label={copy.spatialBassMono} value={[bassCutoff()]} range={{ min: 0, max: 300, step: 10 }} format="{value} Hz" onChange={(e) => setSpatial({ bass_cutoff: e.value[0] })} />
+              </View>
+              <Text class="flex-1 min-w-[180px] pt-5 text-xs leading-5 text-muted-foreground">{copy.spatialBassHint}</Text>
+            </View>
+          </>
+        ) : (
+          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.spatialHint}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 function Controls(props: { status: Status; oneRow: boolean; selected: number; onSelect: (index: number) => void }) {
   const bands = () => props.status.preset.bands;
   const band = () => bands()[props.selected - 1];
@@ -348,6 +394,7 @@ export function EqualizerScreen() {
             ) : (
               <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
+                {!plain() && <SpatialBar status={now()} />}
                 {!plain() && (
                   <View class={beside() ? "flex-1 min-h-[216px] flex-row gap-12" : "flex-1 min-h-[200px]"}>
                     <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />

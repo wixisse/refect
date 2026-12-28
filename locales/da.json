@@ -267,6 +267,20 @@
     "suggestEnable": "Aktivér",
     "suggestNotice": "%{count} profiler foreslået til denne udgang",
     "suggestView": "Vis",
-    "suggestAction": "Vis foreslåede profiler"
+    "suggestAction": "Vis foreslåede profiler",
+    "spatial": "Rumlig lyd",
+    "spatialHint": "Udvid stereobilledet, blødgør hårdt panoreret lyd i hovedtelefoner eller tilføj lidt rum.",
+    "spatialMode": "Tilstand",
+    "spatialCrossfeed": "Krydsfødning",
+    "spatialWide": "Bred",
+    "spatialRoom": "Rum",
+    "spatialAmount": "Mængde",
+    "spatialBassMono": "Bas mono",
+    "spatialBassHint": "Holder bassen centreret under denne frekvens. 0 slår det fra.",
+    "spatialSpace": "Rumstørrelse",
+    "spatialStudio": "Studie",
+    "spatialSmallRoom": "Lille rum",
+    "spatialBigHall": "Stor sal",
+    "spatialCathedral": "Katedral"
   }
 }

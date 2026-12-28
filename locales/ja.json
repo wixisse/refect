@@ -267,6 +267,20 @@
     "suggestEnable": "有効にする",
     "suggestNotice": "この出力向けに %{count} 件のプロファイルを提案しています",
     "suggestView": "表示",
-    "suggestAction": "提案されたプロファイルを表示"
+    "suggestAction": "提案されたプロファイルを表示",
+    "spatial": "空間オーディオ",
+    "spatialHint": "ステレオの広がりを広げ、片側に寄ったヘッドホンの音をやわらげたり、少し残響を加えたりします。",
+    "spatialMode": "モード",
+    "spatialCrossfeed": "クロスフィード",
+    "spatialWide": "ワイド",
+    "spatialRoom": "ルーム",
+    "spatialAmount": "量",
+    "spatialBassMono": "低域モノラル",
+    "spatialBassHint": "この周波数より下の低域を中央にまとめます。0 でオフになります。",
+    "spatialSpace": "部屋の広さ",
+    "spatialStudio": "スタジオ",
+    "spatialSmallRoom": "小さな部屋",
+    "spatialBigHall": "大きなホール",
+    "spatialCathedral": "大聖堂"
   }
 }

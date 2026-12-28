@@ -267,6 +267,20 @@
     "suggestEnable": "تفعيل",
     "suggestNotice": "تم اقتراح %{count} من الملفات التعريفية لهذا المخرج",
     "suggestView": "عرض",
-    "suggestAction": "إظهار الملفات التعريفية المقترحة"
+    "suggestAction": "إظهار الملفات التعريفية المقترحة",
+    "spatial": "الصوت المكاني",
+    "spatialHint": "وسّع المسرح الاستيريو، وخفّف حِدّة سماعات الرأس ذات التوزيع الحاد، أو أضف قليلًا من الصدى المكاني.",
+    "spatialMode": "الوضع",
+    "spatialCrossfeed": "التغذية المتقاطعة",
+    "spatialWide": "واسع",
+    "spatialRoom": "غرفة",
+    "spatialAmount": "المقدار",
+    "spatialBassMono": "مونو للباس",
+    "spatialBassHint": "يُبقي صوت الباس في المركز تحت هذا التردد. القيمة 0 تُطفئ هذه الميزة.",
+    "spatialSpace": "حجم الغرفة",
+    "spatialStudio": "الاستوديو",
+    "spatialSmallRoom": "غرفة صغيرة",
+    "spatialBigHall": "قاعة كبيرة",
+    "spatialCathedral": "الكاتدرائية"
   }
 }

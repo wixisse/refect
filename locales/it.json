@@ -267,6 +267,20 @@
     "suggestEnable": "Abilita",
     "suggestNotice": "%{count} profili suggeriti per questa uscita",
     "suggestView": "Visualizza",
-    "suggestAction": "Mostra i profili suggeriti"
+    "suggestAction": "Mostra i profili suggeriti",
+    "spatial": "Audio spaziale",
+    "spatialHint": "Amplia la scena stereo, addolcisce il panning estremo in cuffia o aggiunge un po' di ambiente.",
+    "spatialMode": "Modalità",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Ampio",
+    "spatialRoom": "Stanza",
+    "spatialAmount": "Quantità",
+    "spatialBassMono": "Bassi in mono",
+    "spatialBassHint": "Mantiene i bassi al centro sotto questa frequenza. 0 lo disattiva.",
+    "spatialSpace": "Dimensione ambiente",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Stanza piccola",
+    "spatialBigHall": "Sala grande",
+    "spatialCathedral": "Cattedrale"
   }
 }

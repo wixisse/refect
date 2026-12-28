@@ -267,6 +267,20 @@
     "suggestEnable": "הפעל",
     "suggestNotice": "%{count} פרופילים מוצעים עבור הפלט הזה",
     "suggestView": "הצג",
-    "suggestAction": "הצג פרופילים מוצעים"
+    "suggestAction": "הצג פרופילים מוצעים",
+    "spatial": "שמע מרחבי",
+    "spatialHint": "הרחיבו את הבמה הסטריאופונית, רככו אוזניות ממוקמות בקצה או הוסיפו מעט תחושת חלל.",
+    "spatialMode": "מצב",
+    "spatialCrossfeed": "הזנה צולבת",
+    "spatialWide": "רחב",
+    "spatialRoom": "חלל",
+    "spatialAmount": "כמות",
+    "spatialBassMono": "מונו לבס",
+    "spatialBassHint": "שומר על הבס במרכז מתחת לתדר הזה. 0 מכבה את האפשרות.",
+    "spatialSpace": "גודל החדר",
+    "spatialStudio": "סטודיו",
+    "spatialSmallRoom": "חדר קטן",
+    "spatialBigHall": "אולם גדול",
+    "spatialCathedral": "קתדרלה"
   }
 }

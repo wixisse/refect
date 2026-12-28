@@ -1,7 +1,7 @@
 {
   "name": "Refect Beta",
   "id": "io.github.wixisse.refect.beta",
-  "version": "0.3.0-beta.1",
+  "version": "0.3.1-beta.1",
   "build": 1,
   "singleInstance": true,
   "updater": {

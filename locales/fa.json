@@ -267,6 +267,20 @@
     "suggestEnable": "فعال‌سازی",
     "suggestNotice": "%{count} پروفایل برای این خروجی پیشنهاد شد",
     "suggestView": "نمایش",
-    "suggestAction": "نمایش پروفایل‌های پیشنهادی"
+    "suggestAction": "نمایش پروفایل‌های پیشنهادی",
+    "spatial": "صدای فضایی",
+    "spatialHint": "صحنهٔ استریو را گستردهتر کنید، هدفونهایی با پنِ سخت را ملایمتر کنید یا کمی فضای اتاق اضافه کنید.",
+    "spatialMode": "حالت",
+    "spatialCrossfeed": "کراسفید",
+    "spatialWide": "گسترده",
+    "spatialRoom": "اتاق",
+    "spatialAmount": "میزان",
+    "spatialBassMono": "باس مونو",
+    "spatialBassHint": "باس را زیر این فرکانس در مرکز نگه میدارد. 0 آن را خاموش میکند.",
+    "spatialSpace": "اندازه اتاق",
+    "spatialStudio": "استودیو",
+    "spatialSmallRoom": "اتاق کوچک",
+    "spatialBigHall": "سالن بزرگ",
+    "spatialCathedral": "کلیسای جامع"
   }
 }

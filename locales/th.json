@@ -267,6 +267,20 @@
     "suggestEnable": "เปิดใช้งาน",
     "suggestNotice": "มี %{count} โปรไฟล์ที่แนะนำสำหรับเอาต์พุตนี้",
     "suggestView": "ดู",
-    "suggestAction": "แสดงโปรไฟล์ที่แนะนำ"
+    "suggestAction": "แสดงโปรไฟล์ที่แนะนำ",
+    "spatial": "เสียงเชิงพื้นที่",
+    "spatialHint": "ขยายเวทีเสียงสเตอริโอ ทำให้เสียงที่แพนสุดขอบในหูฟังนุ่มขึ้น หรือเพิ่มความมีมิติเล็กน้อย",
+    "spatialMode": "โหมด",
+    "spatialCrossfeed": "ครอสฟีด",
+    "spatialWide": "กว้าง",
+    "spatialRoom": "ห้อง",
+    "spatialAmount": "ปริมาณ",
+    "spatialBassMono": "เบสโมโน",
+    "spatialBassHint": "รักษาเสียงเบสให้อยู่ตรงกลางต่ำกว่าความถี่นี้ 0 เพื่อปิดการทำงาน",
+    "spatialSpace": "ขนาดห้อง",
+    "spatialStudio": "สตูดิโอ",
+    "spatialSmallRoom": "ห้องเล็ก",
+    "spatialBigHall": "ห้องโถงใหญ่",
+    "spatialCathedral": "มหาวิหาร"
   }
 }

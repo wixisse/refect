@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "install.sh"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -25,10 +26,8 @@ jobs:
         with:
           source: ./docs
           destination: ./_site
-      - name: Include the installers on the site
-        run: |
-          sudo install -m 755 install.sh _site/install.sh
-          sudo install -m 644 install.ps1 _site/install.ps1
+      - name: Include the Unix installer on the site
+        run: sudo install -m 755 install.sh _site/install.sh
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./_site

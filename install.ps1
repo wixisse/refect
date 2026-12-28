@@ -59,6 +59,10 @@
         } catch {
             $Arch = [string]$env:PROCESSOR_ARCHITECTURE
         }
+        # A 32-bit PowerShell process on 64-bit Windows reports x86; use the native architecture.
+        if ($Arch -match '^(x86|i[3-6]86)$' -and $env:PROCESSOR_ARCHITEW6432) {
+            $Arch = [string]$env:PROCESSOR_ARCHITEW6432
+        }
         switch ($Arch.ToUpperInvariant()) {
             'X64'   { $Platform = 'windows-x86_64' }
             'AMD64' { $Platform = 'windows-x86_64' }

@@ -6,9 +6,9 @@ import { css } from "./look";
 import { rate, refused } from "./session";
 import type { Status } from "./session";
 
-function Row(row: { label: string; value: string; detail?: string; warning?: boolean }) {
+function Row(row: { label: string; value: string; detail?: string; warning?: boolean; first?: boolean }) {
   return (
-    <View class="flex-row items-start gap-6 border-t border-border py-4">
+    <View class={`flex-row items-start gap-6 ${row.first ? "" : "border-t border-border"} py-4`}>
       <Text class="w-24 shrink-0 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground pt-0.5">{row.label}</Text>
       <View class="flex-1 gap-1">
         <Text class={row.warning ? "text-sm font-semibold text-destructive" : "text-sm font-semibold text-foreground"}>{row.value}</Text>
@@ -76,7 +76,7 @@ export function Checkup(props: { status: Status; onBack: () => void; onSettings:
           )}
 
           <View class="rounded-md border border-border bg-card px-6 py-2">
-            <Row label={copy.setupEngine} value={engineLabel()} warning={props.status.engine !== "running"} />
+            <Row first label={copy.setupEngine} value={engineLabel()} warning={props.status.engine !== "running"} />
             <Row label={copy.setupOutput} value={props.status.output_label || copy.outputsEmpty} detail={props.status.outputs.length === 0 ? copy.setupOutputsNone : props.status.auto_output ? copy.setupOutputAuto : copy.setupOutputManual} warning={props.status.outputs.length === 0} />
             <Row label={copy.setupPreset} value={props.status.preset.name} detail={`${copy.setupPreset} ${props.status.preset.preamp >= 0 ? "+" : ""}${props.status.preset.preamp.toFixed(1)} dB${presetDetail() ? ` · ${presetDetail()}` : ""}`} />
             <Row label={copy.setupApps} value={apps()} detail={platform.os === "linux" ? copy.setupLinuxHint : platform.os === "windows" ? copy.setupWindowsHint : platform.os === "macos" ? copy.setupMacHint : ""} />

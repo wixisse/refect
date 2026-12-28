@@ -23,6 +23,7 @@ jobs:
           - { runner: ubuntu-24.04, target: linux }
           - { runner: ubuntu-24.04-arm, target: linux }
           - { runner: windows-latest, target: windows }
+          - { runner: windows-11-arm, target: windows }
           - { runner: macos-15, target: macos, sign: "--sign -" }
           - { runner: macos-15-intel, target: macos, sign: "--sign -" }
     defaults:
@@ -36,7 +37,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libpipewire-0.3-dev pkg-config libgtk-4-dev libxkbcommon-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libpipewire-0.3-dev pkg-config libgtk-4-dev libxkbcommon-dev squashfs-tools
+      - name: Install appimagetool
+        if: runner.os == 'Linux'
+        run: |
+          arch="$(uname -m)"
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${arch}.AppImage"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "NSH_APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
       - name: Install NSH
         if: runner.os != 'Windows'
         run: |
@@ -48,12 +57,44 @@ jobs:
         run: |
           irm https://nsh.dev/install.ps1 | iex
           "$env:LOCALAPPDATA\nsh\bin" >> $env:GITHUB_PATH
-      - name: Package
+      - name: Package app
+        if: runner.os != 'Linux'
         run: nsh package --target ${{ matrix.target }} ${{ matrix.sign }} .
+      - name: Package for Linux with AppImage
+        if: runner.os == 'Linux'
+        run: |
+          nsh package --target linux --format appimage .
+          version="$(jq -r .version nsh.json)"
+          arch="$(uname -m)"
+          appimage="$(find .nsh/out -maxdepth 1 -name 'Refect-*.AppImage' | head -n 1)"
+          if [ -z "$appimage" ]; then
+            echo "AppImage was not produced" >&2
+            ls -la .nsh/out >&2
+            exit 1
+          fi
+          mv "$appimage" ".nsh/out/Refect-${version}-linux-${arch}.AppImage"
+      - name: Build DMG for macOS
+        if: runner.os == 'macOS'
+        run: |
+          version="$(jq -r .version nsh.json)"
+          case "$(uname -m)" in
+            arm64) arch=aarch64 ;;
+            *) arch=x86_64 ;;
+          esac
+          if [ ! -d .nsh/out/Refect.app ]; then
+            echo "Refect.app was not produced" >&2
+            ls -la .nsh/out >&2
+            exit 1
+          fi
+          rm -rf .nsh/dmg
+          mkdir -p .nsh/dmg
+          cp -R .nsh/out/Refect.app .nsh/dmg/
+          ln -s /Applications .nsh/dmg/Applications
+          hdiutil create -volname "Refect ${version}" -srcfolder .nsh/dmg -ov -format UDZO ".nsh/out/Refect-${version}-macos-${arch}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: package-${{ matrix.runner }}
-          path: .nsh/out/Refect-*-*-*
+          path: .nsh/out/Refect-*-*-*.*
           if-no-files-found: error
           retention-days: 1
 
@@ -76,8 +117,13 @@ jobs:
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
       - name: Write the update manifest
-        run: nsh update-manifest --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" --out dist dist/*
+        run: nsh update-manifest --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" --out dist dist/*.tar.gz dist/*.zip
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+          fi

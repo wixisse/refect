@@ -392,14 +392,25 @@ install_from_release() {
     *[!0-9A-Za-z._-]*) die "The release manifest has an invalid version: $version" ;;
   esac
 
-  entry=$(printf '%s\n' "$compact" | awk -v k="\"$PLATFORM\":" '{
-    i = index($0, k)
-    if (!i) exit 1
-    rest = substr($0, i + length(k))
-    j = index(rest, "}")
-    if (!j) exit 1
-    print substr(rest, 1, j - 1)
-  }') || entry=""
+  entry=""
+  alt_platform=""
+  case "$PLATFORM" in
+    *-aarch64) alt_platform="${PLATFORM%-aarch64}-arm64" ;;
+  esac
+  for manifest_platform in "$PLATFORM" $alt_platform; do
+    entry=$(printf '%s\n' "$compact" | awk -v k="\"${manifest_platform}\":" '{
+      i = index($0, k)
+      if (!i) exit 1
+      rest = substr($0, i + length(k))
+      j = index(rest, "}")
+      if (!j) exit 1
+      print substr(rest, 1, j - 1)
+    }') || entry=""
+    if [ -n "$entry" ]; then
+      PLATFORM="$manifest_platform"
+      break
+    fi
+  done
   url=$(printf '%s\n' "$entry" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
   sha=$(printf '%s\n' "$entry" | sed -n 's/.*"sha256":"\([^"]*\)".*/\1/p' | head -n 1)
   [ -n "$url" ] || die "Release $version has no build for $PLATFORM."

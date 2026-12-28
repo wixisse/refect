@@ -86,10 +86,14 @@
 
             $Entry = Get-PlatformEntry $Manifest.platforms $Platform
             if (-not $Entry -and $Platform -eq 'windows-aarch64') {
-                # No native Windows ARM64 build is published yet; x64 runs under Windows emulation.
+                # The manifest may spell the ARM64 key either way.
+                $Entry = Get-PlatformEntry $Manifest.platforms 'windows-arm64'
+            }
+            if (-not $Entry -and $Platform -eq 'windows-aarch64') {
+                # Older releases have no native Windows ARM64 build; x64 runs under Windows emulation.
                 $Platform = 'windows-x86_64'
                 $Entry = Get-PlatformEntry $Manifest.platforms $Platform
-                if ($Entry) { Write-Host 'Note: no native Windows ARM64 build is published; installing the x64 build (runs under emulation).' }
+                if ($Entry) { Write-Host 'Note: this release has no native Windows ARM64 build; installing the x64 build (runs under emulation).' }
             }
             if (-not $Entry) { throw "Release $ReleaseVersion has no build for $Platform." }
             $Url = [string]$Entry.url

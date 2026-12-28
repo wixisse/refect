@@ -9,7 +9,7 @@ title: Command line
 
 Run `refect-cli --help` for the built-in summary.
 
-This CLI reference is also available in the [Refect documentation website](index.html). For preset schemas and examples, see [JSON and preset files](JSON.html) and the [preset guide](PRESETS.html).
+This CLI reference is also available in the [Refect documentation website](index.html). For preset schemas and examples, see [JSON and preset files](JSON.html) and the [preset guide](PRESETS.html). If you want an AI assistant to use these commands, install the [AI skill](AI.html).
 
 ## Transport
 

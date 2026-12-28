@@ -161,6 +161,7 @@ The website is **[wixisse.github.io/refect](https://wixisse.github.io/refect/)**
 - [Architecture](https://wixisse.github.io/refect/ARCHITECTURE.html) — UI, audio backends, state, control channel and preset storage
 - [Themes](https://wixisse.github.io/refect/THEMES.html) — color schemes, typography, themes and appearance synchronization
 - [CLI](https://wixisse.github.io/refect/CLI.html) — live control, offline preset commands, JSON output and file paths
+- [AI skill](https://wixisse.github.io/refect/AI.html) — install the agent skill for OpenCode, Claude Code and other AI assistants
 - [NSH gallery](https://nsh.dev/gallery) and [ELY NSH Shadcn gallery](https://elynsh-shadcn.elydora.com/gallery/) — the component galleries this interface builds on
 - The markdown sources live in [docs/](docs/), with screenshots in [docs/images](docs/images/)
 

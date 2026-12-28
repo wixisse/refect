@@ -500,7 +500,7 @@ html[data-theme="ink"] .ticker-group i { background: #121214; }
 .tok-cmd { color: #ff9f0a; }
 .tok-k { color: #ffd18a; }
 .terminal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 11px 18px; border-top: 1px solid rgba(242, 240, 235, 0.14); font-size: 11.5px; color: rgba(242, 240, 235, 0.55); }
-.docs-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.docs-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 .docs-links a { display: flex; flex-direction: column; gap: 3px; padding: 12px 13px; border: 1px solid rgba(242, 240, 235, 0.16); border-radius: 5px; background: rgba(242, 240, 235, 0.035); text-decoration: none; transition: border-color 0.18s, transform 0.2s var(--ease), background-color 0.18s; }
 .docs-links a:hover { border-color: var(--amber); transform: translateY(-2px); background: rgba(255, 159, 10, 0.06); }
 .docs-links .doto { font-family: var(--font-doto); font-weight: 900; font-size: 20px; line-height: 1.05; color: #f2f0eb; white-space: nowrap; }
@@ -568,7 +568,6 @@ html[data-theme="ink"] .ticker-group i { background: #121214; }
   .install { grid-template-columns: minmax(0, 1fr); padding-left: 24px; padding-right: 24px; }
   .install-copy, .install-terminal { grid-column: 1; }
   .install-copy h2 { font-size: clamp(42px, 7.4vw, 58px); }
-  .docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
   .hero-inner { padding: 26px 18px 18px; }
@@ -607,6 +606,7 @@ html[data-theme="ink"] .ticker-group i { background: #121214; }
   .copy-button { padding: 5px 7px; font-size: 10.5px; }
   .docs-links { gap: 8px; }
   .docs-links a { padding: 10px 11px; }
+  .docs-links .doto { font-size: clamp(16px, 4.8vw, 18px); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
   .footer-top { padding: 0 18px 34px; gap: 28px; }
   .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
   .footer-bottom { padding: 16px 18px 0; }
@@ -616,6 +616,11 @@ html[data-theme="ink"] .ticker-group i { background: #121214; }
   .opra-stat { text-align: left; }
   .ticker-group { gap: 16px; padding-right: 16px; }
   .lightbox { padding: 12px; }
+}
+
+@media (max-width: 360px) {
+  .docs-links { grid-template-columns: minmax(0, 1fr); }
+  .docs-links .doto { font-size: 19px; }
 }
 
 @media (max-width: 480px) {

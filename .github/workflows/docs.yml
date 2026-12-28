@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/**"
       - "install.sh"
+      - "skills/refect/SKILL.md"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -26,8 +27,10 @@ jobs:
         with:
           source: ./docs
           destination: ./_site
-      - name: Include the Unix installer on the site
-        run: sudo install -m 755 install.sh _site/install.sh
+      - name: Include the Unix installer and AI skill on the site
+        run: |
+          sudo install -m 755 install.sh _site/install.sh
+          sudo install -Dm644 skills/refect/SKILL.md _site/skills/refect/SKILL.md
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./_site

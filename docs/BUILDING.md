@@ -33,7 +33,7 @@ Pin a release by appending `sh -s -- --version 0.2.0` on Linux or macOS, or by s
 - **macOS** installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications` (or `REFECT_APP_DIR`).
 - **Windows** installs into `%LOCALAPPDATA%\Programs\Refect` (or `REFECT_INSTALL_DIR`) and adds a Start menu shortcut. Quit Refect from the tray before updating; a forced exit can leave the default output muted.
 
-`refect-cli` is not bundled in release archives; build it from source with `cargo build --release -p refect-cli`.
+`refect-cli` is not bundled in release archives; build it from source with `cargo build --release -p refect-cli`. To let an AI assistant drive Refect, install the [AI skill](AI.html).
 
 ## Build from source
 
@@ -67,7 +67,7 @@ cargo build --release -p refect-cli
 cargo test -p refect-core -p refect-dsp -p refect-audio -p refect-cli -p refect-native
 ```
 
-On Linux, `./install.sh` in a checkout packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the agent skill (`BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` apply). On macOS, use the release installer above or package manually with `nsh package --target macos .`.
+On Linux, `./install.sh` in a checkout packages the app into `~/.local/share/refect/app`, places `refect` and `refect-cli` in `~/.local/bin`, and installs icons, the desktop launcher, and the [agent skill](AI.html) into `$XDG_CONFIG_HOME/opencode/skills/refect/SKILL.md` (`BIN_DIR`, `XDG_DATA_HOME`, and `XDG_CONFIG_HOME` apply). On macOS, use the release installer above or package manually with `nsh package --target macos .`.
 
 Closing the window keeps the equalizer active in the tray. Launching Refect again reopens the existing window on Windows and Linux (including desktops without a tray); on macOS the second process exits.
 

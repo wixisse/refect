@@ -22,8 +22,8 @@ jobs:
         include:
           - { runner: ubuntu-24.04, target: linux }
           - { runner: ubuntu-24.04-arm, target: linux }
-          - { runner: windows-latest, target: windows }
-          - { runner: windows-11-arm, target: windows }
+          - { runner: windows-latest, target: windows, win_arch: x86_64 }
+          - { runner: windows-11-arm, target: windows, win_arch: aarch64 }
           - { runner: macos-15, target: macos, sign: "--sign -" }
           - { runner: macos-15-intel, target: macos, sign: "--sign -" }
     defaults:
@@ -57,9 +57,29 @@ jobs:
         run: |
           irm https://nsh.dev/install.ps1 | iex
           "$env:LOCALAPPDATA\nsh\bin" >> $env:GITHUB_PATH
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x86.exe' -OutFile $installer -UseBasicParsing
+          Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          $iscc = Get-ChildItem -Path $env:ProgramFiles, ${env:ProgramFiles(x86)} -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe was not found after installing Inno Setup.' }
+          "ISCC=$($iscc.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Package app
         if: runner.os != 'Linux'
         run: nsh package --target ${{ matrix.target }} ${{ matrix.sign }} .
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WIN_ARCH: ${{ matrix.win_arch }}
+        run: |
+          $version = (Get-Content nsh.json -Raw | ConvertFrom-Json).version
+          $root = (Get-Location).Path
+          & $env:ISCC "/DAppVersion=$version" "/DAppArch=$env:WIN_ARCH" "/DSourceDir=$root\.nsh\out\Refect" "/DOutputDir=$root\.nsh\out" "$root\packaging\windows\Refect.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package for Linux with AppImage
         if: runner.os == 'Linux'
         run: |

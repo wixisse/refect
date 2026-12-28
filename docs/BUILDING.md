@@ -21,17 +21,19 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 ```
 
-**Windows** (10/11 x64, PowerShell 5.1 or newer):
+**Windows** (10/11 x64 or ARM64, PowerShell 5.1 or newer):
 
 ```powershell
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-Pin a release by appending `sh -s -- --version 0.2.0` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.2.0'` before the Windows command.
+Pin a release by appending `sh -s -- --version 0.2.1` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.2.1'` before the Windows command.
 
 - **Linux** installs the app under `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and adds the icon, metainfo and desktop launcher. `BIN_DIR`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override the defaults. PipeWire, `pipewire-pulse`, `pactl` and GTK 4 are required at runtime.
 - **macOS** installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications` (or `REFECT_APP_DIR`).
 - **Windows** installs into `%LOCALAPPDATA%\Programs\Refect` (or `REFECT_INSTALL_DIR`) and adds a Start menu shortcut. Quit Refect from the tray before updating; a forced exit can leave the default output muted.
+
+Release assets include `tar.gz` and AppImage files for Linux (x86_64 and aarch64), `.zip` archives with `Refect.exe` for Windows (x86_64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 
 `refect-cli` is not bundled in release archives; build it from source with `cargo build --release -p refect-cli`. To let an AI assistant drive Refect, install the [AI skill](AI.html).
 

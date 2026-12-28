@@ -13,18 +13,18 @@ In-app updates are supported on Windows, macOS, and Linux. The manifest has no s
 
 ## Supported packages
 
-Releases ship native packages for Linux (x86_64 and arm64 `.tar.gz`), macOS (x86_64 and arm64), and Windows (x86_64 `.zip`). `refect-cli` is not bundled in release archives and must be built with Cargo.
+Releases ship native packages for Linux (x86_64 and aarch64 `.tar.gz` and AppImage), Windows (x86_64 and ARM64 `.zip` containing `Refect.exe`), and macOS (Apple Silicon and Intel `.tar.gz` and DMG). `refect-cli` is not bundled in release archives and must be built with Cargo.
 
 ## Publishing a release
 
 Ensure the version in `nsh.json` matches `Cargo.toml`, then push a `v<version>` tag:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
-The release workflow fails if the tag does not match `nsh.json`. It packages Linux (x86_64, arm64), Windows (x86_64), and macOS (x86_64, arm64), writes `latest.json`, and creates the GitHub Release.
+The release workflow fails if the tag does not match `nsh.json`. It packages Linux (x86_64 and aarch64 `.tar.gz` plus AppImage), Windows (x86_64 and ARM64 `.zip`), and macOS (Apple Silicon and Intel `.tar.gz` plus DMG), writes `latest.json`, and creates the GitHub Release.
 
 ## Recovery
 

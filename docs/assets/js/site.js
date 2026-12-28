@@ -939,10 +939,10 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.2.0</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.2.1</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
-      note: '<span>Linux x86_64 / arm64</span><span>SHA-256 verified · no sudo</span>'
+      note: '<span>Linux x86_64 / arm64 · tar.gz + AppImage</span><span>SHA-256 verified · no sudo</span>'
     },
     macos: {
       code: [
@@ -950,22 +950,22 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.2.0</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.2.1</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
-      note: '<span>macOS 14.4+ · installs Refect.app</span><span>SHA-256 verified · no sudo</span>'
+      note: '<span>macOS 14.4+ · Intel / Apple Silicon · tar.gz + DMG</span><span>SHA-256 verified · no sudo</span>'
     },
     windows: {
       code: [
-        '<span class="tok-c"># Windows 10 / 11 x64 — PowerShell 5.1 or newer</span>',
+        '<span class="tok-c"># Windows 10 / 11 · x64 or ARM64 — PowerShell 5.1 or newer</span>',
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.2.0\'',
+        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.2.1\'',
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>'
       ].join('\n'),
       raw: 'irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex',
-      note: '<span>Windows 10 / 11 x64</span><span>SHA-256 verified · no admin</span>'
+      note: '<span>Windows 10 / 11 · x64 + ARM64</span><span>SHA-256 verified · no admin</span>'
     }
   };
   const terminalCode = $('#terminal-body code'), terminalNote = $('#terminal-foot');

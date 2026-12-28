@@ -4,6 +4,7 @@ pub mod catalog;
 pub mod commands;
 mod folder;
 pub mod session;
+mod suggest;
 
 use nsh_core::element::blocking;
 use nsh_core::prelude::*;

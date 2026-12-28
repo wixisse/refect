@@ -127,7 +127,7 @@ fn relocate(snapshot: &mut Snapshot, output: Option<String>) {
 
 /// What kind of listening a device is mainly for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DeviceRole {
+pub(crate) enum DeviceRole {
     /// Headphones, headsets, earbuds and Bluetooth headsets.
     Personal,
     /// USB audio interfaces, DACs and Bluetooth speakers or headphones with no clearer hint.
@@ -146,7 +146,7 @@ fn device_text(output: &OutputDevice) -> String {
 
 /// Classifies an output from the system hints first, then its names. A dock's video port and a
 /// speaker re-enumerating on resume must not look like a fresh pair of headphones.
-fn device_role(output: &OutputDevice) -> DeviceRole {
+pub(crate) fn device_role(output: &OutputDevice) -> DeviceRole {
     let text = device_text(output);
     let form = output.form_factor.trim().to_ascii_lowercase();
     let icon = output.icon.trim().to_ascii_lowercase();
@@ -182,6 +182,17 @@ fn device_role(output: &OutputDevice) -> DeviceRole {
 }
 
 /// Prefers a hinted headset over a guessed one when several arrive at once.
+/// A stable category for suggestions and surfaces that should not know internal switching roles.
+pub(crate) fn output_category(output: &OutputDevice) -> &'static str {
+    match device_role(output) {
+        DeviceRole::Personal => "headphones",
+        DeviceRole::Internal => "speaker",
+        DeviceRole::Display => "display",
+        DeviceRole::External => "external",
+        DeviceRole::Unknown => "unknown",
+    }
+}
+
 fn device_score(output: &OutputDevice) -> u8 {
     let text = device_text(output);
     let form = output.form_factor.trim().to_ascii_lowercase();

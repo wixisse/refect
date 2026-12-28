@@ -23,6 +23,7 @@ actual.set({
   auto_preamp: false,
   autoload: { a: "Late Night", b: "Desk Speakers" },
   linked: true,
+  suggestions: true,
   output: "a",
   output_label: "Studio Monitors",
   look: { theme: "light", theme_pack: "vercel", accent: "amber", font: "sans", text_size: "default", user_scale: 1, corner: "default", app_style: "default", show_grid: true, show_preamp: true, fill_curve: true, show_spectrum: true, viz: "bars", sidebar_animation: true, sidebar_pinned: true, language: "system" },

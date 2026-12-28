@@ -201,6 +201,7 @@ pub fn status(s: &Session) -> Value {
         "autoload": settings.autoload,
         "linked": state.is_linked(&selected),
         "auto_output": settings.auto_output,
+        "suggestions": settings.suggestions,
         "look": look(settings),
         "preset_list": {
             "filter": settings.preset_filter,
@@ -508,6 +509,22 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
             let members = find_app(s, command)?;
             s.set_app_volume(&members, volume.clamp(0.0, 1.0) as f32)
         }
+        "suggestions" => {
+            let on = on.unwrap_or(!s.state.settings().suggestions);
+            s.state.change_settings(|settings| settings.suggestions = on)
+        }
+        "suggest-dismiss" => {
+            let id = text("id");
+            if id.is_empty() {
+                return Err("suggestion id is required".into());
+            }
+            let dir = refect_core::paths::config_dir()?;
+            refect_core::suggest::dismiss(&dir, id)
+        }
+        "suggestions-reset" => {
+            let dir = refect_core::paths::config_dir()?;
+            refect_core::suggest::clear_dismissed(&dir)
+        }
         other => Err(format!("unknown command \"{other}\"")),
     }
 }
@@ -518,6 +535,7 @@ pub fn answer(s: &mut Session, command: &Value) -> Value {
         "appearance" => Ok(s.appearance()),
         "status" => Ok(status(s)),
         "catalog" => Ok(catalog(s)),
+        "suggest" => crate::suggest::suggest(s),
         "preview" => preview(s, command),
         name => {
             let done = change(s, name, command);

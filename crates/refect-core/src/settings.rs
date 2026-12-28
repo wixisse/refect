@@ -89,6 +89,8 @@ pub struct Settings {
     pub sidebar_animation: bool,
     /// UI language: "system" follows the desktop, otherwise a locale tag such as "en", "fr" or "es".
     pub language: String,
+    /// Whether Refect suggests presets and settings for the current output.
+    pub suggestions: bool,
 }
 
 impl Default for Settings {
@@ -118,6 +120,7 @@ impl Default for Settings {
             sidebar_pinned: true,
             sidebar_animation: true,
             language: "system".into(),
+            suggestions: true,
         }
     }
 }
@@ -155,6 +158,7 @@ impl Settings {
             preset_compact: self.preset_compact,
             installed: std::mem::take(&mut self.installed),
             sidebar_pinned: self.sidebar_pinned,
+            suggestions: self.suggestions,
             ..Settings::default()
         };
     }

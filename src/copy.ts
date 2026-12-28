@@ -252,6 +252,23 @@ export const copy = {
   get languageEnglish() { return t("copy.languageEnglish"); },
   get languageFrench() { return t("copy.languageFrench"); },
   get languageSpanish() { return t("copy.languageSpanish"); },
+  get suggestions() { return t("copy.suggestions"); },
+  get suggestToggle() { return t("copy.suggestToggle"); },
+  get suggestHint() { return t("copy.suggestHint"); },
+  get suggestReset() { return t("copy.suggestReset"); },
+  get suggestedTitle() { return t("copy.suggestedTitle"); },
+  get suggestReasonMatches() { return t("copy.suggestReasonMatches"); },
+  get suggestReasonTaste() { return t("copy.suggestReasonTaste"); },
+  get suggestAutoPreampDetail() { return t("copy.suggestAutoPreampDetail"); },
+  get suggestUse() { return t("copy.suggestUse"); },
+  get suggestInstallUse() { return t("copy.suggestInstallUse"); },
+  get suggestAlways() { return t("copy.suggestAlways"); },
+  suggestAlwaysLabel: (output: string) => t("copy.suggestAlwaysLabel", { output }),
+  get suggestDismiss() { return t("copy.suggestDismiss"); },
+  get suggestEnable() { return t("copy.suggestEnable"); },
+  suggestNotice: (count: number) => t("copy.suggestNotice", { count }),
+  get suggestView() { return t("copy.suggestView"); },
+  get suggestAction() { return t("copy.suggestAction"); },
 };
 
 /** Filter types in the order the kind index `Equalizer.response` takes, with the names commands take. */

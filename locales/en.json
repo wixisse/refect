@@ -250,6 +250,23 @@
     "languageSystem": "System",
     "languageEnglish": "English",
     "languageFrench": "Français",
-    "languageSpanish": "Español"
+    "languageSpanish": "Español",
+    "suggestions": "Suggestions",
+    "suggestToggle": "Suggest presets and settings",
+    "suggestHint": "Suggests profiles that match the current output and your saved presets or edits. Everything is worked out on this device.",
+    "suggestReset": "Show dismissed suggestions again",
+    "suggestedTitle": "Suggested for this output",
+    "suggestReasonMatches": "Matches your output",
+    "suggestReasonTaste": "Closer to your saved profiles",
+    "suggestAutoPreampDetail": "Caps the preamp so peaks never clip.",
+    "suggestUse": "Use",
+    "suggestInstallUse": "Install & use",
+    "suggestAlways": "Always",
+    "suggestAlwaysLabel": "Always use for %{output}",
+    "suggestDismiss": "Dismiss",
+    "suggestEnable": "Enable",
+    "suggestNotice": "%{count} profiles suggested for this output",
+    "suggestView": "View",
+    "suggestAction": "Show suggested profiles"
   }
 }

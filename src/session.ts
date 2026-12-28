@@ -116,6 +116,8 @@ export interface Status {
   autoload: Record<string, string>;
   /** Whether the output in use opens the preset that is open now. */
   linked: boolean;
+  /** Whether preset and setting suggestions are enabled. */
+  suggestions: boolean;
   /** The name of the output in use; empty before one is found. */
   output: string;
   output_label: string;
@@ -495,6 +497,14 @@ export function setAutoOutput(on: boolean) {
     next: (change) => [{ cmd: "auto-output", ...change }, null],
   };
   send("auto-output", plan, { on });
+}
+
+export function setSuggestions(on: boolean) {
+  const plan: Plan<{ on: boolean }> = {
+    show: (s, change) => ({ ...s, suggestions: change.on }),
+    next: (change) => [{ cmd: "suggestions", ...change }, null],
+  };
+  send("suggestions", plan, { on });
 }
 
 export const linkKey = (output: string) => `autoload-${output}`;

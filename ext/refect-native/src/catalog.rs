@@ -133,6 +133,24 @@ fn profiles() -> MutexGuard<'static, Option<Arc<Vec<Profile>>>> {
     PROFILES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The loaded catalog, or the cached index from disk; never fetches over the network.
+pub(crate) fn profiles_or_cache() -> Arc<Vec<Profile>> {
+    let mut known = profiles();
+    if let Some(profiles) = known.as_ref() {
+        return profiles.clone();
+    }
+    let cached = Source::online()
+        .ok()
+        .and_then(|source| std::fs::read_to_string(source.cache).ok())
+        .and_then(|text| read_index(&text).ok())
+        .map(|index| Arc::new(index.entries));
+    if let Some(profiles) = cached {
+        *known = Some(profiles.clone());
+        return profiles;
+    }
+    Arc::new(Vec::new())
+}
+
 fn install(id: &str) -> Result<String, String> {
     let known = profiles().clone().ok_or("the catalog has not loaded")?;
     let profile = known.iter().find(|profile| profile.id == id).ok_or_else(|| format!("no catalog preset with id {id}"))?;

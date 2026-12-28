@@ -4,6 +4,7 @@ This branch is the next beta line of Refect (`0.3.0-beta.1`). It installs beside
 
 ## What is new in beta.1
 
+- **Suggested for this output** — the Library suggests profiles that match the connected headphones or audio device by name, and profiles that are close to the listener's saved presets and edits. Matches can be installed or opened in one step, kept for that output, or dismissed. A small hint in the profile list also offers to turn on auto preamp when the current curve would peak above 0 dB. Everything is computed locally; turn suggestions off or restore dismissed ones under Settings → Suggestions.
 - **Setup check** — a plain-language diagnostic page for engine state, output, preset, apps, theme, sample rate and platform-specific setup hints, including an Omarchy theme fix hint. Open it from the command palette.
 - **Language support** — translations ship in `locales/`: English, French and Spanish. The app follows the desktop's preferred languages by default; pick **System**, **English**, **Français** or **Español** under Settings → Appearance → Language.
 - **Omarchy inline-comment support** — theme files such as Rose Meridian with trailing comments on each color now load correctly.

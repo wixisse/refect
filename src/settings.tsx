@@ -7,9 +7,10 @@ import { copy } from "./copy";
 import { DotButton, DotIconButton } from "./icons";
 import { css } from "./look";
 import { Search } from "./search";
-import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook } from "./session";
+import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook, setSuggestions } from "./session";
 import type { Look, Status } from "./session";
 import { narrow } from "./slide";
+import { resetDismissedSuggestions } from "./suggestions";
 import { check, download, openRelease, restart, step, update, updateError } from "./updates";
 import { aboutAsked } from "./window";
 
@@ -216,6 +217,20 @@ async function openFolder() {
   }
 }
 
+function SuggestionSettings(props: { status: Status }) {
+  return (
+    <Section title={copy.suggestions}>
+      <View class="gap-5">
+        <Toggle label={copy.suggestToggle} on={props.status.suggestions} onChange={setSuggestions} />
+        <Text class="max-w-[640px] text-sm leading-6 text-muted-foreground">{copy.suggestHint}</Text>
+      </View>
+      <View class="flex-row flex-wrap items-center gap-3 border-t border-border pt-5">
+        <Button label={copy.suggestReset} variant="outline" size="small" onPress={() => void resetDismissedSuggestions()} />
+      </View>
+    </Section>
+  );
+}
+
 /** The one thing to do about updates now. */
 function UpdateButton() {
   if (step() === "ready") return <Button label={copy.updateRestart} variant="primary" size="small" onPress={restart} />;
@@ -271,6 +286,7 @@ export function Settings(props: { status: Status; onBack: () => void }) {
             </View>
           </Section>
           <PresetSettings status={props.status} />
+          <SuggestionSettings status={props.status} />
           <View ref={(view) => (about = view)}>
             <Section title={copy.about}>
               <Updates />

@@ -12,4 +12,5 @@ pub mod paths;
 pub mod presets;
 pub mod settings;
 pub mod state;
+pub mod suggest;
 pub mod themes;

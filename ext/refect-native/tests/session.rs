@@ -58,7 +58,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
         keys(&status),
         [
             "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bypass", "creating", "engine", "error", "library", "linked",
-            "look", "output", "output_label", "outputs", "preset", "preset_list", "underruns"
+            "look", "output", "output_label", "outputs", "preset", "preset_list", "suggestions", "underruns"
         ]
     );
     assert_eq!(keys(&status["preset"]), ["bands", "current", "group", "modified", "name", "opened", "preamp"]);
@@ -519,6 +519,31 @@ fn a_link_to_flat_prefers_the_users_preset_with_the_same_letter_case() {
     ask(&mut s, link("flat"));
     assert_eq!(ask(&mut s, link("flat"))["autoload"]["usb"], "flat");
     assert_eq!(ask(&mut s, link("Flat"))["autoload"]["usb"], "Flat");
+}
+
+#[test]
+fn suggestions_match_a_headphone_output_and_ignore_speakers() {
+    let (_folder, mut s) = session("suggest-device");
+    s.state.note_output("phones");
+    let device = |label: &str, form_factor: &str, icon: &str| OutputDevice {
+        name: "phones".into(),
+        label: label.into(),
+        detail: label.into(),
+        running: true,
+        form_factor: form_factor.into(),
+        icon: icon.into(),
+    };
+    s.snapshot.outputs = vec![device("Sony WH-1000XM5", "headphones", "audio-headphones")];
+    let data = ask(&mut s, json!({"cmd": "suggest"}));
+    assert_eq!(data["enabled"], true);
+    assert_eq!(data["output"]["category"], "headphones");
+    let items = data["items"].as_array().unwrap();
+    assert!(items.iter().any(|item| item["kind"] == "device" && item["name"] == "Sony WH-1000XM5"), "{data}");
+
+    s.snapshot.outputs = vec![device("Built-in Speaker", "speaker", "audio-speakers")];
+    let data = ask(&mut s, json!({"cmd": "suggest"}));
+    assert_eq!(data["output"]["category"], "speaker");
+    assert!(data["items"].as_array().unwrap().is_empty());
 }
 
 #[test]

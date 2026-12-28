@@ -2,12 +2,14 @@ import { computed, List, signal, Text, untracked, View } from "nsh";
 import { Button } from "ely/ui";
 import { Catalog, Session } from "refect-native";
 import { copy } from "./copy";
-import { DotButton, DotIcon } from "./icons";
+import { DotButton, DotIcon, DotIconButton } from "./icons";
 import { css } from "./look";
 import { DottedLoader } from "./pixel";
 import { Search } from "./search";
 import { clear, command, download, message, reject } from "./session";
 import type { Listed, Status } from "./session";
+import { dismissSuggestion, refreshSuggestions, suggestionBusy, suggestionData, suggestionError, useSuggestion } from "./suggestions";
+import type { Suggestion } from "./suggestions";
 
 const CATALOG = "catalog";
 const PAGE = 100;
@@ -56,6 +58,7 @@ async function load() {
     const warning = await Catalog.load();
     if (warning) reject(CATALOG, warning);
     loads.set(untracked(loads) + 1);
+    void refreshSuggestions();
   } catch (error) {
     failed.set(true);
     reject(CATALOG, message(error));
@@ -105,6 +108,79 @@ function OfferRow(props: { offer: Offer }) {
   );
 }
 
+function groupName(key: string) {
+  switch (key) {
+    case "saved": return copy.saved;
+    case "autoeq": return copy.autoeq;
+    case "listening": return copy.listening;
+    case "community": return copy.community;
+    default: return "";
+  }
+}
+
+function SuggestionRow(props: { item: Suggestion; output: string; outputLabel: string; first: boolean }) {
+  const item = () => props.item;
+  const busy = () => suggestionBusy() === props.item.id;
+  const title = () => (item().kind === "setting" ? copy.autoPreamp : item().name);
+  const reason = () => (item().kind === "device" ? copy.suggestReasonMatches : item().kind === "taste" ? copy.suggestReasonTaste : copy.suggestAutoPreampDetail);
+  const meta = () => {
+    if (item().kind === "setting") return "";
+    const source = item().creator || groupName(item().group_key);
+    const parts = [source, item().details].filter((text) => text && text.trim() !== "" && !item().name.toLowerCase().includes(text.trim().toLowerCase()));
+    return [...new Set(parts)].join(" · ");
+  };
+  const action = () => (item().kind === "setting" ? copy.suggestEnable : item().installed ? copy.suggestUse : copy.suggestInstallUse);
+  return (
+    <View class={`flex-row items-center gap-4 py-3 ${props.first ? "" : "border-t border-border"}`}>
+      <View class="min-w-0 flex-1 gap-0.5">
+        <Text class="truncate text-sm font-semibold text-foreground">{title()}</Text>
+        <Text class="truncate text-xs text-muted-foreground">{[reason(), meta()].filter(Boolean).join(" · ")}</Text>
+      </View>
+      {busy() ? (
+        <View class="w-20 items-center"><DottedLoader count={3} class="text-accent" /></View>
+      ) : (
+        <View class="shrink-0 flex-row items-center gap-2">
+          <Button label={action()} accessibilityLabel={item().kind === "setting" ? copy.autoPreamp : `${action()} ${item().name}`} variant="link" size="small" onPress={() => void useSuggestion(item(), props.output)} />
+          {item().kind !== "setting" && props.output !== "" && <Button label={copy.suggestAlways} accessibilityLabel={copy.suggestAlwaysLabel(props.outputLabel)} variant="link" size="small" onPress={() => void useSuggestion(item(), props.output, true)} />}
+          <DotIconButton glyph="close" label={copy.suggestDismiss} small onPress={() => void dismissSuggestion(item().id)} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function SuggestionPanel(props: { status: Status; query: string }) {
+  const items = () => {
+    if (!props.status.suggestions || props.query.trim() !== "") return [];
+    const data = suggestionData();
+    return data?.enabled ? data.items : [];
+  };
+  const label = () => suggestionData()?.output.label || props.status.output_label;
+  return (
+    <View>
+      {[items()].map((list) => (
+        list.length === 0 ? null : (
+          <View class="gap-1 rounded-md border border-border bg-card px-5 pb-2 pt-4">
+            <View class="flex-row items-center justify-between gap-4 pb-1">
+              <View class="flex-row items-center gap-2">
+                <View class="size-1.5 rounded-[1px] bg-accent" />
+                <Text class="font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.suggestedTitle}</Text>
+              </View>
+              <Text class="min-w-0 truncate font-mono text-[10px] text-muted-foreground">{label()}</Text>
+            </View>
+            <View class="gap-0">
+              {list.map((item, index) => (
+                <SuggestionRow item={item} output={suggestionData()?.output.name ?? props.status.output} outputLabel={label()} first={index === 0} />
+              ))}
+            </View>
+          </View>
+        )
+      ))}
+      {[suggestionError()].map((error) => (error === "" ? null : <Text role="alert" class="pt-2 text-xs text-destructive">{error}</Text>))}
+    </View>
+  );
+}
+
 /** Every preset there is to install: the bundled ones, then the community's. */
 export function Library(props: { status: Status; onBack: () => void }) {
   const query = signal("");
@@ -112,6 +188,7 @@ export function Library(props: { status: Status; onBack: () => void }) {
   const bundled = Catalog.bundled();
   if (untracked(loads) === 0) load();
   if (untracked(bundledCatalog) === null) void loadBundled();
+  void refreshSuggestions();
 
   const found = computed<Found>(() => (loads() === 0 ? { total: 0, profiles: [] } : JSON.parse(Catalog.search(query(), limit()))));
   const rows = computed<Row[]>(() => {
@@ -145,6 +222,7 @@ export function Library(props: { status: Status; onBack: () => void }) {
         <DotButton label={copy.back} glyph="arrowLeft" variant="quiet" onPress={props.onBack} />
       </View>
       <Search large label={copy.searchLibrary} value={query()} onChange={search} onEscape={props.onBack} />
+      <SuggestionPanel status={props.status} query={query()} />
       <View class="flex-1">
         <List
           class="flex-1"

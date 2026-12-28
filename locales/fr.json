@@ -250,6 +250,23 @@
     "languageSystem": "Système",
     "languageEnglish": "English",
     "languageFrench": "Français",
-    "languageSpanish": "Español"
+    "languageSpanish": "Español",
+    "suggestions": "Suggestions",
+    "suggestToggle": "Suggérer des préréglages et des paramètres",
+    "suggestHint": "Suggère des profils correspondant à la sortie actuelle et à vos préréglages ou modifications enregistrés. Tout est calculé sur cet appareil.",
+    "suggestReset": "Afficher à nouveau les suggestions ignorées",
+    "suggestedTitle": "Suggérés pour cette sortie",
+    "suggestReasonMatches": "Correspond à votre sortie",
+    "suggestReasonTaste": "Plus proche de vos profils enregistrés",
+    "suggestAutoPreampDetail": "Plafonne le préampli afin que les crêtes ne saturent jamais.",
+    "suggestUse": "Utiliser",
+    "suggestInstallUse": "Installer et utiliser",
+    "suggestAlways": "Toujours",
+    "suggestAlwaysLabel": "Toujours utiliser pour %{output}",
+    "suggestDismiss": "Ignorer",
+    "suggestEnable": "Activer",
+    "suggestNotice": "%{count} profils suggérés pour cette sortie",
+    "suggestView": "Voir",
+    "suggestAction": "Afficher les profils suggérés"
   }
 }

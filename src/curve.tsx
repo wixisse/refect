@@ -34,11 +34,10 @@ function flow(value: AnimatedValue, to: number, share: number) {
 
 const fade = (value: AnimatedValue, to: number) => (reduceMotion() ? value.set(to) : void value.timing(to, { duration: FADE }));
 
-/** Where a spectrum bar sits; the engine's bars run from 40 Hz to 14 kHz. */
-const barAt = (bar: number) => shareOf(40 * 350 ** (bar / (BARS - 1)));
 const shareOf = (freq: number) => Math.log(freq / 20) / Math.log(1000);
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const barNear = (freq: number) => Math.round(clamp((Math.log(freq / 40) / Math.log(350)) * (BARS - 1), 0, BARS - 1));
+/** Spectrum bins cover the whole chart from 20 Hz to 20 kHz. */
+const barNear = (freq: number) => Math.round(clamp((Math.log(freq / 20) / Math.log(1000)) * (BARS - 1), 0, BARS - 1));
 /** Where a gain sits, from 0 at the top to 1 at the bottom. */
 const depthOf = (db: number) => (1 - clamp(db, -RANGE, RANGE) / RANGE) / 2;
 
@@ -206,7 +205,9 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
         <Canvas
           class="absolute inset-0"
           draw={(cx, { width, height }) => {
-            const step = (barAt(1) - barAt(0)) * width;
+            const step = width / BARS;
+            const barX = (i: number) => (i + 0.5) * step;
+            const pointX = (i: number) => (i / (BARS - 1)) * width;
             const viz = look()?.viz;
             if (metered() && viz === "dots") {
               const rows = 14;
@@ -215,7 +216,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               cx.fillStyle = token("muted-foreground");
               cx.globalAlpha = 0.22;
               bars.forEach((bar, i) => {
-                const x = barAt(i) * width;
+                const x = barX(i);
                 for (let row = 0; row < rows; row++) {
                   const y = height - (row + 0.5) * pitchY;
                   cx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
@@ -223,7 +224,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               });
               cx.globalAlpha = 1;
               bars.forEach((bar, i) => {
-                const x = barAt(i) * width;
+                const x = barX(i);
                 cx.fillStyle = token("accent");
                 for (let row = 0; row < rows; row++) {
                   const y = height - (row + 0.5) * pitchY;
@@ -236,7 +237,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               cx.strokeStyle = token("chart-4");
               cx.lineWidth = 2;
               cx.beginPath();
-              bars.forEach((bar, i) => cx.lineTo(barAt(i) * width, bar.mul(-height).add(height)));
+              bars.forEach((bar, i) => cx.lineTo(pointX(i), bar.mul(-height).add(height)));
               cx.stroke();
             } else if (metered() && viz === "blocks") {
               const rows = 8;
@@ -246,13 +247,13 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               cx.fillStyle = token("muted-foreground");
               cx.globalAlpha = 0.09;
               for (let i = 0; i < BARS; i++) {
-                const x = barAt(i) * width - blockW / 2;
+                const x = barX(i) - blockW / 2;
                 for (let r = 0; r < rows; r++) cx.fillRect(x, height - (r + 1) * (height / rows) + gap / 2, blockW, blockH);
               }
               cx.fillStyle = token("accent");
               for (let i = 0; i < BARS; i++) {
                 const bar = bars[i];
-                const x = barAt(i) * width - blockW / 2;
+                const x = barX(i) - blockW / 2;
                 for (let r = 0; r < rows; r++) {
                   cx.globalAlpha = bar.interpolate({ inputRange: [r / rows, (r + 1) / rows], outputRange: [0, 0.9], extrapolate: "clamp" });
                   cx.fillRect(x, height - (r + 1) * (height / rows) + gap / 2, blockW, blockH);
@@ -262,16 +263,16 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
             } else if (metered() && viz === "peaks") {
               cx.fillStyle = token("foreground");
               cx.globalAlpha = 0.2;
-              bars.forEach((bar, i) => cx.fillRect(barAt(i) * width - step / 2 + 3, bar.mul(-height).add(height), step - 6, bar.mul(height)));
+              bars.forEach((bar, i) => cx.fillRect(barX(i) - step / 2 + 3, bar.mul(-height).add(height), step - 6, bar.mul(height)));
               cx.fillStyle = token("accent");
               cx.globalAlpha = 0.9;
-              peaks.forEach((peak, i) => cx.fillRect(barAt(i) * width - step / 2 + 3, peak.mul(-height).add(height - 1), step - 6, 2));
+              peaks.forEach((peak, i) => cx.fillRect(barX(i) - step / 2 + 3, peak.mul(-height).add(height - 1), step - 6, 2));
               cx.globalAlpha = 1;
             } else if (metered() && viz === "ribbon") {
               const half = height * 0.44;
               cx.beginPath();
-              bars.forEach((bar, i) => cx.lineTo(barAt(i) * width, bar.mul(-half).add(height / 2)));
-              for (let i = BARS - 1; i >= 0; i--) cx.lineTo(barAt(i) * width, bars[i].mul(half).add(height / 2));
+              bars.forEach((bar, i) => cx.lineTo(pointX(i), bar.mul(-half).add(height / 2)));
+              for (let i = BARS - 1; i >= 0; i--) cx.lineTo(pointX(i), bars[i].mul(half).add(height / 2));
               cx.closePath();
               cx.fillStyle = token("accent");
               cx.globalAlpha = 0.14;
@@ -285,7 +286,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
               const [foot, share] = viz === "mirror" ? [height / 2, height / 2] : [height, height];
               cx.fillStyle = token("foreground");
               cx.globalAlpha = 0.25;
-              bars.forEach((bar, i) => cx.fillRect(barAt(i) * width - step / 2 + 3, bar.mul(-share).add(foot), step - 6, bar.mul(height)));
+              bars.forEach((bar, i) => cx.fillRect(barX(i) - step / 2 + 3, bar.mul(-share).add(foot), step - 6, bar.mul(height)));
               cx.globalAlpha = 1;
             }
             cx.fillStyle = token("border");

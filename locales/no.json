@@ -267,6 +267,20 @@
     "suggestEnable": "Aktiver",
     "suggestNotice": "%{count} profiler foreslått for denne utgangen",
     "suggestView": "Vis",
-    "suggestAction": "Vis foreslåtte profiler"
+    "suggestAction": "Vis foreslåtte profiler",
+    "spatial": "Romlig lyd",
+    "spatialHint": "Utvid stereobredden, gjør hardt panorerte hodetelefoner mildere eller tilfør litt romfølelse.",
+    "spatialMode": "Modus",
+    "spatialCrossfeed": "Krysstilførsel",
+    "spatialWide": "Bredt",
+    "spatialRoom": "Rom",
+    "spatialAmount": "Mengde",
+    "spatialBassMono": "Bassmono",
+    "spatialBassHint": "Holder bassen sentrert under denne frekvensen. 0 slår den av.",
+    "spatialSpace": "Romstørrelse",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Lite rom",
+    "spatialBigHall": "Stor hall",
+    "spatialCathedral": "Katedral"
   }
 }

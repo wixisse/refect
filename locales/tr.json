@@ -267,6 +267,20 @@
     "suggestEnable": "Etkinleştir",
     "suggestNotice": "Bu çıkış için %{count} profil öneriliyor",
     "suggestView": "Görüntüle",
-    "suggestAction": "Önerilen profilleri göster"
+    "suggestAction": "Önerilen profilleri göster",
+    "spatial": "Uzamsal ses",
+    "spatialHint": "Stereo sahneyi genişletir, sert sağa/sola yaslanmış kulaklıkları yumuşatır veya biraz oda hissi ekler.",
+    "spatialMode": "Mod",
+    "spatialCrossfeed": "Çapraz besleme",
+    "spatialWide": "Geniş",
+    "spatialRoom": "Oda",
+    "spatialAmount": "Miktar",
+    "spatialBassMono": "Bas mono",
+    "spatialBassHint": "Basları bu frekansın altında merkezde tutar. 0 devre dışı bırakır.",
+    "spatialSpace": "Oda boyutu",
+    "spatialStudio": "Stüdyo",
+    "spatialSmallRoom": "Küçük oda",
+    "spatialBigHall": "Büyük salon",
+    "spatialCathedral": "Katedral"
   }
 }

@@ -5,6 +5,7 @@ use refect_core::instance::Instance;
 use refect_core::presets::{self, Entry, Group};
 use refect_core::settings::Settings;
 use refect_dsp::preset::{parse_any, to_easyeffects};
+use refect_dsp::spatial::{SpatialMode, SpatialSpace};
 use refect_dsp::{Band, BandKind, Preset, DEFAULT_Q};
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Write};
@@ -29,6 +30,13 @@ Live control (talks to the running Refect):
   reset [name]                   Discard edits to the current preset, or one named preset
   preamp <db>                    Set preamp gain (-24..24 dB)
   auto-preamp [on|off]           Trim preamp automatically to curve peak (min -24 dB)
+  spatial [on|off]               Toggle or set spatial audio
+  spatial mode <crossfeed|wide|room>
+                                 Choose the spatial mode
+  spatial space <studio|small-room|big-hall|cathedral>
+                                 Choose the room size for Room mode
+  spatial amount <0-100>         Set spatial intensity
+  spatial bass <hz|off>          Keep bass centred below a frequency
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -180,6 +188,20 @@ fn status_summary(status: &Value) -> String {
         "Autoload  {}",
         if links.is_empty() { "none".to_string() } else { links.join(" · ") }
     ));
+    if let Some(spatial) = status.get("spatial") {
+        let line = if spatial["enabled"].as_bool().unwrap_or(false) {
+            let mode = spatial["mode"].as_str().unwrap_or("crossfeed");
+            let space = spatial["space"].as_str().unwrap_or("small-room");
+            let amount = spatial["amount"].as_f64().unwrap_or(50.0);
+            let bass = spatial["bass_cutoff"].as_f64().unwrap_or(0.0);
+            let bass = if bass > 0.0 { format!("bass mono {bass:.0} Hz") } else { "bass mono off".into() };
+            let place = if mode == "room" { format!(" · {space}") } else { String::new() };
+            format!("{mode}{place} · {amount:.0}% · {bass}")
+        } else {
+            "off".into()
+        };
+        lines.push(format!("Spatial {line}"));
+    }
     if let Some(error) = status["error"].as_str() {
         lines.push(format!("Error   {error}"));
     }
@@ -697,6 +719,58 @@ fn main() {
                 cmd["on"] = json!(on);
             }
             rpc(cmd).map(|s| (s.clone(), status_summary(&s)))
+        }
+        "spatial" => {
+            let mut set = serde_json::Map::new();
+            match rest.first().map(|s| s.as_str()) {
+                None => {
+                    let status = rpc(json!({"cmd": "status"}))?;
+                    let current = status["spatial"]["enabled"].as_bool().unwrap_or(false);
+                    set.insert("enabled".into(), json!(!current));
+                }
+                Some("on") => {
+                    set.insert("enabled".into(), json!(true));
+                }
+                Some("off") => {
+                    set.insert("enabled".into(), json!(false));
+                }
+                Some("mode") => {
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room>")?;
+                    if SpatialMode::from_key(value).is_none() {
+                        emit(json_mode, Err(format!("unknown spatial mode \"{value}\"")));
+                    }
+                    set.insert("mode".into(), json!(value));
+                }
+                Some("space") => {
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial space <studio|small-room|big-hall|cathedral>")?;
+                    if SpatialSpace::from_key(value).is_none() {
+                        emit(json_mode, Err(format!("unknown spatial space \"{value}\"")));
+                    }
+                    set.insert("space".into(), json!(value));
+                }
+                Some("amount") => {
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial amount <0-100>")?;
+                    let amount: f32 = value.parse().map_err(|_| format!("invalid amount \"{value}\""))?;
+                    if !amount.is_finite() || !(0.0..=100.0).contains(&amount) {
+                        return Err("amount must be between 0 and 100".into());
+                    }
+                    set.insert("amount".into(), json!(amount));
+                }
+                Some("bass" | "bass-mono" | "bass-cutoff") => {
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial bass <hz|off>")?;
+                    let cutoff: f32 = if matches!(value.as_str(), "off" | "none" | "0") {
+                        0.0
+                    } else {
+                        value.parse().map_err(|_| format!("invalid bass cutoff \"{value}\""))?
+                    };
+                    if !cutoff.is_finite() || !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 20.0) {
+                        return Err("bass cutoff must be 0 or between 20 and 400 Hz".into());
+                    }
+                    set.insert("bass_cutoff".into(), json!(cutoff));
+                }
+                Some(other) => return Err(format!("unknown spatial option \"{other}\"")),
+            }
+            rpc(json!({"cmd": "spatial", "set": Value::Object(set)})).map(|s| (s.clone(), status_summary(&s)))
         }
         "autoload" => {
             let mut cmd = json!({"cmd": "autoload"});

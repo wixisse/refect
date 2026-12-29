@@ -267,6 +267,20 @@
     "suggestEnable": "启用",
     "suggestNotice": "为此输出建议了 %{count} 个配置",
     "suggestView": "查看",
-    "suggestAction": "显示建议的配置"
+    "suggestAction": "显示建议的配置",
+    "spatial": "空间音频",
+    "spatialHint": "拓宽立体声舞台，柔化极端偏向一侧的耳机声像，或加入少许房间感。",
+    "spatialMode": "模式",
+    "spatialCrossfeed": "交叉馈送",
+    "spatialWide": "宽",
+    "spatialRoom": "房间",
+    "spatialAmount": "强度",
+    "spatialBassMono": "低音单声道",
+    "spatialBassHint": "将低于此频率的低音保持在中央。设为 0 可关闭。",
+    "spatialSpace": "房间大小",
+    "spatialStudio": "录音室",
+    "spatialSmallRoom": "小房间",
+    "spatialBigHall": "大礼堂",
+    "spatialCathedral": "大教堂"
   }
 }

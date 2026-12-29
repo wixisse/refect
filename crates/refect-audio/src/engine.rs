@@ -2,6 +2,7 @@
 
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
+use refect_dsp::spatial::{Spatial, SpatialMode, SpatialProcessor, SpatialSpace};
 use refect_dsp::{Band, BandKind, Biquad, MAX_BANDS, Preset};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -113,6 +114,11 @@ impl Ring {
 pub struct Shared {
     pub(crate) version: AtomicU32,
     pub(crate) bypass: AtomicBool,
+    pub(crate) spatial_enabled: AtomicBool,
+    pub(crate) spatial_mode: AtomicU8,
+    pub(crate) spatial_space: AtomicU8,
+    pub(crate) spatial_amount: AtomicU32,
+    pub(crate) spatial_bass: AtomicU32,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -136,9 +142,15 @@ pub struct Shared {
 
 impl Shared {
     pub(crate) fn new() -> Self {
+        let spatial = Spatial::default();
         Shared {
             version: AtomicU32::new(1),
             bypass: AtomicBool::new(false),
+            spatial_enabled: AtomicBool::new(false),
+            spatial_mode: AtomicU8::new(spatial.mode.as_u8()),
+            spatial_space: AtomicU8::new(spatial.space.as_u8()),
+            spatial_amount: AtomicU32::new(spatial.amount.to_bits()),
+            spatial_bass: AtomicU32::new(spatial.bass_cutoff.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -237,6 +249,28 @@ impl Shared {
         self.version.fetch_add(1, Release);
     }
 
+    /// Sets the spatial stage; the audio thread picks it up on its next block.
+    pub fn set_spatial(&self, spatial: &Spatial) {
+        self.spatial_enabled.store(spatial.enabled, Relaxed);
+        self.spatial_mode.store(spatial.mode.as_u8(), Relaxed);
+        self.spatial_space.store(spatial.space.as_u8(), Relaxed);
+        self.spatial_amount.store(spatial.amount.to_bits(), Relaxed);
+        self.spatial_bass.store(spatial.bass_cutoff.to_bits(), Relaxed);
+        self.version.fetch_add(1, Release);
+    }
+
+    fn spatial_config(&self) -> Spatial {
+        let mut spatial = Spatial {
+            enabled: self.spatial_enabled.load(Relaxed),
+            mode: SpatialMode::from_u8(self.spatial_mode.load(Relaxed)),
+            space: SpatialSpace::from_u8(self.spatial_space.load(Relaxed)),
+            amount: f32::from_bits(self.spatial_amount.load(Relaxed)),
+            bass_cutoff: f32::from_bits(self.spatial_bass.load(Relaxed)),
+        };
+        spatial.sanitize();
+        spatial
+    }
+
     pub fn set_bypass(&self, bypass: bool) {
         self.bypass.store(bypass, Relaxed);
         self.version.fetch_add(1, Release);
@@ -300,6 +334,7 @@ pub(crate) struct Processor {
     nbands: usize,
     coeffs: [Biquad; MAX_BANDS],
     z: [[f32; 2]; MAX_BANDS * CHANNELS],
+    spatial: SpatialProcessor,
     pub(crate) l: Vec<f32>,
     pub(crate) r: Vec<f32>,
     analyzer: Analyzer,
@@ -320,6 +355,7 @@ impl Processor {
             nbands: 0,
             coeffs: [Biquad::identity(); MAX_BANDS],
             z: [[0.0; 2]; MAX_BANDS * CHANNELS],
+            spatial: SpatialProcessor::new(rate),
             l: vec![0.0; BLOCK],
             r: vec![0.0; BLOCK],
             analyzer: Analyzer::new(rate),
@@ -384,6 +420,11 @@ impl Processor {
                 *z = [0.0; 2];
             }
         }
+        let mut spatial = sh.spatial_config();
+        if self.bypass {
+            spatial.enabled = false;
+        }
+        self.spatial.configure(self.rate, spatial);
     }
 
     fn process_block(&mut self) {
@@ -409,6 +450,7 @@ impl Processor {
                 }
             }
         }
+        self.spatial.process(&mut self.l[..n], &mut self.r[..n]);
     }
 }
 
@@ -540,6 +582,27 @@ mod tests {
         shared.capture(&block, &block);
         processor.play(64);
         assert_eq!(processor.l, block);
+    }
+
+    #[test]
+    fn spatial_stage_follows_shared_and_processes_after_eq() {
+        let shared = Arc::new(Shared::new());
+        shared.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: Vec::new() });
+        let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
+        shared.capture(&[0.1f32; 64], &[-0.1f32; 64]);
+        processor.play(64);
+        assert!((processor.l[0] - 0.1).abs() < 1e-5);
+        shared.set_spatial(&refect_dsp::spatial::Spatial {
+            enabled: true,
+            mode: refect_dsp::spatial::SpatialMode::Wide,
+            amount: 100.0,
+            bass_cutoff: 0.0,
+            space: refect_dsp::spatial::SpatialSpace::SmallRoom,
+        });
+        shared.capture(&[0.1f32; 64], &[-0.1f32; 64]);
+        processor.play(64);
+        assert!((processor.l[0] - 0.19).abs() < 1e-4, "{}", processor.l[0]);
+        assert!((processor.r[0] + 0.19).abs() < 1e-4, "{}", processor.r[0]);
     }
 
     #[test]

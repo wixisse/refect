@@ -269,6 +269,20 @@ export const copy = {
   suggestNotice: (count: number) => t("copy.suggestNotice", { count }),
   get suggestView() { return t("copy.suggestView"); },
   get suggestAction() { return t("copy.suggestAction"); },
+  get spatial() { return t("copy.spatial"); },
+  get spatialHint() { return t("copy.spatialHint"); },
+  get spatialMode() { return t("copy.spatialMode"); },
+  get spatialCrossfeed() { return t("copy.spatialCrossfeed"); },
+  get spatialWide() { return t("copy.spatialWide"); },
+  get spatialRoom() { return t("copy.spatialRoom"); },
+  get spatialAmount() { return t("copy.spatialAmount"); },
+  get spatialBassMono() { return t("copy.spatialBassMono"); },
+  get spatialBassHint() { return t("copy.spatialBassHint"); },
+  get spatialSpace() { return t("copy.spatialSpace"); },
+  get spatialStudio() { return t("copy.spatialStudio"); },
+  get spatialSmallRoom() { return t("copy.spatialSmallRoom"); },
+  get spatialBigHall() { return t("copy.spatialBigHall"); },
+  get spatialCathedral() { return t("copy.spatialCathedral"); },
 };
 
 /** Filter types in the order the kind index `Equalizer.response` takes, with the names commands take. */

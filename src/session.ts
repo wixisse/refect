@@ -20,6 +20,17 @@ export interface Output {
   running?: boolean;
 }
 
+export type SpatialMode = "crossfeed" | "wide" | "room";
+export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
+
+export interface SpatialSettings {
+  enabled: boolean;
+  mode: SpatialMode;
+  amount: number;
+  bass_cutoff: number;
+  space: SpatialSpace;
+}
+
 export interface App {
   id: number;
   name: string;
@@ -112,6 +123,8 @@ export interface Status {
   /** The A/B comparison while it is on. */
   ab: Ab | null;
   auto_preamp: boolean;
+  /** Stereo spatial processing. */
+  spatial: SpatialSettings;
   /** The preset each output opens, by the output's name. */
   autoload: Record<string, string>;
   /** Whether the output in use opens the preset that is open now. */
@@ -497,6 +510,14 @@ export function setAutoOutput(on: boolean) {
     next: (change) => [{ cmd: "auto-output", ...change }, null],
   };
   send("auto-output", plan, { on });
+}
+
+export function setSpatial(change: Partial<SpatialSettings>) {
+  const plan: Plan<Partial<SpatialSettings>> = {
+    show: (s, spatial) => ({ ...s, spatial: { ...s.spatial, ...spatial } }),
+    next: (set) => [{ cmd: "spatial", set }, null],
+  };
+  send("spatial", plan, change);
 }
 
 export function setSuggestions(on: boolean) {

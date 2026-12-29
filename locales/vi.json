@@ -267,6 +267,20 @@
     "suggestEnable": "Bật",
     "suggestNotice": "Đã gợi ý %{count} hồ sơ cho đầu ra này",
     "suggestView": "Xem",
-    "suggestAction": "Hiển thị hồ sơ gợi ý"
+    "suggestAction": "Hiển thị hồ sơ gợi ý",
+    "spatial": "Âm thanh không gian",
+    "spatialHint": "Mở rộng trường stereo, làm dịu các âm bị pan cứng trên tai nghe hoặc thêm một chút cảm giác phòng.",
+    "spatialMode": "Chế độ",
+    "spatialCrossfeed": "Trộn chéo",
+    "spatialWide": "Mở rộng",
+    "spatialRoom": "Phòng",
+    "spatialAmount": "Mức",
+    "spatialBassMono": "Bass đơn kênh",
+    "spatialBassHint": "Giữ âm trầm ở chính giữa dưới tần số này. Đặt 0 để tắt.",
+    "spatialSpace": "Kích thước phòng",
+    "spatialStudio": "Phòng thu",
+    "spatialSmallRoom": "Phòng nhỏ",
+    "spatialBigHall": "Hội trường lớn",
+    "spatialCathedral": "Thánh đường"
   }
 }

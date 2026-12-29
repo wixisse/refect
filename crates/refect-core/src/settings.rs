@@ -1,6 +1,7 @@
 //! Preferences saved in `settings.json`.
 
 use crate::paths::write_atomic;
+use refect_dsp::spatial::Spatial;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,6 +74,8 @@ pub struct Settings {
     pub viz: VizStyle,
     /// Keeps the loudest point of the response at 0 dB.
     pub auto_preamp: bool,
+    /// Spatial audio: stereo width, headphone crossfeed or a small room.
+    pub spatial: Spatial,
     /// Output device name to the preset it loads.
     pub autoload: BTreeMap<String, String>,
     /// Follows the system's default output.
@@ -110,6 +113,7 @@ impl Default for Settings {
             show_spectrum: true,
             viz: VizStyle::default(),
             auto_preamp: false,
+            spatial: Spatial::default(),
             autoload: BTreeMap::new(),
             auto_output: true,
             output: String::new(),
@@ -137,6 +141,7 @@ impl Settings {
             .and_then(|object: Map<String, Value>| serde_json::from_value(Value::Object(object)))
             .map_err(|e| format!("Invalid settings in {}: {e}.", path.display()))?;
         settings.user_scale = settings.user_scale.clamp(SCALE_RANGE.0, SCALE_RANGE.1);
+        settings.spatial.sanitize();
         Ok(settings)
     }
 
@@ -150,6 +155,7 @@ impl Settings {
     pub fn reset_look(&mut self) {
         *self = Settings {
             auto_preamp: self.auto_preamp,
+            spatial: self.spatial,
             autoload: std::mem::take(&mut self.autoload),
             auto_output: self.auto_output,
             output: std::mem::take(&mut self.output),

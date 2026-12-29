@@ -267,6 +267,20 @@
     "suggestEnable": "활성화",
     "suggestNotice": "이 출력 장치에 추천 프로필 %{count}개",
     "suggestView": "보기",
-    "suggestAction": "추천 프로필 표시"
+    "suggestAction": "추천 프로필 표시",
+    "spatial": "공간 음향",
+    "spatialHint": "스테레오 무대를 넓히고, 한쪽으로 치우친 헤드폰 소리를 부드럽게 하거나 약간의 공간감을 더합니다.",
+    "spatialMode": "모드",
+    "spatialCrossfeed": "크로스피드",
+    "spatialWide": "와이드",
+    "spatialRoom": "룸",
+    "spatialAmount": "강도",
+    "spatialBassMono": "저음 모노",
+    "spatialBassHint": "이 주파수 이하의 저음을 중앙에 유지합니다. 0으로 설정하면 꺼집니다.",
+    "spatialSpace": "공간 크기",
+    "spatialStudio": "스튜디오",
+    "spatialSmallRoom": "작은 방",
+    "spatialBigHall": "큰 홀",
+    "spatialCathedral": "대성당"
   }
 }

@@ -267,6 +267,20 @@
     "suggestEnable": "啟用",
     "suggestNotice": "此輸出裝置有 %{count} 個建議設定檔",
     "suggestView": "檢視",
-    "suggestAction": "顯示建議的設定檔"
+    "suggestAction": "顯示建議的設定檔",
+    "spatial": "空間音訊",
+    "spatialHint": "拓寬立體聲舞台、柔化完全偏向一側的耳機聲，或加入一點空間感。",
+    "spatialMode": "模式",
+    "spatialCrossfeed": "交叉饋送",
+    "spatialWide": "寬闊",
+    "spatialRoom": "房間",
+    "spatialAmount": "強度",
+    "spatialBassMono": "低聲單聲道",
+    "spatialBassHint": "將此頻率以下的低音保持在中央。設為 0 即可關閉。",
+    "spatialSpace": "房間大小",
+    "spatialStudio": "錄音室",
+    "spatialSmallRoom": "小房間",
+    "spatialBigHall": "大音樂廳",
+    "spatialCathedral": "大教堂"
   }
 }

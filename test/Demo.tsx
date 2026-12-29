@@ -30,5 +30,6 @@ actual.set({
   appearance: { dark: false, theme: "light", theme_pack: "vercel", theme_pack_name: "Vercel", font: "sans", app_style: "default", corner: "default", text_scale: 1, user_scale: 1, colors: LIGHT },
   outputs: [{ name: "a", label: "Studio Monitors", selected: true }, { name: "b", label: "Headphones", selected: false }],
   ab: null,
+  spatial: { enabled: false, mode: "crossfeed", amount: 50, bass_cutoff: 120, space: "small-room" },
   apps: [{ id: 1, name: "Music", volume: 0.8, mute: false }, { id: 2, name: "Browser", volume: 0.45, mute: false }],
 });

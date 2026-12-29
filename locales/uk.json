@@ -267,6 +267,20 @@
     "suggestEnable": "Увімкнути",
     "suggestNotice": "Запропоновані профілі для цього виходу: %{count}",
     "suggestView": "Переглянути",
-    "suggestAction": "Показати запропоновані профілі"
+    "suggestAction": "Показати запропоновані профілі",
+    "spatial": "Просторовий звук",
+    "spatialHint": "Розширює стереосцену, пом’якшує різке панорамування в навушниках або додає трохи простору приміщення.",
+    "spatialMode": "Режим",
+    "spatialCrossfeed": "Перехресне змішування",
+    "spatialWide": "Широкий",
+    "spatialRoom": "Кімната",
+    "spatialAmount": "Кількість",
+    "spatialBassMono": "Моно басу",
+    "spatialBassHint": "Утримує бас по центру нижче цієї частоти. 0 вимикає цю функцію.",
+    "spatialSpace": "Розмір приміщення",
+    "spatialStudio": "Студія",
+    "spatialSmallRoom": "Маленька кімната",
+    "spatialBigHall": "Велика зала",
+    "spatialCathedral": "Собор"
   }
 }

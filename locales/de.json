@@ -267,6 +267,20 @@
     "suggestEnable": "Aktivieren",
     "suggestNotice": "%{count} Profile für diese Ausgabe vorgeschlagen",
     "suggestView": "Ansehen",
-    "suggestAction": "Vorgeschlagene Profile anzeigen"
+    "suggestAction": "Vorgeschlagene Profile anzeigen",
+    "spatial": "Raumklang",
+    "spatialHint": "Verbreitert die Stereobühne, mildert hart gepannte Kopfhörer oder fügt etwas Raum hinzu.",
+    "spatialMode": "Modus",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Breit",
+    "spatialRoom": "Raum",
+    "spatialAmount": "Stärke",
+    "spatialBassMono": "Bass Mono",
+    "spatialBassHint": "Hält den Bass unterhalb dieser Frequenz in der Mitte. 0 schaltet die Funktion aus.",
+    "spatialSpace": "Raumgröße",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Kleiner Raum",
+    "spatialBigHall": "Große Halle",
+    "spatialCathedral": "Kathedrale"
   }
 }

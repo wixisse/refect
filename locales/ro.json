@@ -267,6 +267,20 @@
     "suggestEnable": "Activează",
     "suggestNotice": "%{count} profiluri sugerate pentru această ieșire",
     "suggestView": "Vezi",
-    "suggestAction": "Arată profilurile sugerate"
+    "suggestAction": "Arată profilurile sugerate",
+    "spatial": "Audio spațial",
+    "spatialHint": "Lărgește scena stereo, atenuează panoramarea extremă în căști sau adaugă un pic de spațiu.",
+    "spatialMode": "Mod",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Lat",
+    "spatialRoom": "Cameră",
+    "spatialAmount": "Cantitate",
+    "spatialBassMono": "Bas mono",
+    "spatialBassHint": "Menține basul centrat sub această frecvență. 0 îl dezactivează.",
+    "spatialSpace": "Dimensiunea camerei",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Cameră mică",
+    "spatialBigHall": "Sală mare",
+    "spatialCathedral": "Catedrală"
   }
 }

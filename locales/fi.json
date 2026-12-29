@@ -267,6 +267,20 @@
     "suggestEnable": "Ota käyttöön",
     "suggestNotice": "%{count} profiilia ehdotettu tälle lähdölle",
     "suggestView": "Näytä",
-    "suggestAction": "Näytä ehdotetut profiilit"
+    "suggestAction": "Näytä ehdotetut profiilit",
+    "spatial": "Tilaääni",
+    "spatialHint": "Laajentaa stereokuvaa, pehmentää voimakkaasti sivuun panoroitua kuuloketoistoa tai lisää hieman tilantuntua.",
+    "spatialMode": "Tila",
+    "spatialCrossfeed": "Ristisyöttö",
+    "spatialWide": "Leveä",
+    "spatialRoom": "Huone",
+    "spatialAmount": "Määrä",
+    "spatialBassMono": "Bassomono",
+    "spatialBassHint": "Pitää basson keskitettynä tämän taajuuden alapuolella. 0 kytkee toiminnon pois päältä.",
+    "spatialSpace": "Huoneen koko",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Pieni huone",
+    "spatialBigHall": "Suuri sali",
+    "spatialCathedral": "Katedraali"
   }
 }

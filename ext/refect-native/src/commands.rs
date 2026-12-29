@@ -5,6 +5,7 @@ use refect_audio::{AppStream, Snapshot};
 use refect_core::presets::{BANDS, Entry, Group};
 use refect_core::settings::{PresetFilter, SCALE_RANGE, Settings};
 use refect_core::themes;
+use refect_dsp::spatial::{SpatialMode, SpatialSpace};
 use refect_dsp::{Band, BandKind, Preset};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -58,6 +59,44 @@ fn change_look(s: &mut Session, set: &Value) -> Result<(), String> {
     s.state.change_settings(|settings| *settings = next)?;
     s.check_theme();
     Ok(())
+}
+
+/// Changes the spatial stage settings together, or none of them.
+fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
+    let set = set.as_object().ok_or("spatial changes are required")?;
+    for key in set.keys() {
+        if !["enabled", "mode", "amount", "bass_cutoff", "space"].contains(&key.as_str()) {
+            return Err(format!("unknown spatial setting \"{key}\""));
+        }
+    }
+    let mut next = s.state.settings().spatial;
+    if let Some(value) = set.get("enabled") {
+        next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
+    }
+    if let Some(value) = set.get("mode") {
+        let key = value.as_str().ok_or("mode must be crossfeed, wide or room")?;
+        next.mode = SpatialMode::from_key(key).ok_or("mode must be crossfeed, wide or room")?;
+    }
+    if let Some(value) = set.get("amount") {
+        let amount = value.as_f64().filter(|number| number.is_finite()).ok_or("amount must be a finite number")?;
+        if !(0.0..=100.0).contains(&amount) {
+            return Err("amount must be between 0 and 100".into());
+        }
+        next.amount = amount as f32;
+    }
+    if let Some(value) = set.get("space") {
+        let key = value.as_str().ok_or("space must be studio, small-room, big-hall or cathedral")?;
+        next.space = SpatialSpace::from_key(key).ok_or("space must be studio, small-room, big-hall or cathedral")?;
+    }
+    if let Some(value) = set.get("bass_cutoff") {
+        let cutoff = value.as_f64().filter(|number| number.is_finite()).ok_or("bass_cutoff must be a finite number")?;
+        if !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 20.0) {
+            return Err("bass_cutoff must be 0 or between 20 and 400 Hz".into());
+        }
+        next.bass_cutoff = cutoff as f32;
+    }
+    next.sanitize();
+    s.state.change_settings(|settings| settings.spatial = next)
 }
 
 fn kind_key(kind: BandKind) -> &'static str {
@@ -197,6 +236,7 @@ pub fn status(s: &Session) -> Value {
         "bypass": state.bypass(),
         "ab": state.ab().map(|ab| json!({"slot": ab.slot, "match": ab.match_on, "trim_db": ab.trim_db})),
         "auto_preamp": settings.auto_preamp,
+        "spatial": settings.spatial,
         "creating": state.is_creating(),
         "autoload": settings.autoload,
         "linked": state.is_linked(&selected),
@@ -420,6 +460,7 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
             Ok(())
         }
         "settings" => change_look(s, &command["set"]),
+        "spatial" => change_spatial(s, &command["set"]),
         "preset-list" => change_list(s, command),
         "auto-preamp" => s.state.set_auto_preamp(on.unwrap_or(!s.state.settings().auto_preamp)),
         "autoload" if command["clear"] == true => s.state.clear_autoload(),

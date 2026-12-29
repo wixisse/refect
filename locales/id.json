@@ -267,6 +267,20 @@
     "suggestEnable": "Aktifkan",
     "suggestNotice": "%{count} profil disarankan untuk output ini",
     "suggestView": "Lihat",
-    "suggestAction": "Tampilkan profil yang disarankan"
+    "suggestAction": "Tampilkan profil yang disarankan",
+    "spatial": "Audio spasial",
+    "spatialHint": "Lebarkan panggung stereo, lembutkan headphone yang pan-nya keras, atau tambahkan sedikit nuansa ruangan.",
+    "spatialMode": "Mode",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Lebar",
+    "spatialRoom": "Ruangan",
+    "spatialAmount": "Intensitas",
+    "spatialBassMono": "Mono bass",
+    "spatialBassHint": "Menjaga bass tetap terpusat di bawah frekuensi ini. 0 menonaktifkannya.",
+    "spatialSpace": "Ukuran ruang",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Ruang kecil",
+    "spatialBigHall": "Aula besar",
+    "spatialCathedral": "Katedral"
   }
 }

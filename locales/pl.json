@@ -267,6 +267,20 @@
     "suggestEnable": "Włącz",
     "suggestNotice": "Zaproponowano %{count} profili dla tego wyjścia",
     "suggestView": "Zobacz",
-    "suggestAction": "Pokaż sugerowane profile"
+    "suggestAction": "Pokaż sugerowane profile",
+    "spatial": "Dźwięk przestrzenny",
+    "spatialHint": "Poszerz scenę stereo, złagodź mocno wypanowany dźwięk w słuchawkach lub dodaj odrobinę pogłosu pomieszczenia.",
+    "spatialMode": "Tryb",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Szeroki",
+    "spatialRoom": "Pokój",
+    "spatialAmount": "Ilość",
+    "spatialBassMono": "Mono basu",
+    "spatialBassHint": "Utrzymuje bas w centrum poniżej tej częstotliwości. 0 wyłącza tę funkcję.",
+    "spatialSpace": "Rozmiar pomieszczenia",
+    "spatialStudio": "Studio",
+    "spatialSmallRoom": "Mały pokój",
+    "spatialBigHall": "Duża sala",
+    "spatialCathedral": "Katedra"
   }
 }

@@ -267,6 +267,20 @@
     "suggestEnable": "Ενεργοποίηση",
     "suggestNotice": "Προτείνονται %{count} προφίλ για αυτή την έξοδο",
     "suggestView": "Προβολή",
-    "suggestAction": "Εμφάνιση προτεινόμενων προφίλ"
+    "suggestAction": "Εμφάνιση προτεινόμενων προφίλ",
+    "spatial": "Χωρικός ήχος",
+    "spatialHint": "Διευρύνει τη στερεοφωνική σκηνή, απαλύνει τα ακουστικά με ακραίο πανόραμα ή προσθέτει λίγο χώρο.",
+    "spatialMode": "Λειτουργία",
+    "spatialCrossfeed": "Crossfeed",
+    "spatialWide": "Ευρύ",
+    "spatialRoom": "Δωμάτιο",
+    "spatialAmount": "Ποσότητα",
+    "spatialBassMono": "Μονοφωνικό μπάσο",
+    "spatialBassHint": "Διατηρεί το μπάσο κεντραρισμένο κάτω από αυτή τη συχνότητα. Το 0 το απενεργοποιεί.",
+    "spatialSpace": "Μέγεθος δωματίου",
+    "spatialStudio": "Στούντιο",
+    "spatialSmallRoom": "Μικρό δωμάτιο",
+    "spatialBigHall": "Μεγάλη αίθουσα",
+    "spatialCathedral": "Καθεδρικός ναός"
   }
 }

@@ -267,6 +267,20 @@
     "suggestEnable": "Engedélyezés",
     "suggestNotice": "%{count} profil javasolt ehhez a kimenethez",
     "suggestView": "Megtekintés",
-    "suggestAction": "Javasolt profilok megjelenítése"
+    "suggestAction": "Javasolt profilok megjelenítése",
+    "spatial": "Térbeli hang",
+    "spatialHint": "Szélesíti a sztereó színteret, enyhíti a szélsőségesen oldalra kevert hangokat fejhallgatón, vagy egy kis teret ad.",
+    "spatialMode": "Mód",
+    "spatialCrossfeed": "Keresztáthallás",
+    "spatialWide": "Széles",
+    "spatialRoom": "Terem",
+    "spatialAmount": "Mérték",
+    "spatialBassMono": "Mélyhang mono",
+    "spatialBassHint": "E frekvencia alatt a mélyhangokat középen tartja. A 0 kikapcsolja.",
+    "spatialSpace": "Szobaméret",
+    "spatialStudio": "Stúdió",
+    "spatialSmallRoom": "Kis szoba",
+    "spatialBigHall": "Nagy terem",
+    "spatialCathedral": "Katedrális"
   }
 }

@@ -1,6 +1,7 @@
 //! Refect's DSP core, shared by the engines and the UI: RBJ biquads, frequency responses and preset formats.
 
 pub mod preset;
+pub mod spatial;
 
 use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;

@@ -56,7 +56,7 @@ function Dial(props: { label: string; value: number; min: number; max: number; s
 function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void) | null }) {
   const creating = computed(() => props.status.creating);
   const playing = () => (
-    <View class={props.narrow ? "gap-4" : "gap-3 items-end"}>
+    <View class={props.narrow ? "gap-4" : "shrink-0 gap-3 items-end"}>
       <View class={props.narrow ? "flex-row items-center justify-between gap-6" : "flex-row items-start gap-6"}>
         <View class="shrink-0">
           <OutputMenu status={props.status} />
@@ -74,7 +74,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
   );
   return (
     <View class={props.narrow ? "group gap-6" : "group min-h-24 flex-row items-start gap-9"}>
-      <View class={props.narrow ? "flex-row items-start gap-3" : "flex-1 flex-row items-start gap-3"}>
+      <View class={props.narrow ? "min-w-0 flex-row items-start gap-3" : "min-w-0 flex-1 flex-row items-start gap-3"}>
         {props.onSidebar && (
           <View class="h-8 justify-center">
             <DotIconButton glyph="menu" label={copy.showSidebar} onPress={props.onSidebar} />
@@ -83,9 +83,9 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
         {creating() ? (
           <Naming />
         ) : (
-          <View class={props.narrow ? "flex-1 flex-row gap-3" : "flex-1 gap-3"}>
-            <View class={props.narrow ? "flex-1 flex-row items-center gap-3" : "flex-row items-center gap-6"}>
-              <Text class={`font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
+          <View class={props.narrow ? "min-w-0 flex-1 flex-row gap-3" : "min-w-0 flex-1 gap-3"}>
+            <View class={props.narrow ? "min-w-0 flex-1 flex-row items-center gap-3" : "min-w-0 flex-row items-center gap-6"}>
+              <Text class={`min-w-0 font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate ${props.narrow ? "flex-1" : ""}`}>{props.status.preset.name}</Text>
             </View>
             <PresetActions status={props.status} narrow={props.narrow} />
           </View>
@@ -396,7 +396,7 @@ export function EqualizerScreen() {
               <Checkup status={now()} onBack={home} onSettings={() => show("settings")} />
             ) : (
               <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
-                <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
+                <Header status={now()} narrow={narrow() || !oneRow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
                 <View class={beside() ? "flex-1 min-h-[280px] flex-row gap-12" : "flex-1 min-h-[260px]"}>
                   <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />
                   {beside() && <Apps status={now()} beside />}

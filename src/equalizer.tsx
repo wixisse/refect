@@ -9,7 +9,7 @@ import { hertz, shortHertz, signed } from "./format";
 import { DotIconButton } from "./icons";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
-import { advanced, DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
+import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
 import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
@@ -214,7 +214,7 @@ function BandFader(props: { band: Band; selected: boolean; onSelect: () => void 
 /** A slider with a crisp static readout in the label row instead of the moving thumb bubble. */
 function SpatialSlider(props: { label: string; readout: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
   return (
-    <View class="relative w-44">
+    <View class="relative w-56">
       <Slider label={props.label} value={[props.value]} range={{ min: props.min, max: props.max, step: props.step }} onChange={(e) => props.onChange(e.value[0] ?? props.value)} />
       <Text class="pointer-events-none absolute right-0 top-0 font-mono text-xs font-semibold tabular-nums text-foreground">{props.readout}</Text>
     </View>
@@ -252,7 +252,6 @@ function SpatialBar(props: { status: Status }) {
             <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
               <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={5} onChange={(amount) => setSpatial({ amount })} />
               <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={300} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
-              <Text class="flex-1 min-w-[180px] pt-5 text-xs leading-5 text-muted-foreground">{copy.spatialBassHint}</Text>
             </View>
           </>
         ) : (
@@ -326,8 +325,6 @@ export function EqualizerScreen() {
     <Sidebar status={now()} drawn={drawn} onBrowse={() => show("library")} onSettings={() => show("settings")} onOpen={home} onHide={() => (drawn ? drawer.set(false) : pin(false))} onEscape={goBack} />
   );
   const creating = computed(() => status()?.creating === true);
-  /** A new preset is only named and given a start until the user asks for its bands. */
-  const plain = computed(() => creating() && !advanced());
   effect(() => {
     if (!creating()) queueMicrotask(endNaming);
   });
@@ -400,15 +397,13 @@ export function EqualizerScreen() {
             ) : (
               <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
-                {!plain() && <SpatialBar status={now()} />}
-                {!plain() && (
-                  <View class={beside() ? "flex-1 min-h-[216px] flex-row gap-12" : "flex-1 min-h-[200px]"}>
-                    <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />
-                    {beside() && <Apps status={now()} beside />}
-                  </View>
-                )}
-                {!plain() && <Controls status={now()} oneRow={oneRow()} selected={selected()} onSelect={(index) => selected.set(index)} />}
-                {!plain() && !beside() && <Apps status={now()} beside={false} />}
+                <View class={beside() ? "flex-1 min-h-[280px] flex-row gap-12" : "flex-1 min-h-[260px]"}>
+                  <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />
+                  {beside() && <Apps status={now()} beside />}
+                </View>
+                <Controls status={now()} oneRow={oneRow()} selected={selected()} onSelect={(index) => selected.set(index)} />
+                {!beside() && <Apps status={now()} beside={false} />}
+                <SpatialBar status={now()} />
               </Scroll>
             )}
             {problems() !== "" && <Problems text={problems()} />}

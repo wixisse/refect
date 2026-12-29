@@ -7,6 +7,7 @@ import { DotIcon, DotIconButton, GhostIconButton } from "./icons";
 import { tint } from "./look";
 import { CheckItem, Dropdown } from "./menu";
 import { setAb, setAutoOutput, setOutput, status } from "./session";
+import { shown } from "./window";
 import type { Output, Status } from "./session";
 
 export function AbControl(props: { status: Status }) {
@@ -111,6 +112,7 @@ export function LevelMeter() {
   const rmsDb = signal(-60);
   const headroom = signal(60);
   effect(() => {
+    if (!shown()) return;
     let live = true;
     const sample = () => {
       const readRms = (Session as { rms?: () => number }).rms;

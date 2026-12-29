@@ -3,6 +3,7 @@ import { setLocale } from "nsh/i18n";
 import { Session } from "refect-native";
 import { copy } from "./copy";
 import { clear, message, reject, status } from "./session";
+import { shown } from "./window";
 import type { Appearance } from "./session";
 
 /** Whether the system compositor has backdrop blur enabled. */
@@ -108,13 +109,14 @@ export function followLook() {
     const language = status()?.look.language ?? "system";
     setLocale(language === "system" || language === "" ? null : language);
   });
-  // The system's blur switch can change while the app runs; follow it live.
+  // The system's blur switch can change while the app runs; follow it while the window is visible.
   effect(() => {
+    if (!shown()) return;
     queueMicrotask(() => blur.set(systemBlur()));
     const timer = setInterval(() => {
       const next = systemBlur();
       if (next !== untracked(blur)) blur.set(next);
-    }, 1500);
+    }, 5000);
     cleanup(() => clearInterval(timer));
   });
 }

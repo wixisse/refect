@@ -10,6 +10,7 @@ realfft = "3.5.1"
 refect-dsp = { path = "../refect-dsp" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 pipewire = { workspace = true }
 serde_json = { workspace = true }
 

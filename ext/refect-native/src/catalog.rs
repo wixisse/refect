@@ -28,12 +28,15 @@ pub struct Profile {
     pub details: String,
     #[serde(skip_serializing)]
     path: String,
+    /// Lower-cased searchable text, built once when the index is read.
+    #[serde(skip)]
+    search: String,
 }
 
 impl Profile {
-    /// Whether the name, which starts with the brand and product, or the measurement contains `query` in lower case.
+    /// Whether the lower-cased searchable text contains `query` in lower case.
     fn matches(&self, query: &str) -> bool {
-        [&self.name, &self.creator, &self.details].iter().any(|text| text.to_lowercase().contains(query))
+        self.search.contains(query)
     }
 }
 
@@ -44,13 +47,14 @@ struct Index {
 
 /// Reads an index whose every profile can be told from the others.
 fn read_index(text: &str) -> Result<Index, String> {
-    let index: Index = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let mut index: Index = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let mut ids = HashSet::new();
-    for Profile { id, .. } in &index.entries {
-        check_catalog_id(id)?;
-        if !ids.insert(id) {
-            return Err(format!("duplicate preset id {id}"));
+    for profile in &mut index.entries {
+        check_catalog_id(&profile.id)?;
+        if !ids.insert(profile.id.clone()) {
+            return Err(format!("duplicate preset id {}", profile.id));
         }
+        profile.search = format!("{} {} {}", profile.name, profile.creator, profile.details).to_lowercase();
     }
     Ok(index)
 }

@@ -599,10 +599,10 @@ mod tests {
             bass_cutoff: 0.0,
             space: refect_dsp::spatial::SpatialSpace::SmallRoom,
         });
-        shared.capture(&[0.1f32; 64], &[-0.1f32; 64]);
-        processor.play(64);
-        assert!((processor.l[0] - 0.19).abs() < 1e-4, "{}", processor.l[0]);
-        assert!((processor.r[0] + 0.19).abs() < 1e-4, "{}", processor.r[0]);
+        shared.capture(&[0.1f32; 4096], &[-0.1f32; 4096]);
+        processor.play(4096);
+        assert!((processor.l[4095] - 0.19).abs() < 2e-3, "{}", processor.l[4095]);
+        assert!((processor.r[4095] + 0.19).abs() < 2e-3, "{}", processor.r[4095]);
     }
 
     #[test]

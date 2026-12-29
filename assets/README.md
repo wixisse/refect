@@ -1,6 +1,6 @@
 # Refect icons
 
-Icons for Refect and its system tray indicator, authored in Omarchy's Papercraft language: a rounded body tile with a hard shadow, and four dotted equalizer columns in the theme's accent gradient.
+Icons for Refect and its system tray indicator. The beta app icon uses the Cream & Persimmon palette — warm cream macOS-style squircle tile, soft shadow and persimmon-to-amber dotted equalizer columns — while the tray mark stays a transparent four-column glyph.
 
 ## Files
 

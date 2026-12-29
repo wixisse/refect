@@ -32,10 +32,8 @@ test("a preset under the pointer", async () => {
 test("a new preset", async () => {
   const app = await open("./test/New.tsx", wide);
   await app.waitFor("IMPORT FILE");
-  await app.screenshot("shots/new.png");
-  await app.press("ADVANCED");
   await app.waitFor("16k");
-  await app.screenshot("shots/new-advanced.png");
+  await app.screenshot("shots/new.png");
 });
 
 test("the library", async () => {

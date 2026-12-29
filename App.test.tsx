@@ -324,13 +324,12 @@ test("the sidebar finds a group by its name and reverts a preset that is not ope
   expect(sent).toEqual([{ cmd: "revert", name: "Sony WH-1000XM4", file: null, catalog_id: null }]);
 });
 
-test("a new preset starts simple and keeps its name through the library", async () => {
+test("a new preset opens the full editor and keeps its name through the library", async () => {
   const sent: Command[] = [];
   const app = await open("./test/New.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("PRESET NAME");
-  expect(app.shows("16k")).toBe(false);
-  await app.press("ADVANCED");
   await app.waitFor("16k");
+  expect(app.shows("ADVANCED")).toBe(false);
   await app.type("label:Preset name", "Warm");
   await app.press("LIBRARY");
   await app.waitFor("AKG K371");

@@ -2,11 +2,12 @@ import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracke
 import type { ViewProps } from "nsh";
 import { BypassToggle } from "ely/audio";
 import { AbControl, LevelMeter, OutputMenu } from "./controls";
-import { Button, DropdownMenu, Fader, Knob, SegmentedControl, Slider, Switch, VolumeControl } from "ely/ui";
+import { Button, DropdownMenu, Fader, Knob, SegmentedControl, Switch, VolumeControl } from "ely/ui";
 import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { DotIconButton } from "./icons";
+import { ParticleBackdrop } from "./particles";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
@@ -211,12 +212,71 @@ function BandFader(props: { band: Band; selected: boolean; onSelect: () => void 
   );
 }
 
-/** A slider with a crisp static readout in the label row instead of the moving thumb bubble. */
+/** A precise ruler-rail slider in the NSH gallery style, with large crisp readout and scale numbers. */
 function SpatialSlider(props: { label: string; readout: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
+  const width = signal(0);
+  const dragging = signal(false);
+  const decimals = props.step >= 1 ? 0 : props.step >= 0.1 ? 1 : 2;
+  const ratio = () => Math.min(1, Math.max(0, (props.value - props.min) / (props.max - props.min)));
+  const snap = (raw: number) => {
+    const stepped = Math.round((raw - props.min) / props.step) * props.step + props.min;
+    const clamped = Math.min(props.max, Math.max(props.min, stepped));
+    return Number(clamped.toFixed(decimals));
+  };
+  const change = (raw: number) => {
+    const next = snap(raw);
+    if (Math.abs(next - props.value) > 1e-9) props.onChange(next);
+  };
+  const fromX = (x: number) => {
+    const w = width();
+    if (w <= 12) return;
+    const share = Math.min(1, Math.max(0, (x - 6) / (w - 12)));
+    change(props.min + (props.max - props.min) * share);
+  };
+  const ticks = Array.from({ length: 21 }, (_, i) => i);
+  const scales = [0, 1, 2, 3, 4].map((q) => (props.min + ((props.max - props.min) * q) / 4).toFixed(decimals));
   return (
-    <View class="relative w-52">
-      <Slider label={props.label} value={[props.value]} range={{ min: props.min, max: props.max, step: props.step }} onChange={(e) => props.onChange(e.value[0] ?? props.value)} />
-      <Text class="pointer-events-none absolute right-0 top-0 font-mono text-xs font-semibold tabular-nums text-foreground">{props.readout}</Text>
+    <View class="w-56 gap-1">
+      <View class="flex-row items-baseline justify-between gap-2">
+        <Text class="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{props.label}</Text>
+        <Text class="font-mono text-sm font-semibold leading-4 tabular-nums text-foreground">{props.readout}</Text>
+      </View>
+      <View class="gap-1">
+        <View class="h-2 flex-row items-end justify-between px-[6px]">
+          {ticks.map((i) => (
+            <View class={`w-px ${i % 5 === 0 ? "h-2 bg-muted-foreground" : "h-1 bg-border"}`} />
+          ))}
+        </View>
+        <View
+          class="relative h-6 justify-center"
+          onLayout={(e) => width.set(e.bounds.size.width)}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            dragging.set(true);
+            fromX(e.locationX);
+          }}
+          onResponderMove={(e) => fromX(e.locationX)}
+          onResponderRelease={() => dragging.set(false)}
+          onResponderTerminate={() => dragging.set(false)}
+          onWheel={(e) => change(props.value - wheelTurns(e) * props.step)}
+          role="adjustable"
+          accessibilityLabel={props.label}
+          accessibilityValue={{ text: props.readout }}
+        >
+          <View class="relative mx-[6px] h-2 border border-border bg-muted">
+            <View class="absolute left-0 top-0 bottom-0 bg-accent" style={{ width: `${ratio() * 100}%` }} />
+            <View
+              class={`absolute -ml-[5px] h-5 w-[10px] border border-background ${dragging() ? "bg-accent" : "bg-foreground"}`}
+              style={{ left: `${ratio() * 100}%`, top: -6 }}
+            />
+          </View>
+        </View>
+        <View class="flex-row justify-between px-[2px]">
+          {scales.map((label) => (
+            <Text class="font-mono text-xs font-medium leading-3 tabular-nums text-muted-foreground">{label}</Text>
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
@@ -419,9 +479,10 @@ export function EqualizerScreen() {
     cleanup(() => remove.forEach((unbind) => unbind()));
   });
   return (
-    <View class="flex-1">
+    <View class="flex-1 relative">
+      <ParticleBackdrop />
       {ready() ? (
-        <View class="flex-1 flex-row">
+        <View class="relative flex-1 flex-row">
           {narrow() ? (
             <Drawer open={drawer()} onClose={() => drawer.set(false)}>{() => sidebar(true)}</Drawer>
           ) : (
@@ -450,7 +511,7 @@ export function EqualizerScreen() {
           </View>
         </View>
       ) : (
-        <View class="flex-1 items-center justify-center">
+        <View class="relative flex-1 items-center justify-center">
           {problems() !== "" ? <Problems text={problems()} /> : <Text class="text-muted-foreground">{copy.starting}</Text>}
         </View>
       )}

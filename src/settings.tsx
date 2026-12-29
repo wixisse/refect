@@ -33,7 +33,7 @@ const fontChoices = (): Choice[] => [["sans", copy.fontSans], ["mono", copy.font
 /** Fonts Refect does not ship, which older settings may name. */
 const otherFontChoices = (): Choice[] => [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
 const sizeChoices = (): Choice[] => [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
-const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots], ["blocks", copy.vizBlocks], ["peaks", copy.vizPeaks], ["ribbon", copy.vizRibbon]];
 
 /** Each language named in its own script, so it is easy to find whichever language the app is showing. */
 const LANGUAGE_NAMES: Record<string, string> = {

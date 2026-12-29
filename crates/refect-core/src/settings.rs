@@ -26,7 +26,7 @@ choices! {
     TextSize { Default, Small, Large }
     CornerStyle { Default, Sharp, Round }
     AppStyle { Default, Pixel }
-    VizStyle { Bars, Line, Mirror, Dots }
+    VizStyle { Bars, Line, Mirror, Dots, Blocks, Peaks, Ribbon }
     PresetSort { Library, Name, Preamp }
 }
 

@@ -133,6 +133,8 @@
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
     }
+      .footer-badge { display: inline-flex; align-items: center; line-height: 0; vertical-align: middle; }
+    .footer-badge img { display: block; height: 26px; width: auto; }
   </style>
 </head>
 <body>
@@ -176,6 +178,7 @@
   </div>
   <footer class="foot">
     <span>Refect documentation · MIT License</span>
+    <a class="footer-badge" href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
     <span>Open source on <a href="https://github.com/wixisse/refect" target="_blank" rel="noopener">GitHub</a></span>
   </footer>
   <script>

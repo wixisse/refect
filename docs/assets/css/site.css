@@ -559,6 +559,9 @@ html[data-theme="ink"] .ticker-group i { background: #121214; }
 .footer-cols a { display: block; padding: 4px 0; text-decoration: none; font-size: 13.5px; color: rgba(242, 240, 235, 0.78); transition: color 0.16s, transform 0.16s; }
 .footer-cols a:hover { color: var(--amber); transform: translateX(2px); }
 .footer-bottom { max-width: var(--maxw); margin: 0 auto; padding: 20px 32px 0; border-top: 1px solid rgba(242, 240, 235, 0.14); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; font-size: 11.5px; color: rgba(242, 240, 235, 0.64); }
+.footer-badge { display: inline-flex; align-items: center; line-height: 0; opacity: 0.92; transition: opacity 0.18s ease; }
+.footer-badge:hover { opacity: 1; }
+.footer-badge img { display: block; height: 28px; width: auto; }
 
 /* ── Overlays ──────────────────────────────────────────────────── */
 .lightbox { position: fixed; inset: 0; z-index: 150; background: rgba(9, 9, 11, 0.94); display: flex; align-items: center; justify-content: center; padding: 28px; }

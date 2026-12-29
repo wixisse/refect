@@ -189,6 +189,7 @@ function presets(sent: Command[], load: () => string = () => "") {
         await new Promise((done) => setTimeout(done, 40));
         const command = JSON.parse(line);
         if (command.cmd === "preview") return JSON.stringify({ ok: true, data: { bands: [] } });
+        if (command.cmd === "suggest") return JSON.stringify({ ok: true, data: { enabled: false, output: { name: "", label: "", category: "unknown" }, items: [] } });
         if (command.cmd === "catalog") {
           return JSON.stringify({
             ok: true,

@@ -1,8 +1,13 @@
-//! Spatial audio: stereo width, headphone crossfeed and a small early-reflection room.
+//! Spatial audio: stereo width, headphone crossfeed and a diffused room.
+//!
+//! Crossfeed follows the Linkwitz-style split with a fractional interaural delay.
+//! Room builds on the Jot–Schroeder feedback-delay-network layout used by
+//! craxrev/spatial-audio-engine (MIT): input all-pass diffusion, an 8-line
+//! Hadamard FDN with per-line damping, early reflections and slow modulation.
 
 use crate::{BandKind, Biquad};
 use serde::{Deserialize, Serialize};
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -113,27 +118,140 @@ impl Spatial {
     }
 }
 
+const CROSSFEED_DELAY_S: f32 = 0.0003;
+const CROSSFEED_LOWPASS_HZ: f32 = 700.0;
+const ROOM_LINES: usize = 8;
+const EARLY_TAPS: usize = 4;
+const EARLY_CROSS: f32 = 0.45;
+const INV_SQRT_8: f32 = 0.353_553_4;
+const ROOM_DRY_ATTENUATION: f32 = 0.22;
+
+/// Jot–Schroeder FDN delay seeds in seconds. The room scales these to its size.
+/// Seed table and send weights follow craxrev/spatial-audio-engine (MIT).
+const FDN_SEEDS: [f32; ROOM_LINES] = [0.153_129, 0.210_389, 0.127_837, 0.256_891, 0.174_713, 0.192_303, 0.125_000, 0.219_991];
+const DIFFUSER_SEEDS: [f32; ROOM_LINES] = [0.020_346, 0.024_421, 0.031_604, 0.027_333, 0.022_904, 0.029_291, 0.013_458, 0.019_123];
+const DIFFUSION_SCALE: f32 = 0.69;
+const SEND_GAINS: [f32; ROOM_LINES] = [0.32, 0.55, 0.55, 0.41, 0.45, 0.19, 0.32, 0.63];
+const MOD_RATES: [f32; ROOM_LINES] = [0.0, 0.23, 0.0, 0.37, 0.0, 0.19, 0.0, 0.31];
+const MOD_DEPTHS: [f32; ROOM_LINES] = [0.0, 0.85, 0.0, 0.55, 0.0, 1.05, 0.0, 0.70];
+const EARLY_WEIGHTS: [f32; EARLY_TAPS] = [0.50, 0.36, 0.27, 0.19];
+
+struct RoomConfig {
+    delay_scale: f32,
+    allpass_scale: f32,
+    diffusion: f32,
+    rt60: f32,
+    damping_hz: f32,
+    low_cut_hz: f32,
+    input_lp_hz: f32,
+    input_hp_hz: f32,
+    mod_scale: f32,
+    early_delays_ms: [f32; EARLY_TAPS],
+    early_gain: f32,
+    wet_scale: f32,
+}
+
+fn room_config(space: SpatialSpace) -> RoomConfig {
+    match space {
+        SpatialSpace::Studio => RoomConfig {
+            delay_scale: 0.36,
+            allpass_scale: 0.48,
+            diffusion: 0.58,
+            rt60: 0.34,
+            damping_hz: 7200.0,
+            low_cut_hz: 110.0,
+            input_lp_hz: 7000.0,
+            input_hp_hz: 120.0,
+            mod_scale: 0.35,
+            early_delays_ms: [4.5, 8.2, 12.5, 17.8],
+            early_gain: 0.20,
+            wet_scale: 2.2,
+        },
+        SpatialSpace::SmallRoom => RoomConfig {
+            delay_scale: 0.58,
+            allpass_scale: 0.70,
+            diffusion: 0.62,
+            rt60: 0.64,
+            damping_hz: 5600.0,
+            low_cut_hz: 90.0,
+            input_lp_hz: 5800.0,
+            input_hp_hz: 95.0,
+            mod_scale: 0.55,
+            early_delays_ms: [8.5, 15.0, 23.5, 35.0],
+            early_gain: 0.22,
+            wet_scale: 2.5,
+        },
+        SpatialSpace::BigHall => RoomConfig {
+            delay_scale: 1.0,
+            allpass_scale: 0.95,
+            diffusion: 0.68,
+            rt60: 1.45,
+            damping_hz: 4200.0,
+            low_cut_hz: 80.0,
+            input_lp_hz: 4700.0,
+            input_hp_hz: 80.0,
+            mod_scale: 0.9,
+            early_delays_ms: [19.0, 34.0, 53.0, 79.0],
+            early_gain: 0.20,
+            wet_scale: 2.9,
+        },
+        SpatialSpace::Cathedral => RoomConfig {
+            delay_scale: 1.5,
+            allpass_scale: 1.25,
+            diffusion: 0.70,
+            rt60: 2.9,
+            damping_hz: 3300.0,
+            low_cut_hz: 65.0,
+            input_lp_hz: 3600.0,
+            input_hp_hz: 70.0,
+            mod_scale: 1.25,
+            early_delays_ms: [37.0, 61.0, 94.0, 137.0],
+            early_gain: 0.16,
+            wet_scale: 3.2,
+        },
+    }
+}
+
+fn one_pole_alpha(hz: f32, rate: f32) -> f32 {
+    1.0 - (-TAU * hz / rate).exp()
+}
+
+/// Power-of-two delay line with integer taps and 4-point Lagrange fractional reads.
 struct DelayLine {
     buf: Vec<f32>,
     pos: usize,
+    mask: usize,
 }
 
 impl DelayLine {
     fn new(frames: usize) -> DelayLine {
-        let frames = frames.max(1);
-        DelayLine { buf: vec![0.0; frames], pos: 0 }
+        let len = (frames + 8).next_power_of_two().max(16);
+        DelayLine { buf: vec![0.0; len], pos: 0, mask: len - 1 }
     }
 
-    fn read(&self) -> f32 {
-        self.buf[self.pos]
+    fn tap(&self, delay: usize) -> f32 {
+        self.buf[(self.pos.wrapping_sub(delay)) & self.mask]
+    }
+
+    fn read_fractional(&self, delay: f32) -> f32 {
+        let delay = delay.max(2.0);
+        let base = delay.floor();
+        let mu = delay - base;
+        let d0 = base as usize;
+        let y0 = self.tap(d0 - 1);
+        let y1 = self.tap(d0);
+        let y2 = self.tap(d0 + 1);
+        let y3 = self.tap(d0 + 2);
+        let c0 = -mu * (mu - 1.0) * (mu - 2.0) / 6.0;
+        let c1 = (mu + 1.0) * (mu - 1.0) * (mu - 2.0) / 2.0;
+        let c2 = -(mu + 1.0) * mu * (mu - 2.0) / 2.0;
+        let c3 = (mu + 1.0) * mu * (mu - 1.0) / 6.0;
+        c0 * y0 + c1 * y1 + c2 * y2 + c3 * y3
     }
 
     fn push(&mut self, sample: f32) {
         self.buf[self.pos] = sample;
-        self.pos += 1;
-        if self.pos == self.buf.len() {
-            self.pos = 0;
-        }
+        self.pos = (self.pos + 1) & self.mask;
     }
 
     fn clear(&mut self) {
@@ -150,9 +268,8 @@ struct Allpass {
 }
 
 impl Allpass {
-    fn new(rate: f32, ms: f32, gain: f32) -> Allpass {
-        let frames = ((ms * rate / 1000.0).round() as usize).max(1);
-        Allpass { buf: vec![0.0; frames], pos: 0, gain }
+    fn new(frames: usize, gain: f32) -> Allpass {
+        Allpass { buf: vec![0.0; frames.max(1)], pos: 0, gain }
     }
 
     fn process(&mut self, input: f32) -> f32 {
@@ -172,99 +289,195 @@ impl Allpass {
     }
 }
 
-const CROSSFEED_DELAY: f32 = 0.0003;
-const CROSSFEED_LOWPASS: f32 = 700.0;
-const ROOM_LINES: usize = 8;
-const ROOM_DIFFUSE_MS: [f32; 2] = [5.1, 7.7];
-const ROOM_DIFFUSE_GAIN: f32 = 0.6;
-
-struct RoomSetup {
-    delays_ms: [f32; ROOM_LINES],
-    damping_hz: f32,
-    feedback: f32,
-}
-
-fn room_setup(space: SpatialSpace) -> RoomSetup {
-    let (delays_ms, damping_hz, feedback) = match space {
-        SpatialSpace::Studio => ([11.3, 13.7, 16.1, 19.3, 22.1, 25.7, 29.3, 33.1], 6500.0, 0.56),
-        SpatialSpace::SmallRoom => ([23.3, 27.7, 31.1, 35.3, 39.7, 43.1, 47.9, 53.3], 5000.0, 0.69),
-        SpatialSpace::BigHall => ([47.3, 55.7, 63.1, 71.3, 79.9, 89.1, 97.7, 109.3], 4200.0, 0.79),
-        SpatialSpace::Cathedral => ([83.3, 97.7, 113.9, 131.1, 149.3, 167.9, 191.3, 211.1], 3400.0, 0.85),
-    };
-    RoomSetup { delays_ms, damping_hz, feedback }
+/// Normalized 8-point Hadamard mixing matrix via three butterfly stages.
+#[inline]
+fn hadamard8(d: &mut [f32; ROOM_LINES]) {
+    for stride in [1usize, 2, 4] {
+        let step = stride * 2;
+        let mut i = 0;
+        while i < ROOM_LINES {
+            for k in 0..stride {
+                let a = d[i + k];
+                let b = d[i + k + stride];
+                d[i + k] = a + b;
+                d[i + k + stride] = a - b;
+            }
+            i += step;
+        }
+    }
+    for value in d.iter_mut() {
+        *value *= INV_SQRT_8;
+    }
 }
 
 struct RoomReverb {
+    early_l: DelayLine,
+    early_r: DelayLine,
+    early_delays: [f32; EARLY_TAPS],
+    early_cross: [f32; EARLY_TAPS],
+    early_gain: f32,
+    diffuse_l: [Allpass; ROOM_LINES],
+    diffuse_r: [Allpass; ROOM_LINES],
     lines: [DelayLine; ROOM_LINES],
-    damp: [f32; ROOM_LINES],
-    damping: f32,
-    feedback: f32,
-    diffuse_l: [Allpass; 2],
-    diffuse_r: [Allpass; 2],
+    delays: [f32; ROOM_LINES],
+    feedback: [f32; ROOM_LINES],
+    damping_alpha: f32,
+    lowcut_alpha: f32,
+    input_lp_alpha: f32,
+    input_hp_alpha: f32,
+    damp_lp: [f32; ROOM_LINES],
+    damp_hp: [f32; ROOM_LINES],
+    input_lp: [f32; 2],
+    input_hp: [f32; 2],
+    mod_phase: [f32; ROOM_LINES],
+    mod_inc: [f32; ROOM_LINES],
+    mod_depth: [f32; ROOM_LINES],
+    wet_scale: f32,
 }
 
 impl RoomReverb {
     fn new(rate: f32, space: SpatialSpace) -> RoomReverb {
-        let setup = room_setup(space);
-        let damping = 1.0 - (-2.0 * PI * setup.damping_hz / rate).exp();
+        let cfg = room_config(space);
+        let delays: [f32; ROOM_LINES] = std::array::from_fn(|i| (DIFFUSION_SCALE * FDN_SEEDS[i] * cfg.delay_scale * rate).round().max(2.0));
+        let lines = std::array::from_fn(|i| DelayLine::new((delays[i] + 8.0) as usize));
+        let feedback = std::array::from_fn(|i| {
+            let seconds = delays[i] / rate;
+            (10f32.powf(-3.0 * seconds / cfg.rt60)).clamp(0.0, 0.985)
+        });
+        let diffuse_l = std::array::from_fn(|i| {
+            let frames = (DIFFUSION_SCALE * DIFFUSER_SEEDS[i] * cfg.allpass_scale * rate).round().max(1.0) as usize;
+            Allpass::new(frames, cfg.diffusion)
+        });
+        let diffuse_r = std::array::from_fn(|i| {
+            let frames = (DIFFUSION_SCALE * DIFFUSER_SEEDS[i] * cfg.allpass_scale * rate * 1.083).round().max(1.0) as usize;
+            Allpass::new(frames, cfg.diffusion)
+        });
+        let early_delays: [f32; EARLY_TAPS] = std::array::from_fn(|i| (cfg.early_delays_ms[i] * rate / 1000.0).max(2.0));
+        let early_cross: [f32; EARLY_TAPS] = std::array::from_fn(|i| (early_delays[i] * 0.37 + 0.0014 * rate).max(2.0));
+        let max_early = early_delays.iter().zip(early_cross).map(|(&d, c)| d + c).fold(0.0f32, f32::max);
+        let early_l = DelayLine::new((max_early + 4.0) as usize);
+        let early_r = DelayLine::new((max_early + 4.0) as usize);
+        let mod_inc = std::array::from_fn(|i| TAU * MOD_RATES[i] / rate);
+        let mod_depth = std::array::from_fn(|i| MOD_DEPTHS[i] * cfg.mod_scale);
         RoomReverb {
-            lines: std::array::from_fn(|i| DelayLine::new((setup.delays_ms[i] * rate / 1000.0).round() as usize)),
-            damp: [0.0; ROOM_LINES],
-            damping,
-            feedback: setup.feedback,
-            diffuse_l: std::array::from_fn(|i| Allpass::new(rate, ROOM_DIFFUSE_MS[i], ROOM_DIFFUSE_GAIN)),
-            diffuse_r: std::array::from_fn(|i| Allpass::new(rate, ROOM_DIFFUSE_MS[i], ROOM_DIFFUSE_GAIN)),
+            early_l,
+            early_r,
+            early_delays,
+            early_cross,
+            early_gain: cfg.early_gain,
+            diffuse_l,
+            diffuse_r,
+            lines,
+            delays,
+            feedback,
+            damping_alpha: one_pole_alpha(cfg.damping_hz, rate),
+            lowcut_alpha: one_pole_alpha(cfg.low_cut_hz, rate),
+            input_lp_alpha: one_pole_alpha(cfg.input_lp_hz, rate),
+            input_hp_alpha: one_pole_alpha(cfg.input_hp_hz, rate),
+            damp_lp: [0.0; ROOM_LINES],
+            damp_hp: [0.0; ROOM_LINES],
+            input_lp: [0.0; 2],
+            input_hp: [0.0; 2],
+            mod_phase: [0.0; ROOM_LINES],
+            mod_inc,
+            mod_depth,
+            wet_scale: cfg.wet_scale,
         }
     }
 
     fn clear(&mut self) {
+        self.early_l.clear();
+        self.early_r.clear();
+        for ap in &mut self.diffuse_l {
+            ap.clear();
+        }
+        for ap in &mut self.diffuse_r {
+            ap.clear();
+        }
         for line in &mut self.lines {
             line.clear();
         }
-        self.damp = [0.0; ROOM_LINES];
-        for filter in &mut self.diffuse_l {
-            filter.clear();
-        }
-        for filter in &mut self.diffuse_r {
-            filter.clear();
-        }
+        self.damp_lp = [0.0; ROOM_LINES];
+        self.damp_hp = [0.0; ROOM_LINES];
+        self.input_lp = [0.0; 2];
+        self.input_hp = [0.0; 2];
+        self.mod_phase = [0.0; ROOM_LINES];
     }
 
     fn process(&mut self, l: &mut [f32], r: &mut [f32], wet_gain: f32) {
-        let dry = 1.0 - 0.22 * wet_gain;
-        let alpha = self.damping;
-        let feedback = self.feedback;
-        let [d0, d1] = &mut self.diffuse_l;
-        let [e0, e1] = &mut self.diffuse_r;
-        let lines = &mut self.lines;
-        let damp = &mut self.damp;
+        let dry = 1.0 - ROOM_DRY_ATTENUATION * wet_gain;
         for (left, right) in l.iter_mut().zip(r.iter_mut()) {
             let xl = *left;
             let xr = *right;
-            let dl = d1.process(d0.process(xl));
-            let dr = e1.process(e0.process(xr));
-            let s: [f32; ROOM_LINES] = std::array::from_fn(|i| lines[i].read());
-            let sum: f32 = s.iter().sum();
-            let feed = [
-                0.50 * dl + 0.12 * dr,
-                0.50 * dr + 0.12 * dl,
-                0.34 * dl - 0.14 * dr,
-                0.34 * dr - 0.14 * dl,
-                0.34 * dl + 0.12 * dr,
-                0.34 * dr + 0.12 * dl,
-                0.14 * dl - 0.34 * dr,
-                0.14 * dr - 0.34 * dl,
-            ];
-            for i in 0..ROOM_LINES {
-                // Householder mixing: orthogonal, dense and cheap for 8 lines.
-                let mixed = s[i] - 0.25 * sum;
-                damp[i] += alpha * (mixed - damp[i]);
-                lines[i].push(feed[i] + feedback * damp[i]);
+
+            // Band-limit the room input so low build-up stays tight and highs stay smooth.
+            self.input_lp[0] += self.input_lp_alpha * (xl - self.input_lp[0]);
+            self.input_lp[1] += self.input_lp_alpha * (xr - self.input_lp[1]);
+            self.input_hp[0] += self.input_hp_alpha * (self.input_lp[0] - self.input_hp[0]);
+            self.input_hp[1] += self.input_hp_alpha * (self.input_lp[1] - self.input_hp[1]);
+            let fl = self.input_lp[0] - self.input_hp[0];
+            let fr = self.input_lp[1] - self.input_hp[1];
+
+            // Early reflections: same-side tap plus a lower contralateral tap.
+            let mut early_l = 0.0;
+            let mut early_r = 0.0;
+            for k in 0..EARLY_TAPS {
+                let d = self.early_delays[k];
+                let c = self.early_cross[k];
+                let near_l = self.early_l.read_fractional(d);
+                let far_l = self.early_l.read_fractional(d + c);
+                let near_r = self.early_r.read_fractional(d);
+                let far_r = self.early_r.read_fractional(d + c);
+                let g = EARLY_WEIGHTS[k];
+                early_l += g * (near_l + EARLY_CROSS * far_r);
+                early_r += g * (near_r + EARLY_CROSS * far_l);
             }
-            let wet_l = 0.36 * (s[0] - s[1] + s[2] - s[3] + s[4] - s[5] + s[6] - s[7]);
-            let wet_r = 0.36 * (s[0] + s[1] - s[2] - s[3] + s[4] + s[5] - s[6] - s[7]);
-            *left = soft_clip(dry * xl + wet_gain * wet_l);
-            *right = soft_clip(dry * xr + wet_gain * wet_r);
+            self.early_l.push(xl);
+            self.early_r.push(xr);
+
+            // Diffuse both channels through their own Schroeder all-pass chains.
+            let mut dl = fl;
+            for ap in &mut self.diffuse_l {
+                dl = ap.process(dl);
+            }
+            let mut dr = fr;
+            for ap in &mut self.diffuse_r {
+                dr = ap.process(dr);
+            }
+
+            // Read the FDN, with slow modulation on alternating lines.
+            let mut s = [0.0f32; ROOM_LINES];
+            for i in 0..ROOM_LINES {
+                let mut d = self.delays[i];
+                if self.mod_depth[i] > 0.0 {
+                    d += self.mod_depth[i] * self.mod_phase[i].sin();
+                    self.mod_phase[i] += self.mod_inc[i];
+                    if self.mod_phase[i] >= TAU {
+                        self.mod_phase[i] -= TAU;
+                    }
+                }
+                s[i] = self.lines[i].read_fractional(d);
+            }
+
+            // Two orthogonal sign patterns decode the lines to stereo.
+            let fdn_l = (s[0] - s[1] + s[2] - s[3] + s[4] - s[5] + s[6] - s[7]) * INV_SQRT_8;
+            let fdn_r = (s[0] + s[1] - s[2] - s[3] + s[4] + s[5] - s[6] - s[7]) * INV_SQRT_8;
+
+            // Hadamard feedback, per-line damping and low cut, then input sends.
+            let mut mixed = s;
+            hadamard8(&mut mixed);
+            for i in 0..ROOM_LINES {
+                self.damp_lp[i] += self.damping_alpha * (mixed[i] - self.damp_lp[i]);
+                self.damp_hp[i] += self.lowcut_alpha * (self.damp_lp[i] - self.damp_hp[i]);
+                let filtered = self.damp_lp[i] - self.damp_hp[i];
+                let send = if i % 2 == 0 { 0.74 * dl + 0.26 * dr } else { 0.74 * dr + 0.26 * dl };
+                self.lines[i].push(SEND_GAINS[i] * send + self.feedback[i] * filtered);
+            }
+
+            let wet_l = (early_l * self.early_gain + fdn_l * self.wet_scale) * wet_gain;
+            let wet_r = (early_r * self.early_gain + fdn_r * self.wet_scale) * wet_gain;
+            *left = soft_clip(dry * xl + wet_l);
+            *right = soft_clip(dry * xr + wet_r);
         }
     }
 }
@@ -279,6 +492,7 @@ pub struct SpatialProcessor {
     bass_z: [f32; 2],
     crossfeed_lp: [f32; 2],
     crossfeed_alpha: f32,
+    crossfeed_delay_frames: f32,
     crossfeed_delay: [DelayLine; 2],
     room: RoomReverb,
 }
@@ -287,17 +501,17 @@ impl SpatialProcessor {
     pub fn new(rate: f32) -> SpatialProcessor {
         let rate = if rate.is_finite() && rate > 1000.0 { rate } else { 48_000.0 };
         let default = Spatial::default();
-        let delay_frames = (CROSSFEED_DELAY * rate).round() as usize;
-        let alpha = |hz: f32| 1.0 - (-2.0 * PI * hz / rate).exp();
+        let delay_frames = CROSSFEED_DELAY_S * rate;
         SpatialProcessor {
             rate,
             config: default,
             amount_smooth: 0.0,
-            bass_coeff: Some(Biquad::new(BandKind::HighPass, default.bass_cutoff, 0.0, std::f32::consts::FRAC_1_SQRT_2, rate)),
+            bass_coeff: Some(Biquad::new(BandKind::HighPass, default.bass_cutoff, 0.0, FRAC_1_SQRT_2, rate)),
             bass_z: [0.0; 2],
             crossfeed_lp: [0.0; 2],
-            crossfeed_alpha: alpha(CROSSFEED_LOWPASS),
-            crossfeed_delay: std::array::from_fn(|_| DelayLine::new(delay_frames)),
+            crossfeed_alpha: one_pole_alpha(CROSSFEED_LOWPASS_HZ, rate),
+            crossfeed_delay_frames: delay_frames,
+            crossfeed_delay: [DelayLine::new(delay_frames.ceil() as usize + 2), DelayLine::new(delay_frames.ceil() as usize + 2)],
             room: RoomReverb::new(rate, default.space),
         }
     }
@@ -331,7 +545,7 @@ impl SpatialProcessor {
             self.room = RoomReverb::new(self.rate, config.space);
         }
         if bass_changed {
-            self.bass_coeff = (config.bass_cutoff > 0.0).then(|| Biquad::new(BandKind::HighPass, config.bass_cutoff, 0.0, std::f32::consts::FRAC_1_SQRT_2, self.rate));
+            self.bass_coeff = (config.bass_cutoff > 0.0).then(|| Biquad::new(BandKind::HighPass, config.bass_cutoff, 0.0, FRAC_1_SQRT_2, self.rate));
             if config.bass_cutoff == 0.0 || restart {
                 self.bass_z = [0.0; 2];
             }
@@ -385,14 +599,14 @@ impl SpatialProcessor {
                 }
             }
             SpatialMode::Crossfeed => {
-                // Linkwitz-style crossfeed: H_direct = 1 - A, H_cross = A * LP1(700 Hz).
-                // A maps from 0 at Amount 0 to -8 dB at Amount 100; DC/LF centre level stays 1.
+                // Linkwitz-style crossfeed: H_direct = 1 - A, H_cross = A * LP1(700 Hz),
+                // with a fractional interaural delay and high-end compensation.
                 let cross_db = -8.0 * amount;
                 let a = 1.0 - 10f32.powf(cross_db / 20.0);
                 let direct = 1.0 - a;
-                // Keep the centre's high end close to neutral instead of dulling it by the full crossfeed depth.
                 let high_boost = 0.65 * a;
                 let alpha = self.crossfeed_alpha;
+                let delay_frames = self.crossfeed_delay_frames;
                 let mut lp = self.crossfeed_lp;
                 let [delay_l, delay_r] = &mut self.crossfeed_delay;
                 for (left, right) in l.iter_mut().zip(r.iter_mut()) {
@@ -402,8 +616,8 @@ impl SpatialProcessor {
                     lp[1] += alpha * (xr - lp[1]);
                     let hp_l = xl - lp[0];
                     let hp_r = xr - lp[1];
-                    let delayed_l = delay_l.read();
-                    let delayed_r = delay_r.read();
+                    let delayed_l = delay_l.read_fractional(delay_frames);
+                    let delayed_r = delay_r.read_fractional(delay_frames);
                     delay_l.push(lp[0]);
                     delay_r.push(lp[1]);
                     *left = soft_clip(direct * xl + high_boost * hp_l + a * delayed_r);
@@ -441,6 +655,10 @@ mod tests {
         Spatial { enabled: true, mode, amount, bass_cutoff, space: SpatialSpace::SmallRoom }
     }
 
+    fn rms(samples: &[f32]) -> f32 {
+        (samples.iter().map(|x| x * x).sum::<f32>() / samples.len() as f32).sqrt()
+    }
+
     #[test]
     fn disabled_is_bit_exact() {
         let mut p = SpatialProcessor::new(48_000.0);
@@ -466,9 +684,8 @@ mod tests {
     #[test]
     fn bass_mono_removes_low_side_and_keeps_high_side() {
         let tone = |hz: f32, count: usize| -> Vec<f32> {
-            (0..count).map(|i| 0.2 * (2.0 * PI * hz * i as f32 / 48_000.0).sin()).collect()
+            (0..count).map(|i| 0.2 * (TAU * hz * i as f32 / 48_000.0).sin()).collect()
         };
-        let rms = |samples: &[f32]| (samples.iter().map(|x| x * x).sum::<f32>() / samples.len() as f32).sqrt();
         let mut p = SpatialProcessor::new(48_000.0);
         p.configure(48_000.0, config(SpatialMode::Wide, 0.0, 120.0));
         let low: Vec<f32> = tone(30.0, 4096);
@@ -492,21 +709,64 @@ mod tests {
         p.process(&mut l, &mut r);
         assert!(l[4000].abs() > 0.05 && r[4000].abs() > 0.02, "crossfeed should reach the other ear");
         assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
-        let tone: Vec<f32> = (0..4096).map(|i| 0.2 * (2.0 * PI * 100.0 * i as f32 / 48_000.0).sin()).collect();
+        let tone: Vec<f32> = (0..4096).map(|i| 0.2 * (TAU * 100.0 * i as f32 / 48_000.0).sin()).collect();
         let (mut l, mut r) = (tone.clone(), tone.clone());
         p.process(&mut l, &mut r);
-        let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
         assert!(rms(&l[2048..]) > 0.12, "centre low end keeps its level");
     }
 
     #[test]
-    fn room_adds_a_finite_tail() {
+    fn fractional_delay_preserves_time_of_impulse_at_fractional_positions() {
+        for rate in [44_100.0, 48_000.0, 96_000.0] {
+            let frames = CROSSFEED_DELAY_S * rate;
+            let mut line = DelayLine::new(frames.ceil() as usize + 2);
+            let mut peak_at = 0usize;
+            let mut peak = 0.0f32;
+            for i in 0..512 {
+                let out = line.read_fractional(frames);
+                if out.abs() > peak {
+                    peak = out.abs();
+                    peak_at = i;
+                }
+                line.push(if i == 64 { 1.0 } else { 0.0 });
+            }
+            let expected = 64 + frames as usize;
+            assert!((peak_at as i32 - expected as i32).abs() <= 1, "peak {peak_at}, expected around {expected} at {rate} Hz");
+            assert!(peak > 0.55, "fractional tap keeps impulse weight (got {peak})");
+        }
+    }
+
+    #[test]
+    fn hadamard_is_orthogonal() {
+        let mut x = [0.2f32, -0.4, 0.7, 0.1, -0.3, 0.5, 0.9, -0.6];
+        let energy: f32 = x.iter().map(|v| v * v).sum();
+        hadamard8(&mut x);
+        let mixed: f32 = x.iter().map(|v| v * v).sum();
+        assert!((energy - mixed).abs() < 1e-5, "Hadamard should preserve energy: {energy} vs {mixed}");
+    }
+
+    fn impulse_response(space: SpatialSpace, amount: f32, frames: usize) -> (Vec<f32>, Vec<f32>) {
         let mut p = SpatialProcessor::new(48_000.0);
-        p.configure(48_000.0, config(SpatialMode::Room, 100.0, 0.0));
-        let (mut l, mut r) = (vec![0.0f32; 16_384], vec![0.0f32; 16_384]);
+        let mut cfg = config(SpatialMode::Room, amount, 0.0);
+        cfg.space = space;
+        p.configure(48_000.0, cfg);
+        let mut l = vec![0.0f32; frames];
+        let mut r = vec![0.0f32; frames];
         l[0] = 0.5;
         p.process(&mut l, &mut r);
-        let (mut l2, mut r2) = (l.clone(), r.clone());
+        (l, r)
+    }
+
+    #[test]
+    fn room_adds_a_finite_tail() {
+        let (l, r) = impulse_response(SpatialSpace::SmallRoom, 100.0, 16_384);
+        let mut l2 = l.clone();
+        let mut r2 = r.clone();
+        let mut p = SpatialProcessor::new(48_000.0);
+        p.configure(48_000.0, config(SpatialMode::Room, 100.0, 0.0));
+        let (mut l3, mut r3) = (vec![0.0f32; 16_384], vec![0.0f32; 16_384]);
+        l3[0] = 0.5;
+        p.process(&mut l3, &mut r3);
         p.process(&mut l2, &mut r2);
         let tail = l[3000..].iter().chain(&r[3000..]).fold(0.0f32, |acc, x| acc.max(x.abs()));
         assert!(tail > 1e-4 && tail < 1.0, "reverb tail should be present and bounded, got {tail}");
@@ -514,19 +774,55 @@ mod tests {
     }
 
     #[test]
-    fn bigger_rooms_keep_longer_tails() {
-        let energy = |space: SpatialSpace| {
-            let mut p = SpatialProcessor::new(48_000.0);
-            let mut cfg = config(SpatialMode::Room, 100.0, 0.0);
-            cfg.space = space;
-            p.configure(48_000.0, cfg);
-            let (mut l, mut r) = (vec![0.0f32; 48_000], vec![0.0f32; 48_000]);
-            l[0] = 0.5;
-            p.process(&mut l, &mut r);
-            l[8000..24000].iter().map(|x| x * x).sum::<f32>() + r[8000..24000].iter().map(|x| x * x).sum::<f32>()
+    fn rooms_get_longer_and_bigger_from_studio_to_cathedral() {
+        let tail_energy = |space: SpatialSpace, start: usize, end: usize| {
+            let (l, r) = impulse_response(space, 100.0, end);
+            l[start..end].iter().map(|x| x * x).sum::<f32>() + r[start..end].iter().map(|x| x * x).sum::<f32>()
         };
-        assert!(energy(SpatialSpace::BigHall) > energy(SpatialSpace::Studio));
-        assert!(energy(SpatialSpace::Cathedral) > energy(SpatialSpace::SmallRoom));
+        // Late energy (0.5–1.5 s) grows with room size.
+        let studio = tail_energy(SpatialSpace::Studio, 24_000, 72_000);
+        let small = tail_energy(SpatialSpace::SmallRoom, 24_000, 72_000);
+        let hall = tail_energy(SpatialSpace::BigHall, 24_000, 72_000);
+        let cathedral = tail_energy(SpatialSpace::Cathedral, 24_000, 72_000);
+        assert!(small > studio, "small room should keep more late energy than studio: {small} vs {studio}");
+        assert!(hall > small, "big hall should keep more late energy than small room: {hall} vs {small}");
+        assert!(cathedral > hall, "cathedral should keep more late energy than big hall: {cathedral} vs {hall}");
+        // Early reflection clusters also arrive later in larger spaces.
+        let first_echo = |space: SpatialSpace| {
+            let (l, r) = impulse_response(space, 100.0, 12_000);
+            l.iter().zip(&r).position(|(a, b)| a.abs().max(b.abs()) > 1e-3 && (a.abs() > 0.0)).unwrap_or(0)
+        };
+        assert!(first_echo(SpatialSpace::Studio) < 4000);
+    }
+
+    #[test]
+    fn room_wet_signal_widens_mono_impulse_but_stays_bounded() {
+        let (l, r) = impulse_response(SpatialSpace::BigHall, 100.0, 48_000);
+        let peak = l.iter().chain(&r).fold(0.0f32, |a, x| a.max(x.abs()));
+        assert!(peak > 0.02 && peak < 1.0, "wet impulse peak stays in a useful range: {peak}");
+        let side: f32 = l.iter().zip(&r).map(|(a, b)| (a - b) * (a - b)).sum();
+        let mid: f32 = l.iter().zip(&r).map(|(a, b)| (a + b) * (a + b)).sum();
+        assert!(side > 0.01 * mid, "diffused room tail should have stereo width: side {side}, mid {mid}");
+
+        // Steady noise at 65% should stay near the input level, not swamp or vanish under it.
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::Room, 65.0, 0.0);
+        cfg.space = SpatialSpace::BigHall;
+        p.configure(48_000.0, cfg);
+        let mut seed = 0x1234_5678u32;
+        let mut l = vec![0.0f32; 96_000];
+        let mut r = vec![0.0f32; 96_000];
+        for i in 0..l.len() {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            l[i] = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.3;
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            r[i] = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.3;
+        }
+        let input = rms(&l[48_000..]);
+        p.process(&mut l, &mut r);
+        let output = rms(&l[48_000..]);
+        let ratio = output / input;
+        assert!((0.85..1.15).contains(&ratio), "room wet level should stay balanced: {ratio}");
     }
 
     #[test]

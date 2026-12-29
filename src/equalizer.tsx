@@ -211,6 +211,16 @@ function BandFader(props: { band: Band; selected: boolean; onSelect: () => void 
   );
 }
 
+/** A slider with a crisp static readout in the label row instead of the moving thumb bubble. */
+function SpatialSlider(props: { label: string; readout: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
+  return (
+    <View class="relative w-44">
+      <Slider label={props.label} value={[props.value]} range={{ min: props.min, max: props.max, step: props.step }} onChange={(e) => props.onChange(e.value[0] ?? props.value)} />
+      <Text class="pointer-events-none absolute right-0 top-0 font-mono text-xs font-semibold tabular-nums text-foreground">{props.readout}</Text>
+    </View>
+  );
+}
+
 const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
@@ -240,12 +250,8 @@ function SpatialBar(props: { status: Status }) {
               )}
             </View>
             <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-              <View class="w-44">
-                <Slider label={copy.spatialAmount} value={[amount()]} range={{ min: 0, max: 100, step: 5 }} format="{value}%" onChange={(e) => setSpatial({ amount: e.value[0] })} />
-              </View>
-              <View class="w-44">
-                <Slider label={copy.spatialBassMono} value={[bassCutoff()]} range={{ min: 0, max: 300, step: 10 }} format="{value} Hz" onChange={(e) => setSpatial({ bass_cutoff: e.value[0] })} />
-              </View>
+              <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={5} onChange={(amount) => setSpatial({ amount })} />
+              <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={300} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
               <Text class="flex-1 min-w-[180px] pt-5 text-xs leading-5 text-muted-foreground">{copy.spatialBassHint}</Text>
             </View>
           </>

@@ -56,7 +56,7 @@ refect-cli import ./ParametricEQ.txt "My headphones" --select
 
 ## Settings and status JSON
 
-Preferences live in `settings.json` inside the config directory (`$XDG_CONFIG_HOME/refect` or `~/.config/refect` on Linux and macOS; `%APPDATA%\refect` on Windows). It stores appearance choices, equalizer display options, installed bundled AutoEQ names, the last output device in use, and per-output autoload links. Saved presets are stored under `presets/`.
+Preferences live in `settings.json` inside the config directory (`$XDG_CONFIG_HOME/refect` or `~/.config/refect` on Linux and macOS; `%APPDATA%\refect` on Windows). It stores appearance choices, equalizer display options, spatial audio settings, installed bundled AutoEQ names, the last output device in use, and per-output autoload links. Saved presets are stored under `presets/`.
 
 The running app writes `status.json` atomically on change in the cache directory (`$XDG_CACHE_HOME/refect` or `~/.cache/refect` on Linux and macOS; `%LOCALAPPDATA%\refect` on Windows). `refect-cli --json status` returns the same envelope:
 
@@ -64,7 +64,7 @@ The running app writes `status.json` atomically on change in the cache directory
 { "ok": true, "data": { "engine": "running", "preset": {}, "outputs": [], "apps": [], "library": [] } }
 ```
 
-In addition to `engine`, `preset`, `bypass`, `ab`, `auto_preamp`, `auto_output`, `output`, `outputs`, `apps`, `library`, `autoload`, and `appearance`, `data` contains:
+In addition to `engine`, `preset`, `bypass`, `ab`, `auto_preamp`, `spatial`, `auto_output`, `output`, `outputs`, `apps`, `library`, `autoload`, and `appearance`, `data` contains:
 
 - `error`: current highest-priority error message, or `null`
 - `ab`: `null`, or `{ slot, match, trim_db }` while an A/B comparison is on — `slot` is `0` (A) or `1` (B), `match` whether the engine trims B to play as loud as A, `trim_db` the trim now applied; the command is `{ "cmd": "ab", "slot": "a"|"b" }`, `{ "cmd": "ab", "stop": true }`, `{ "cmd": "ab", "active": true }` or `{ "cmd": "ab", "match": true|false }`

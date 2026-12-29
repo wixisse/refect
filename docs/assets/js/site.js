@@ -857,6 +857,9 @@
 
   /* ── Screenshot gallery ────────────────────────────────── */
   const shots = [
+    { src: 'assets/shots/spatial-dark.png', title: 'Spatial audio', desc: 'Spatial audio sits at the bottom of the main equalizer page: Room with an 8-line diffused tail in Studio, Small room, Big hall or Cathedral, plus Amount and Bass mono.' },
+    { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: 'The enlarged 10-band curve and controls stay up front while Room, Studio and the rest of spatial audio sit in the Orng light palette.' },
+    { src: 'assets/shots/new-preset.png', title: 'New preset, full editor', desc: 'Naming a new preset opens the curve, faders, filter knobs and spatial row straight away. Start flat, copy the current preset, or import a file.' },
     { src: 'assets/shots/orng-light.png', title: 'Orng, light', desc: 'The full equalizer in the Orng light palette: paper surfaces, sharp corners, Doto headings, the 10-band curve, faders and knobs.' },
     { src: 'assets/shots/orng-dark.png', title: 'Orng, dark', desc: 'The same editor in ink and amber. Every surface, line and control follows the active palette.' },
     { src: 'assets/shots/osaka-jade.png', title: 'Osaka Jade', desc: 'One of 46 named themes, each with light and dark variants and its own accent. Here the jade palette takes over the whole window.' },
@@ -939,7 +942,7 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.3.0</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.3.1</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
       note: '<span>Linux x86_64 / arm64 · tar.gz + AppImage</span><span>SHA-256 verified · no sudo</span>'
@@ -950,7 +953,7 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.3.0</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.3.1</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
       note: '<span>macOS 14.4+ · Intel / Apple Silicon · tar.gz + DMG</span><span>SHA-256 verified · no sudo</span>'
@@ -961,7 +964,7 @@
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.3.0\'',
+        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.3.1\'',
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>'
       ].join('\n'),
       raw: 'irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex',

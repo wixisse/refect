@@ -61,7 +61,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 
 - Saved presets live in `$XDG_CONFIG_HOME/refect/presets/` (`~/.config/refect/presets/`) on Linux and macOS or `%APPDATA%\refect\presets\` on Windows.
 - The sidebar searches by name or group and includes an options menu with `Show`, `Sort`, and `Rows` (`Compact` and `Detailed`).
-- **New preset** offers a name field, starting points (`Start flat`, `Copy current`, `Import file`), and an **Advanced** toggle for the curve, faders, and filter controls. There is no separate Bands table tab.
+- **New preset** offers a name field and starting points (`Start flat`, `Copy current`, `Import file`) and opens the full curve, faders, spatial audio row, and filter controls straight away. There is no separate Bands table tab or setup toggle.
 - Online OPRA results load in batches of 100 via **Show 100 more**. Installed online presets store an optional `catalog_id` field to identify their catalog record.
 - Deleting a saved preset requires confirmation. Exports default to EasyEffects JSON.
 
@@ -77,12 +77,12 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 - Wide windows show the collapsible preset sidebar with color-coded groups, counts, an active-preset marker, and hover curve preview; secondary controls appear on hover or focus.
 - **Mini mode** switches the main window to a compact 420×240 floating layout with preset switching, bypass, A/B, output, preamp, output level meter, and a Full mode control.
 - A **command palette** (`Ctrl/Cmd+K`) and keyboard shortcut sheet (`?`) expose navigation, preset, output, theme, and EQ actions; band/preamp edits have undo/redo.
-- Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. Minimum window width is 480 px.
+- Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. When the docked sidebar leaves less room for the header, the preset title stacks above the output, bypass and A/B controls so long preset names never collide with them. Minimum window width is 480 px.
 - Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. Dotted spectrum columns, sidebar group collapse, active-preset breathing marker, palette fade, toast rise, and menu transitions use the NSH animation system and respect reduced motion.
 
 ## Install
 
-On Linux, `./install.sh` packages the app to `~/.local/share/refect/app`, links `refect` and copies `refect-cli` into `~/.local/bin`, and installs icons, launcher, and agent skill.
+On Linux, `./install.sh` packages the app to `~/.local/share/refect/app`, links `refect` and copies `refect-cli` into `~/.local/bin`, and installs icons, launcher, and agent skill. `REFECT_ICON=dark ./install.sh` selects the espresso dark icon variant; both light and dark Cream & Persimmon assets live in `assets/`.
 
 ## Tests and screenshots
 

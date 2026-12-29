@@ -6,6 +6,7 @@
 #
 # From a Refect git checkout on Linux (builds from source, installs refect-cli):
 #   ./install.sh
+#   REFECT_ICON=dark ./install.sh    # espresso dark app icon
 #
 # Options: --version VERSION, -h | --help. Environment overrides are listed
 # in --help. The script is POSIX sh and never reads from stdin.
@@ -39,11 +40,11 @@ Refect installer for Linux and macOS
 
 Usage:
   curl -fsSL $SITE_URL/install.sh | sh
-  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.3.0
+  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.3.1
   ./install.sh          from a Refect git checkout on Linux (builds from source)
 
 Options:
-  --version VERSION     Install a specific release (for example 0.3.0 or v0.3.0)
+  --version VERSION     Install a specific release (for example 0.3.1 or v0.3.1)
   -h, --help            Show this help
 
 Environment:
@@ -51,6 +52,7 @@ Environment:
   REFECT_MANIFEST_URL   Use another latest.json manifest (mirrors, testing)
   BIN_DIR               Linux: directory for the refect command (default: ~/.local/bin)
   XDG_DATA_HOME         Linux: user data directory (default: ~/.local/share)
+  REFECT_ICON           Source builds: light (default) or dark app icon
   REFECT_APP_DIR        macOS: folder that will contain Refect.app
                         (default: /Applications when writable, otherwise ~/Applications)
 
@@ -184,6 +186,12 @@ install_from_source() {
   data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
   config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
   app_dir="$data_dir/refect/app"
+  icon_style="${REFECT_ICON:-light}"
+  case "$icon_style" in
+    light) icon_prefix="refect" ;;
+    dark) icon_prefix="refect-dark" ;;
+    *) die "REFECT_ICON must be light or dark." ;;
+  esac
 
   has nsh || die "nsh was not found on PATH. Install NSH 0.11.0 first: curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.11.0 sh"
   has cargo || die "cargo was not found on PATH. Install Rust stable first."
@@ -206,9 +214,10 @@ install_from_source() {
   install -Dm755 "$root/.nsh/cli/bin/refect-cli" "$bin_dir/refect-cli"
 
   # App icon (hicolor theme), metainfo and desktop launcher using the app id.
-  install -Dm644 "$root/assets/refect.svg" "$data_dir/icons/hicolor/scalable/apps/$APP_ID.svg"
+  [ ! -f "$root/assets/$icon_prefix-256.png" ] || install -Dm644 "$root/assets/$icon_prefix-256.png" "$app_dir/$APP_ID.png"
+  install -Dm644 "$root/assets/$icon_prefix.svg" "$data_dir/icons/hicolor/scalable/apps/$APP_ID.svg"
   for size in 16 22 24 32 48 64 128 256 512; do
-    install -Dm644 "$root/assets/refect-$size.png" "$data_dir/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
+    install -Dm644 "$root/assets/$icon_prefix-$size.png" "$data_dir/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
   done
   write_linux_desktop_file "$data_dir/applications" "$bin_dir"
   refresh_linux_caches "$data_dir"
@@ -220,7 +229,7 @@ install_from_source() {
   say "Refect (source build) is installed."
   say "  App:      $app_dir"
   say "  Commands: $bin_dir/refect, $bin_dir/refect-cli"
-  say "  Launcher: Refect in your applications menu"
+  say "  Launcher: Refect in your applications menu ($icon_style icon)"
   case ":${PATH:-}:" in
     *":$bin_dir:"*) ;;
     *) say "  Note: $bin_dir is not on PATH. Add it with: export PATH=\"$bin_dir:\$PATH\"" ;;

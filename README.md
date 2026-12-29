@@ -20,6 +20,7 @@ Refect 0.3 is the NSH + ELY rewrite.
 ## Features
 
 - **10-band parametric EQ**: live response curve, draggable band points, floating band inspector, faders and knobs, preamp, bypass, auto preamp, and volume-matched A/B comparison
+- **Spatial audio**: on the main equalizer page below the band controls — **Crossfeed** (Linkwitz-style channel blend with a fractional interaural delay and high-end compensation), **Wide** (mid/side widening up to +90%), and **Room** (8-line Jot–Schroeder Hadamard feedback-delay reverb with input diffusion, early reflections, per-line damping, subtle modulation and Studio, Small room, Big hall and Cathedral sizes), with Amount 0–100 and Bass mono 0–300 Hz. It follows EQ/preamp, is bypassed by the global bypass switch, and is controllable from `refect-cli spatial`
 - **Output level meter**: ELY's gallery LedBar driven by smoothed RMS output — green, accent and red LED zones with a live percent readout
 - **Fast editing**: undo/redo for band and preamp changes, reset band gain, band enable/disable, and band selection shortcuts
 - **Command palette** (`Ctrl/Cmd+K`): search and jump to pages, presets, outputs, actions, and themes
@@ -30,18 +31,23 @@ Refect 0.3 is the NSH + ELY rewrite.
 - **Suggested for this output**: matches connected headphones and audio devices by name against bundled, installed and catalog profiles, and ranks nearby installed profiles by similarity to saved presets and edits. Suggestions stay on-device, can be installed or opened in one step, kept for that output, dismissed, and turned off or restored under **Settings → Suggestions**
 - **Setup check**: a plain-language diagnostic page for engine state, output, preset, apps, theme, sample rate and platform-specific next steps, opened from the command palette
 - **Languages**: 31 languages with a native-name picker, automatic system-language following (including regional tags), and right-to-left layout for Arabic, Hebrew and Persian
-- **Preset workflow**: per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
+- **Preset workflow**: New preset opens the full editor straight away with flat, copy or import starting points; per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
 - **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink, Windows loopback, macOS 14.4+ Core Audio process tap
 - **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, language, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, suggestion controls, About/updates, and system blur with translucent surfaces when the desktop enables blur
 - **Omarchy integration**: live theme following on Linux, including themes with inline comments such as Rose Meridian
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators
 - **Tray persistence**: closing the window keeps Refect running; launching again reopens it
+- **Icons and overhead**: Cream & Persimmon light and dark macOS-style squircle app icons; spectrum/meter polling pauses while the window is closed, blur checks run only when visible, catalog search reuses precomputed text, and the Linux change watcher exits with Refect
 
 ## Screenshots
 
-| Response curve | Extra theme picker |
+| Spatial audio | Response curve |
 | --- | --- |
-| ![Curve and faders](docs/images/eq.png) | ![Appearance and theme picker](docs/images/appearance.png) |
+| ![Spatial audio on the main equalizer page](docs/images/spatial.png) | ![Curve and faders](docs/images/eq.png) |
+
+| Extra theme picker | New preset |
+| --- | --- |
+| ![Appearance and theme picker](docs/images/appearance.png) | ![New preset with the full editor open](docs/images/new-preset.png) |
 
 | Preset catalog | Edited preset |
 | --- | --- |
@@ -112,11 +118,11 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-To pin a release, run `... | sh -s -- --version 0.3.0` on Linux or macOS, or set `$env:REFECT_VERSION = '0.3.0'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
+To pin a release, run `... | sh -s -- --version 0.3.1` on Linux or macOS, or set `$env:REFECT_VERSION = '0.3.1'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
 
 Release downloads include `tar.gz` and AppImage builds for Linux (x86_64 and arm64), `.zip` archives with `Refect.exe` for Windows (x64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 
-On Linux the installer places the app in `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and installs the app icon, metainfo and desktop launcher (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`. Cloning the repository and running `./install.sh` on Linux still builds from source and also installs `refect-cli` and the agent skill.
+On Linux the installer places the app in `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and installs the app icon, metainfo and desktop launcher (`BIN_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` apply). `refect-cli` is not bundled in release archives; build it with `cargo build --release -p refect-cli`. Cloning the repository and running `./install.sh` on Linux still builds from source and also installs `refect-cli` and the agent skill. Source installs accept `REFECT_ICON=dark ./install.sh` for the espresso dark icon variant (the default is the warm cream light icon).
 
 ## Keyboard shortcuts
 

@@ -30,18 +30,22 @@ All matching happens locally; no audio or usage data leaves the device. Dismisse
 
 ## Create a preset
 
-Open **New preset** from the sidebar. The form provides a name field and three starting points:
+Open **New preset** from the sidebar. The form provides a name field and three starting points, with the full editor already open:
 
 1. Choose **Start flat**, **Copy current**, or **Import file**.
 2. Enter a clear name, such as `HD 600 · soft bass lift` or `Jazz · warm and relaxed`.
-3. Toggle **Advanced** to edit the response curve, faders, and filter knobs.
+3. Edit the response curve, faders, filter knobs, and optional spatial audio settings if needed.
 4. Save the preset. It is written to the `presets/` folder in your config directory and becomes active.
 
 Keep measured headphone corrections distinct from subjective listening presets by naming the model and source when known.
 
-### Advanced editing
+### Editing bands
 
 Each band has a filter type, center frequency, gain, and Q. Drag band points on the response curve to adjust frequency and gain, use the faders for band gains and the preamp knob for preamp, or set exact values with the band controls.
+
+### Spatial audio
+
+The **Spatial audio** row sits at the bottom of the main equalizer page. Enable it to choose **Crossfeed** (fractional-delay channel blend with high-end compensation), **Wide** (mid/side widening), or **Room** (8-line Hadamard feedback-delay reverb with input diffusion, early reflections, damping and modulation); Room also offers **Studio**, **Small room**, **Big hall**, and **Cathedral** sizes. **Amount** controls intensity (0–100) and **Bass mono** (0–300 Hz, 0 turns it off) folds low-frequency side content to mono. Spatial audio runs after EQ and preamp, respects global bypass, and is controlled from the CLI with `refect-cli spatial on`, `spatial mode room`, `spatial space big-hall`, `spatial amount 65`, and `spatial bass 120`.
 
 Descriptions, authorship, and categories are not separate fields in saved Refect JSON. Community downloads retain creator attribution in the preset name and display creator and measurement details in the library.
 

@@ -33,6 +33,11 @@ refect-cli remove "Sennheiser HD 600"     # hide/remove AutoEQ preset from the a
 refect-cli preset "HD 600"                # select by exact or unique substring
 refect-cli rescan                         # reload preset files from disk
 refect-cli bypass on                      # compare against unprocessed sound
+refect-cli spatial on                     # enable spatial audio
+refect-cli spatial mode room              # crossfeed, wide or room
+refect-cli spatial space big-hall         # studio, small-room, big-hall, cathedral (Room mode)
+refect-cli spatial amount 65              # intensity 0-100
+refect-cli spatial bass 120               # Bass mono cutoff in Hz, or off
 refect-cli ab                             # start an A/B comparison, or toggle between the slots
 refect-cli ab a                           # put slot A up (starts the comparison, b likewise)
 refect-cli ab stop                        # end the comparison
@@ -83,6 +88,7 @@ refect-cli delete "Bass lift"
 The local control channel accepts these JSON requests directly, even though `refect-cli` has no dedicated subcommand for them:
 
 - `{"cmd":"settings","set":{...}}` — updates appearance and equalizer display fields. Changes are written only if every field in `set` is valid.
+- `{"cmd":"spatial","set":{"enabled":true,"mode":"room","space":"big-hall","amount":65,"bass_cutoff":120}}` — updates any subset of spatial settings atomically; rejected changes leave all settings untouched.
 - `{"cmd":"preset-list","filter":...,"sort":...,"compact":...}` — updates sidebar preset list options. At least one field must be provided.
 - `{"cmd":"autoload","output":"<name>","off":true}` — removes the autoload link for the named output, or for the current output when `output` is omitted.
 - `{"cmd":"ping"}` — checks whether Refect is listening and returns `{"ok":true,"data":{"pong":true,"pid":<pid>}}` with the running process ID.

@@ -60,9 +60,9 @@
       <canvas class="dotfield" id="dotfield" aria-hidden="true"></canvas>
       <div class="hero-inner">
         <div class="hero-copy">
-          <p class="version-line reveal"><span class="pulse-dot" aria-hidden="true"></span>v0.3.0 <span class="sep">/</span> Linux, Windows &amp; macOS <span class="sep">/</span> open source</p>
+          <p class="version-line reveal"><span class="pulse-dot" aria-hidden="true"></span>v0.3.1 <span class="sep">/</span> Linux, Windows &amp; macOS <span class="sep">/</span> open source</p>
           <h1 class="hero-title reveal" style="--d:60ms">Shape<br>what you<br><span class="title-accent">hear.</span></h1>
-          <p class="hero-lede reveal" style="--d:120ms">A 10-band parametric equalizer that lives on your desktop. Studio-grade controls, 12,594 measured headphone profiles, output that follows you — and 31 languages.</p>
+          <p class="hero-lede reveal" style="--d:120ms">A 10-band parametric equalizer that lives on your desktop. Studio-grade controls, 12,594 measured headphone profiles, output that follows you — 31 languages and spatial audio.</p>
           <div class="hero-actions reveal" style="--d:180ms">
             <a class="btn btn-amber btn-lg" href="https://github.com/wixisse/refect/releases/latest" target="_blank" rel="noopener">
               Download Refect
@@ -269,6 +269,25 @@
           </div>
         </article>
 
+        <!-- Spatial audio -->
+        <article class="bento-card card-spatial reveal">
+          <div>
+            <h3>Space,<br>without leaving<br>your headphones.</h3>
+            <p>Crossfeed softens hard-panned recordings, Wide opens the stereo image, and Room adds a diffused tail in four sizes. Bass mono keeps the low end centered.</p>
+          </div>
+          <div class="spatial-demo" aria-hidden="true">
+            <div class="sp-head"><span><i></i>Spatial audio</span><em>On</em></div>
+            <div class="sp-label">Mode</div>
+            <div class="sp-seg"><span>Crossfeed</span><span>Wide</span><span class="is-on">Room</span></div>
+            <div class="sp-label">Room size</div>
+            <div class="sp-seg"><span>Studio</span><span>Small room</span><span class="is-on">Big hall</span><span>Cathedral</span></div>
+            <div class="sp-sliders">
+              <div><div class="sp-row"><span>Amount</span><b>65%</b></div><div class="sp-track"><i style="width:65%"></i><u style="left:65%"></u></div></div>
+              <div><div class="sp-row"><span>Bass mono</span><b>120 Hz</b></div><div class="sp-track"><i style="width:40%"></i><u style="left:40%"></u></div></div>
+            </div>
+          </div>
+        </article>
+
         <!-- Suggestions -->
         <article class="bento-card card-suggest reveal">
           <div>
@@ -449,23 +468,23 @@
       <header class="section-head reveal">
         <p class="section-tag">Inside Refect</p>
         <h2>Made of paper,<br>ink &amp; sound.</h2>
-        <p>Real captures from Refect 0.2 — the curve editor, the library, themes and the mini window. Pick any shot to look closer.</p>
+        <p>Real captures from Refect — spatial audio, the curve editor, the library, themes and the mini window. Pick any shot to look closer.</p>
       </header>
       <div class="shot-gallery reveal">
         <div class="shot-stage">
           <button class="shot-main" id="shot-main" type="button" aria-label="Open screenshot full size">
             <span class="shot-frame">
-              <img id="shot-image" src="assets/shots/orng-light.png" alt="Refect in the Orng light theme showing the Late Night EQ curve" width="1360" height="820">
+              <img id="shot-image" src="assets/shots/spatial-dark.png" alt="Refect with spatial audio enabled in Room mode, Big hall size, on the main equalizer page" width="1360" height="820">
             </span>
             <span class="shot-mini-tag" aria-hidden="true">Mini mode · 420 × 240 window</span>
             <span class="shot-zoom" aria-hidden="true">Open full size ↗</span>
           </button>
           <div class="shot-caption">
             <div>
-              <h3 id="shot-title">Orng, light</h3>
-              <p id="shot-desc">Warm paper surfaces, sharp corners and Doto headings. The full 10-band curve, drag nodes, faders and knobs in one place.</p>
+              <h3 id="shot-title">Spatial audio</h3>
+              <p id="shot-desc">Spatial audio on the main equalizer page: Room with an 8-line diffused tail in Studio, Small room, Big hall or Cathedral, plus Amount and Bass mono.</p>
             </div>
-            <div class="shot-count"><span id="shot-index">01</span> / <span id="shot-total">08</span></div>
+            <div class="shot-count"><span id="shot-index">01</span> / <span id="shot-total">11</span></div>
           </div>
         </div>
         <div class="shot-thumbs" id="shot-thumbs" role="tablist" aria-label="Screenshots"></div>

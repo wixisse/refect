@@ -1,8 +1,8 @@
 {
   "name": "Refect",
   "id": "io.github.wixisse.refect",
-  "version": "0.3.0",
-  "build": 3,
+  "version": "0.3.1",
+  "build": 4,
   "singleInstance": true,
   "updater": { "github": "wixisse/refect" },
   "macos": { "infoPlist": { "NSAudioCaptureUsageDescription": "Refect captures system audio to apply your equalizer settings before playback." } },

@@ -2,6 +2,7 @@ import { Canvas, cleanup, computed, createAnimatedValue, effect, reduceMotion, s
 import type { AnimatedValue } from "nsh";
 import { Equalizer, Session } from "refect-native";
 import { copy, KINDS } from "./copy";
+import { shown as windowShown } from "./window";
 import { shortHertz, signed } from "./format";
 import { editBand, editing, opened, previewed, rate, status } from "./session";
 import type { Band } from "./session";
@@ -114,7 +115,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
   const shown = bars.map(() => 0);
   const metered = computed(() => look()?.show_spectrum === true);
   effect(() => {
-    if (!metered()) return;
+    if (!metered() || !windowShown()) return;
     const meter = setInterval(() => {
       const levels = Session.spectrum();
       bars.forEach((bar, i) => {

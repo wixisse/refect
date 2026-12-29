@@ -19,11 +19,9 @@ const REVEALED = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-1
 
 /** What the user set up for the new preset; it outlives a visit to the library, not the preset. */
 const naming = signal("");
-export const advanced = signal(false);
 
 export function endNaming() {
   naming.set("");
-  advanced.set(false);
 }
 
 const start = (from: "flat" | "copy") => command(`new-${opened()}`, { cmd: "new", from });
@@ -367,11 +365,8 @@ export function Naming() {
   };
   return (
     <View class="flex-1 gap-2">
-      <View class="flex-row items-end gap-3">
-        <View class="flex-1">
-          <TextField label={copy.presetName} value={naming()} onChange={(e) => naming.set(e.value)} onSubmit={save} />
-        </View>
-        <Button label={copy.advanced} variant={advanced() ? "primary" : "outline"} size="small" onPress={() => advanced.set(!untracked(advanced))} />
+      <View>
+        <TextField label={copy.presetName} value={naming()} onChange={(e) => naming.set(e.value)} onSubmit={save} />
       </View>
       <View class="min-h-8 flex-row flex-wrap items-center gap-3">
         <Button label={copy.save} variant="accent" size="small" onPress={save} />

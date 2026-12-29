@@ -5,6 +5,7 @@ use crate::devices::{AppStream, OutputDevice, Snapshot, app_failed, settle, unre
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
+use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -42,7 +43,21 @@ pub fn change_watcher() -> Arc<AtomicU64> {
 
 /// Counts changes until the subscription ends.
 fn count_changes(changes: &AtomicU64) -> std::io::Result<ExitStatus> {
-    let mut child = Command::new("pactl").arg("subscribe").env("LC_ALL", "C").stdout(Stdio::piped()).spawn()?;
+    let mut command = Command::new("pactl");
+    command.arg("subscribe").env("LC_ALL", "C").stdout(Stdio::piped());
+    // Do not leave a `pactl subscribe` orphan behind if Refect quits or is killed.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if libc::getppid() == 1 {
+                libc::_exit(0);
+            }
+            Ok(())
+        });
+    }
+    let mut child = command.spawn()?;
     let read = child.stdout.take().into_iter().flat_map(|stdout| BufReader::new(stdout).lines()).try_for_each(|line| {
         // Every `pactl` call is itself a client event.
         if !line?.contains(" on client ") {

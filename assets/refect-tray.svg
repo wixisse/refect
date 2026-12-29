@@ -3,8 +3,8 @@
   <desc>Refect's four dotted equalizer columns in the theme's main color, sized for the tray.</desc>
   <defs>
     <linearGradient id="main" gradientUnits="userSpaceOnUse" x1="8" y1="58" x2="58" y2="14">
-      <stop stop-color="#9c94c8"/>
-      <stop offset="1" stop-color="#b5b0d4"/>
+      <stop stop-color="#ffb25b"/>
+      <stop offset="1" stop-color="#e2552b"/>
     </linearGradient>
   </defs>
   <!-- Four dotted columns, widened to fill the tray box. -->

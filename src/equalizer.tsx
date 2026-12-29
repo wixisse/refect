@@ -7,7 +7,6 @@ import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { DotIconButton } from "./icons";
-import { ParticleBackdrop } from "./particles";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
@@ -479,10 +478,9 @@ export function EqualizerScreen() {
     cleanup(() => remove.forEach((unbind) => unbind()));
   });
   return (
-    <View class="flex-1 relative">
-      <ParticleBackdrop />
+    <View class="flex-1">
       {ready() ? (
-        <View class="relative flex-1 flex-row">
+        <View class="flex-1 flex-row">
           {narrow() ? (
             <Drawer open={drawer()} onClose={() => drawer.set(false)}>{() => sidebar(true)}</Drawer>
           ) : (
@@ -511,7 +509,7 @@ export function EqualizerScreen() {
           </View>
         </View>
       ) : (
-        <View class="relative flex-1 items-center justify-center">
+        <View class="flex-1 items-center justify-center">
           {problems() !== "" ? <Problems text={problems()} /> : <Text class="text-muted-foreground">{copy.starting}</Text>}
         </View>
       )}

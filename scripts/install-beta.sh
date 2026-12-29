@@ -8,6 +8,12 @@ BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 APP_ID="io.github.wixisse.refect.beta"
+ICON_STYLE="${REFECT_BETA_ICON:-light}"
+case "$ICON_STYLE" in
+  light) ICON_PREFIX="refect" ;;
+  dark) ICON_PREFIX="refect-dark" ;;
+  *) echo "REFECT_BETA_ICON must be light or dark." >&2; exit 1 ;;
+esac
 APP_PARENT="$DATA_DIR/refect-beta"
 APP_DIR="$APP_PARENT/app"
 CLI_PATH="$APP_PARENT/refect-cli"
@@ -39,6 +45,8 @@ cp -R "$PKG_DIR" "$APP_DIR.new"
 mv "$APP_DIR.new" "$APP_DIR"
 rm -rf "$APP_DIR.old"
 install -Dm755 "$ROOT/.nsh/cli/bin/refect-cli" "$CLI_PATH"
+# Swap the bundle icon when the dark variant is requested; light is packaged by default.
+install -Dm644 "$ROOT/assets/$ICON_PREFIX-256.png" "$APP_DIR/io.github.wixisse.refect.beta.png"
 
 # Wrappers mark this build as the beta channel so it keeps its own settings,
 # cache, lock and control socket and can run alongside stable Refect.
@@ -56,9 +64,9 @@ EOF
 chmod 755 "$BIN_DIR/refect-beta-cli"
 
 # Icons and launcher with a beta app id so it sits beside Refect in the app menu.
-install -Dm644 "$ROOT/assets/refect.svg" "$DATA_DIR/icons/hicolor/scalable/apps/$APP_ID.svg"
+install -Dm644 "$ROOT/assets/$ICON_PREFIX.svg" "$DATA_DIR/icons/hicolor/scalable/apps/$APP_ID.svg"
 for size in 16 22 24 32 48 64 128 256 512; do
-  install -Dm644 "$ROOT/assets/refect-$size.png" "$DATA_DIR/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
+  install -Dm644 "$ROOT/assets/$ICON_PREFIX-$size.png" "$DATA_DIR/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
 done
 mkdir -p "$DATA_DIR/applications"
 rm -f "$DATA_DIR/applications/refect-beta.desktop"
@@ -86,6 +94,6 @@ echo ""
 echo "Refect Beta $VERSION is installed alongside stable Refect."
 echo "  App:      $APP_DIR"
 echo "  Commands: $BIN_DIR/refect-beta, $BIN_DIR/refect-beta-cli"
-echo "  Launcher: Refect Beta in your applications menu"
+echo "  Launcher: Refect Beta in your applications menu ($ICON_STYLE icon)"
 echo "  Data:     $CONFIG_DIR/refect-beta (channel isolated)"
 echo "Stable Refect (refect, refect-cli) was not changed."

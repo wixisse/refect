@@ -96,7 +96,7 @@ pub struct Spatial {
 
 impl Default for Spatial {
     fn default() -> Spatial {
-        Spatial { enabled: false, mode: SpatialMode::Crossfeed, amount: 50.0, bass_cutoff: 120.0, space: SpatialSpace::SmallRoom }
+        Spatial { enabled: false, mode: SpatialMode::Wide, amount: 60.0, bass_cutoff: 120.0, space: SpatialSpace::SmallRoom }
     }
 }
 
@@ -272,7 +272,7 @@ impl SpatialProcessor {
         let amount = (self.config.amount / 100.0).clamp(0.0, 1.0);
         match self.config.mode {
             SpatialMode::Wide => {
-                let width = 1.0 + 0.5 * amount;
+                let width = 1.0 + 0.9 * amount;
                 for (left, right) in l.iter_mut().zip(r.iter_mut()) {
                     let mid = (*left + *right) * 0.5;
                     let side = (*left - *right) * 0.5 * width;
@@ -281,8 +281,8 @@ impl SpatialProcessor {
                 }
             }
             SpatialMode::Crossfeed => {
-                let mix = 0.55 * amount;
-                let scale = 1.0 / (1.0 + 0.9 * mix);
+                let mix = 0.85 * amount;
+                let scale = 1.0 / (1.0 + 0.85 * mix);
                 let alpha = self.crossfeed_alpha;
                 let mut lp = self.crossfeed_lp;
                 let [delay_l, delay_r] = &mut self.crossfeed_delay;
@@ -301,8 +301,8 @@ impl SpatialProcessor {
                 self.crossfeed_lp = lp;
             }
             SpatialMode::Room => {
-                let wet_gain = 0.55 * amount;
-                let dry_gain = 1.0 - 0.30 * wet_gain;
+                let wet_gain = 0.9 * amount;
+                let dry_gain = 1.0 - 0.25 * wet_gain;
                 let alpha = self.room_alpha;
                 let feedback = self.room_feedback;
                 let mut damp = self.room_damp;
@@ -322,8 +322,8 @@ impl SpatialProcessor {
                     d1.push(xr + feedback * damp[1]);
                     d2.push(0.7 * xl + 0.3 * xr + feedback * damp[2]);
                     d3.push(0.3 * xl + 0.7 * xr + feedback * damp[3]);
-                    let wet_l = 0.35 * (s0 - s1 + s2 - s3);
-                    let wet_r = 0.35 * (s0 + s1 - s2 + s3);
+                    let wet_l = 0.5 * (s0 - s1 + s2 - s3);
+                    let wet_r = 0.5 * (s0 + s1 - s2 + s3);
                     *left = soft_clip(dry_gain * xl + wet_gain * wet_l);
                     *right = soft_clip(dry_gain * xr + wet_gain * wet_r);
                 }
@@ -371,7 +371,7 @@ mod tests {
         p.configure(48_000.0, config(SpatialMode::Wide, 100.0, 0.0));
         let (mut l, mut r) = ([0.1f32; 64], [-0.1f32; 64]);
         p.process(&mut l, &mut r);
-        assert!((l[0] - 0.15).abs() < 1e-4 && (r[0] + 0.15).abs() < 1e-4, "side should be 1.5x");
+        assert!((l[0] - 0.19).abs() < 1e-4 && (r[0] + 0.19).abs() < 1e-4, "side should be 1.9x");
         let (mut l, mut r) = ([0.2f32; 64], [0.2f32; 64]);
         p.process(&mut l, &mut r);
         assert!((l[0] - 0.2).abs() < 1e-5 && (r[0] - 0.2).abs() < 1e-5, "mid stays put");

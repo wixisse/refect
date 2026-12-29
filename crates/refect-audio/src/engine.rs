@@ -142,14 +142,15 @@ pub struct Shared {
 
 impl Shared {
     pub(crate) fn new() -> Self {
+        let spatial = Spatial::default();
         Shared {
             version: AtomicU32::new(1),
             bypass: AtomicBool::new(false),
             spatial_enabled: AtomicBool::new(false),
-            spatial_mode: AtomicU8::new(SpatialMode::default().as_u8()),
-            spatial_space: AtomicU8::new(SpatialSpace::default().as_u8()),
-            spatial_amount: AtomicU32::new(50.0f32.to_bits()),
-            spatial_bass: AtomicU32::new(120.0f32.to_bits()),
+            spatial_mode: AtomicU8::new(spatial.mode.as_u8()),
+            spatial_space: AtomicU8::new(spatial.space.as_u8()),
+            spatial_amount: AtomicU32::new(spatial.amount.to_bits()),
+            spatial_bass: AtomicU32::new(spatial.bass_cutoff.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -600,8 +601,8 @@ mod tests {
         });
         shared.capture(&[0.1f32; 64], &[-0.1f32; 64]);
         processor.play(64);
-        assert!((processor.l[0] - 0.15).abs() < 1e-4, "{}", processor.l[0]);
-        assert!((processor.r[0] + 0.15).abs() < 1e-4, "{}", processor.r[0]);
+        assert!((processor.l[0] - 0.19).abs() < 1e-4, "{}", processor.l[0]);
+        assert!((processor.r[0] + 0.19).abs() < 1e-4, "{}", processor.r[0]);
     }
 
     #[test]

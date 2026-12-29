@@ -29,6 +29,16 @@ export interface SpatialSettings {
   amount: number;
   bass_cutoff: number;
   space: SpatialSpace;
+  crossfeed_delay_ms: number;
+  crossfeed_tone_hz: number;
+  wide_focus_hz: number;
+  wide_center: number;
+  room_decay: number;
+  room_damping: number;
+  room_width: number;
+  three_d_rate_hz: number;
+  three_d_sway: number;
+  three_d_air: number;
 }
 
 export interface App {

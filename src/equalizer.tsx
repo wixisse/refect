@@ -214,7 +214,7 @@ function BandFader(props: { band: Band; selected: boolean; onSelect: () => void 
 /** A slider with a crisp static readout in the label row instead of the moving thumb bubble. */
 function SpatialSlider(props: { label: string; readout: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
   return (
-    <View class="relative w-56">
+    <View class="relative w-52">
       <Slider label={props.label} value={[props.value]} range={{ min: props.min, max: props.max, step: props.step }} onChange={(e) => props.onChange(e.value[0] ?? props.value)} />
       <Text class="pointer-events-none absolute right-0 top-0 font-mono text-xs font-semibold tabular-nums text-foreground">{props.readout}</Text>
     </View>
@@ -231,6 +231,16 @@ function SpatialBar(props: { status: Status }) {
   const space = computed(() => props.status.spatial.space);
   const amount = computed(() => props.status.spatial.amount);
   const bassCutoff = computed(() => props.status.spatial.bass_cutoff);
+  const crossDelay = computed(() => props.status.spatial.crossfeed_delay_ms);
+  const crossTone = computed(() => props.status.spatial.crossfeed_tone_hz);
+  const wideFocus = computed(() => props.status.spatial.wide_focus_hz);
+  const wideCenter = computed(() => props.status.spatial.wide_center);
+  const roomDecay = computed(() => props.status.spatial.room_decay);
+  const roomDamping = computed(() => props.status.spatial.room_damping);
+  const roomWidth = computed(() => props.status.spatial.room_width);
+  const threeRate = computed(() => props.status.spatial.three_d_rate_hz);
+  const threeSway = computed(() => props.status.spatial.three_d_sway);
+  const threeAir = computed(() => props.status.spatial.three_d_air);
   const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D]);
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
@@ -249,9 +259,39 @@ function SpatialBar(props: { status: Status }) {
                 <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => setSpatial({ space: SPATIAL_SPACES[e.index] })} />
               )}
             </View>
-            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-              <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={5} onChange={(amount) => setSpatial({ amount })} />
-              <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={300} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
+            <View class="gap-4">
+              <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+                <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={1} onChange={(amount) => setSpatial({ amount })} />
+                <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={400} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
+              </View>
+              <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+              {mode() === "crossfeed" && (
+                <>
+                  <SpatialSlider label={copy.spatialDelay} readout={crossDelay().toFixed(2) + " ms"} value={crossDelay()} min={0.05} max={1} step={0.05} onChange={(crossfeed_delay_ms) => setSpatial({ crossfeed_delay_ms })} />
+                  <SpatialSlider label={copy.spatialTone} readout={Math.round(crossTone()) + " Hz"} value={crossTone()} min={300} max={2000} step={50} onChange={(crossfeed_tone_hz) => setSpatial({ crossfeed_tone_hz })} />
+                </>
+              )}
+              {mode() === "wide" && (
+                <>
+                  <SpatialSlider label={copy.spatialFocus} readout={Math.round(wideFocus()) + " Hz"} value={wideFocus()} min={60} max={1000} step={10} onChange={(wide_focus_hz) => setSpatial({ wide_focus_hz })} />
+                  <SpatialSlider label={copy.spatialCenter} readout={Math.round(wideCenter()) + "%"} value={wideCenter()} min={50} max={150} step={1} onChange={(wide_center) => setSpatial({ wide_center })} />
+                </>
+              )}
+              {mode() === "room" && (
+                <>
+                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={40} max={200} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
+                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={50} max={150} step={5} onChange={(room_width) => setSpatial({ room_width })} />
+                </>
+              )}
+              {mode() === "3d" && (
+                <>
+                  <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={0.4} step={0.01} onChange={(three_d_rate_hz) => setSpatial({ three_d_rate_hz })} />
+                  <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={100} step={5} onChange={(three_d_sway) => setSpatial({ three_d_sway })} />
+                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={100} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                </>
+              )}
+              </View>
             </View>
           </>
         ) : (

@@ -35,8 +35,18 @@ Live control (talks to the running Refect):
                                  Choose the spatial mode
   spatial space <studio|small-room|big-hall|cathedral>
                                  Choose the room size for Room mode
-  spatial amount <0-100>         Set spatial intensity
-  spatial bass <hz|off>          Keep bass centred below a frequency
+  spatial amount <0-100>         Set spatial intensity (0-100)
+  spatial bass <hz|off>          Keep bass centred below a frequency (10-400)
+  spatial delay <0.05-1.00>      Crossfeed interaural delay in ms
+  spatial tone <300-2000>        Crossfeed head-shadow tone in Hz
+  spatial focus <60-1000>        Wide focus frequency in Hz (lows below stay narrow)
+  spatial center <50-150>        Wide centre level in percent
+  spatial decay <40-200>         Room decay-time scale in percent
+  spatial damping <0-100>        Room high-frequency damping in percent
+  spatial width <50-150>         Room wet stereo width in percent
+  spatial speed <0.02-0.40>      3D sway speed in Hz
+  spatial sway <0-100>           3D sway depth in percent
+  spatial air <0-100>            3D ambience brightness in percent
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -722,6 +732,14 @@ fn main() {
         }
         "spatial" => {
             let mut set = serde_json::Map::new();
+            let bounded = |value: Option<&String>, name: &str, low: f32, high: f32| -> Result<f32, String> {
+                let value = value.ok_or_else(|| format!("usage: refect-cli spatial {name} <{low}-{high}>"))?;
+                let number: f32 = value.parse().map_err(|_| format!("invalid {name} \"{value}\""))?;
+                if !number.is_finite() || number < low || number > high {
+                    return Err(format!("{name} must be between {low} and {high}"));
+                }
+                Ok(number)
+            };
             match rest.first().map(|s| s.as_str()) {
                 None => {
                     let status = rpc(json!({"cmd": "status"}))?;
@@ -763,10 +781,40 @@ fn main() {
                     } else {
                         value.parse().map_err(|_| format!("invalid bass cutoff \"{value}\""))?
                     };
-                    if !cutoff.is_finite() || !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 20.0) {
-                        return Err("bass cutoff must be 0 or between 20 and 400 Hz".into());
+                    if !cutoff.is_finite() || !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 10.0) {
+                        return Err("bass cutoff must be 0 or between 10 and 400 Hz".into());
                     }
                     set.insert("bass_cutoff".into(), json!(cutoff));
+                }
+                Some("delay") => {
+                    set.insert("crossfeed_delay_ms".into(), json!(bounded(rest.get(1), "delay", 0.05, 1.0)?));
+                }
+                Some("tone") => {
+                    set.insert("crossfeed_tone_hz".into(), json!(bounded(rest.get(1), "tone", 300.0, 2000.0)?));
+                }
+                Some("focus") => {
+                    set.insert("wide_focus_hz".into(), json!(bounded(rest.get(1), "focus", 60.0, 1000.0)?));
+                }
+                Some("center" | "centre") => {
+                    set.insert("wide_center".into(), json!(bounded(rest.get(1), "center", 50.0, 150.0)?));
+                }
+                Some("decay") => {
+                    set.insert("room_decay".into(), json!(bounded(rest.get(1), "decay", 40.0, 200.0)?));
+                }
+                Some("damping") => {
+                    set.insert("room_damping".into(), json!(bounded(rest.get(1), "damping", 0.0, 100.0)?));
+                }
+                Some("width") => {
+                    set.insert("room_width".into(), json!(bounded(rest.get(1), "width", 50.0, 150.0)?));
+                }
+                Some("speed" | "rate") => {
+                    set.insert("three_d_rate_hz".into(), json!(bounded(rest.get(1), "speed", 0.02, 0.40)?));
+                }
+                Some("sway") => {
+                    set.insert("three_d_sway".into(), json!(bounded(rest.get(1), "sway", 0.0, 100.0)?));
+                }
+                Some("air") => {
+                    set.insert("three_d_air".into(), json!(bounded(rest.get(1), "air", 0.0, 100.0)?));
                 }
                 Some(other) => return Err(format!("unknown spatial option \"{other}\"")),
             }

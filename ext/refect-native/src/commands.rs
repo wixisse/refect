@@ -64,8 +64,14 @@ fn change_look(s: &mut Session, set: &Value) -> Result<(), String> {
 /// Changes the spatial stage settings together, or none of them.
 fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
     let set = set.as_object().ok_or("spatial changes are required")?;
+    const KEYS: [&str; 15] = [
+        "enabled", "mode", "amount", "bass_cutoff", "space",
+        "crossfeed_delay_ms", "crossfeed_tone_hz", "wide_focus_hz", "wide_center",
+        "room_decay", "room_damping", "room_width",
+        "three_d_rate_hz", "three_d_sway", "three_d_air",
+    ];
     for key in set.keys() {
-        if !["enabled", "mode", "amount", "bass_cutoff", "space"].contains(&key.as_str()) {
+        if !KEYS.contains(&key.as_str()) {
             return Err(format!("unknown spatial setting \"{key}\""));
         }
     }
@@ -77,23 +83,58 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         let key = value.as_str().ok_or("mode must be crossfeed, wide, room or 3d")?;
         next.mode = SpatialMode::from_key(key).ok_or("mode must be crossfeed, wide, room or 3d")?;
     }
-    if let Some(value) = set.get("amount") {
-        let amount = value.as_f64().filter(|number| number.is_finite()).ok_or("amount must be a finite number")?;
-        if !(0.0..=100.0).contains(&amount) {
-            return Err("amount must be between 0 and 100".into());
-        }
-        next.amount = amount as f32;
-    }
     if let Some(value) = set.get("space") {
         let key = value.as_str().ok_or("space must be studio, small-room, big-hall or cathedral")?;
         next.space = SpatialSpace::from_key(key).ok_or("space must be studio, small-room, big-hall or cathedral")?;
     }
-    if let Some(value) = set.get("bass_cutoff") {
-        let cutoff = value.as_f64().filter(|number| number.is_finite()).ok_or("bass_cutoff must be a finite number")?;
-        if !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 20.0) {
-            return Err("bass_cutoff must be 0 or between 20 and 400 Hz".into());
+    let ranged = |key: &str, low: f32, high: f32| -> Result<Option<f32>, String> {
+        match set.get(key) {
+            None => Ok(None),
+            Some(value) => {
+                let number = value.as_f64().filter(|number| number.is_finite()).ok_or_else(|| format!("{key} must be a finite number"))? as f32;
+                if !(low..=high).contains(&number) {
+                    return Err(format!("{key} must be between {low} and {high}"));
+                }
+                Ok(Some(number))
+            }
         }
-        next.bass_cutoff = cutoff as f32;
+    };
+    if let Some(value) = ranged("amount", 0.0, 100.0)? {
+        next.amount = value;
+    }
+    if let Some(value) = set.get("bass_cutoff") {
+        let cutoff = value.as_f64().filter(|number| number.is_finite()).ok_or("bass_cutoff must be a finite number")? as f32;
+        if cutoff != 0.0 && !(10.0..=400.0).contains(&cutoff) {
+            return Err("bass_cutoff must be 0 or between 10 and 400 Hz".into());
+        }
+        next.bass_cutoff = cutoff;
+    }
+    for (key, low, high, field) in [
+        ("crossfeed_delay_ms", 0.05_f32, 1.00_f32, 0usize),
+        ("crossfeed_tone_hz", 300.0, 2000.0, 1),
+        ("wide_focus_hz", 60.0, 1000.0, 2),
+        ("wide_center", 50.0, 150.0, 3),
+        ("room_decay", 40.0, 200.0, 4),
+        ("room_damping", 0.0, 100.0, 5),
+        ("room_width", 50.0, 150.0, 6),
+        ("three_d_rate_hz", 0.02, 0.40, 7),
+        ("three_d_sway", 0.0, 100.0, 8),
+        ("three_d_air", 0.0, 100.0, 9),
+    ] {
+        if let Some(value) = ranged(key, low, high)? {
+            match field {
+                0 => next.crossfeed_delay_ms = value,
+                1 => next.crossfeed_tone_hz = value,
+                2 => next.wide_focus_hz = value,
+                3 => next.wide_center = value,
+                4 => next.room_decay = value,
+                5 => next.room_damping = value,
+                6 => next.room_width = value,
+                7 => next.three_d_rate_hz = value,
+                8 => next.three_d_sway = value,
+                _ => next.three_d_air = value,
+            }
+        }
     }
     next.sanitize();
     s.state.change_settings(|settings| settings.spatial = next)

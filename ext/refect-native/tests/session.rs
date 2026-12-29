@@ -563,9 +563,39 @@ fn spatial_settings_round_trip_and_validate() {
     assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::ThreeD);
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room or 3d");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 120}})), "amount must be between 0 and 100");
-    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 10}})), "bass_cutoff must be 0 or between 20 and 400 Hz");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 5}})), "bass_cutoff must be 0 or between 10 and 400 Hz");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"unknown": 1}})), "unknown spatial setting \"unknown\"");
     assert_eq!(s.state.settings().spatial.amount, 80.0);
+
+    // Precise per-mode controls round-trip and reject out-of-range values atomically.
+    let tuned = ask(&mut s, json!({"cmd": "spatial", "set": {
+        "crossfeed_delay_ms": 0.65, "crossfeed_tone_hz": 1250,
+        "wide_focus_hz": 320, "wide_center": 118,
+        "room_decay": 145, "room_damping": 35, "room_width": 128,
+        "three_d_rate_hz": 0.24, "three_d_sway": 62, "three_d_air": 71
+    }}));
+    for (key, value) in [
+        ("crossfeed_delay_ms", 0.65_f64), ("crossfeed_tone_hz", 1250.0),
+        ("wide_focus_hz", 320.0), ("wide_center", 118.0),
+        ("room_decay", 145.0), ("room_damping", 35.0), ("room_width", 128.0),
+        ("three_d_rate_hz", 0.24), ("three_d_sway", 62.0), ("three_d_air", 71.0),
+    ] {
+        let got = tuned["spatial"][key].as_f64().unwrap();
+        assert!((got - value).abs() < 1e-4, "{key}: {got} vs {value}");
+    }
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"crossfeed_delay_ms": 2.0}})), "crossfeed_delay_ms must be between 0.05 and 1");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"crossfeed_tone_hz": 100}})), "crossfeed_tone_hz must be between 300 and 2000");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"wide_focus_hz": 20}})), "wide_focus_hz must be between 60 and 1000");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"wide_center": 200}})), "wide_center must be between 50 and 150");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_decay": 250}})), "room_decay must be between 40 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_damping": 101}})), "room_damping must be between 0 and 100");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_width": 20}})), "room_width must be between 50 and 150");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_rate_hz": 1.0}})), "three_d_rate_hz must be between 0.02 and 0.4");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_sway": 120}})), "three_d_sway must be between 0 and 100");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_air": -1}})), "three_d_air must be between 0 and 100");
+    assert_eq!(s.state.settings().spatial.room_decay, 145.0);
+    let bass_ten = ask(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 10}}));
+    assert_eq!(bass_ten["spatial"]["bass_cutoff"], 10.0);
 }
 
 #[test]

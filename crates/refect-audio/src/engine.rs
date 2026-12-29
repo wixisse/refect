@@ -119,6 +119,16 @@ pub struct Shared {
     pub(crate) spatial_space: AtomicU8,
     pub(crate) spatial_amount: AtomicU32,
     pub(crate) spatial_bass: AtomicU32,
+    pub(crate) spatial_crossfeed_delay: AtomicU32,
+    pub(crate) spatial_crossfeed_tone: AtomicU32,
+    pub(crate) spatial_wide_focus: AtomicU32,
+    pub(crate) spatial_wide_center: AtomicU32,
+    pub(crate) spatial_room_decay: AtomicU32,
+    pub(crate) spatial_room_damping: AtomicU32,
+    pub(crate) spatial_room_width: AtomicU32,
+    pub(crate) spatial_three_rate: AtomicU32,
+    pub(crate) spatial_three_sway: AtomicU32,
+    pub(crate) spatial_three_air: AtomicU32,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -151,6 +161,16 @@ impl Shared {
             spatial_space: AtomicU8::new(spatial.space.as_u8()),
             spatial_amount: AtomicU32::new(spatial.amount.to_bits()),
             spatial_bass: AtomicU32::new(spatial.bass_cutoff.to_bits()),
+            spatial_crossfeed_delay: AtomicU32::new(spatial.crossfeed_delay_ms.to_bits()),
+            spatial_crossfeed_tone: AtomicU32::new(spatial.crossfeed_tone_hz.to_bits()),
+            spatial_wide_focus: AtomicU32::new(spatial.wide_focus_hz.to_bits()),
+            spatial_wide_center: AtomicU32::new(spatial.wide_center.to_bits()),
+            spatial_room_decay: AtomicU32::new(spatial.room_decay.to_bits()),
+            spatial_room_damping: AtomicU32::new(spatial.room_damping.to_bits()),
+            spatial_room_width: AtomicU32::new(spatial.room_width.to_bits()),
+            spatial_three_rate: AtomicU32::new(spatial.three_d_rate_hz.to_bits()),
+            spatial_three_sway: AtomicU32::new(spatial.three_d_sway.to_bits()),
+            spatial_three_air: AtomicU32::new(spatial.three_d_air.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -256,6 +276,16 @@ impl Shared {
         self.spatial_space.store(spatial.space.as_u8(), Relaxed);
         self.spatial_amount.store(spatial.amount.to_bits(), Relaxed);
         self.spatial_bass.store(spatial.bass_cutoff.to_bits(), Relaxed);
+        self.spatial_crossfeed_delay.store(spatial.crossfeed_delay_ms.to_bits(), Relaxed);
+        self.spatial_crossfeed_tone.store(spatial.crossfeed_tone_hz.to_bits(), Relaxed);
+        self.spatial_wide_focus.store(spatial.wide_focus_hz.to_bits(), Relaxed);
+        self.spatial_wide_center.store(spatial.wide_center.to_bits(), Relaxed);
+        self.spatial_room_decay.store(spatial.room_decay.to_bits(), Relaxed);
+        self.spatial_room_damping.store(spatial.room_damping.to_bits(), Relaxed);
+        self.spatial_room_width.store(spatial.room_width.to_bits(), Relaxed);
+        self.spatial_three_rate.store(spatial.three_d_rate_hz.to_bits(), Relaxed);
+        self.spatial_three_sway.store(spatial.three_d_sway.to_bits(), Relaxed);
+        self.spatial_three_air.store(spatial.three_d_air.to_bits(), Relaxed);
         self.version.fetch_add(1, Release);
     }
 
@@ -266,6 +296,16 @@ impl Shared {
             space: SpatialSpace::from_u8(self.spatial_space.load(Relaxed)),
             amount: f32::from_bits(self.spatial_amount.load(Relaxed)),
             bass_cutoff: f32::from_bits(self.spatial_bass.load(Relaxed)),
+            crossfeed_delay_ms: f32::from_bits(self.spatial_crossfeed_delay.load(Relaxed)),
+            crossfeed_tone_hz: f32::from_bits(self.spatial_crossfeed_tone.load(Relaxed)),
+            wide_focus_hz: f32::from_bits(self.spatial_wide_focus.load(Relaxed)),
+            wide_center: f32::from_bits(self.spatial_wide_center.load(Relaxed)),
+            room_decay: f32::from_bits(self.spatial_room_decay.load(Relaxed)),
+            room_damping: f32::from_bits(self.spatial_room_damping.load(Relaxed)),
+            room_width: f32::from_bits(self.spatial_room_width.load(Relaxed)),
+            three_d_rate_hz: f32::from_bits(self.spatial_three_rate.load(Relaxed)),
+            three_d_sway: f32::from_bits(self.spatial_three_sway.load(Relaxed)),
+            three_d_air: f32::from_bits(self.spatial_three_air.load(Relaxed)),
         };
         spatial.sanitize();
         spatial
@@ -598,11 +638,58 @@ mod tests {
             amount: 100.0,
             bass_cutoff: 0.0,
             space: refect_dsp::spatial::SpatialSpace::SmallRoom,
+            ..Default::default()
         });
-        shared.capture(&[0.1f32; 4096], &[-0.1f32; 4096]);
+        // A high-frequency side signal sits above Wide's focus filter and is widened by the full +120%.
+        let high: [f32; 4096] = std::array::from_fn(|i| if i % 2 == 0 { 0.1 } else { -0.1 });
+        let low: [f32; 4096] = high.map(|x| -x);
+        shared.capture(&high, &low);
         processor.play(4096);
-        assert!((processor.l[4095] - 0.19).abs() < 2e-3, "{}", processor.l[4095]);
-        assert!((processor.r[4095] + 0.19).abs() < 2e-3, "{}", processor.r[4095]);
+        assert!((processor.l[4095] + 0.22).abs() < 3e-3, "{}", processor.l[4095]);
+        assert!((processor.r[4095] - 0.22).abs() < 3e-3, "{}", processor.r[4095]);
+    }
+
+    #[test]
+    fn precise_spatial_fields_round_trip_through_shared() {
+        let shared = Shared::new();
+        let want = refect_dsp::spatial::Spatial {
+            enabled: true,
+            mode: refect_dsp::spatial::SpatialMode::ThreeD,
+            amount: 73.0,
+            bass_cutoff: 180.0,
+            space: refect_dsp::spatial::SpatialSpace::Cathedral,
+            crossfeed_delay_ms: 0.65,
+            crossfeed_tone_hz: 1_250.0,
+            wide_focus_hz: 320.0,
+            wide_center: 118.0,
+            room_decay: 145.0,
+            room_damping: 35.0,
+            room_width: 128.0,
+            three_d_rate_hz: 0.24,
+            three_d_sway: 62.0,
+            three_d_air: 71.0,
+        };
+        shared.set_spatial(&want);
+        let got = shared.spatial_config();
+        assert_eq!(got.enabled, want.enabled);
+        assert_eq!(got.mode, want.mode);
+        assert_eq!(got.space, want.space);
+        for (a, b, name) in [
+            (got.amount, want.amount, "amount"),
+            (got.bass_cutoff, want.bass_cutoff, "bass"),
+            (got.crossfeed_delay_ms, want.crossfeed_delay_ms, "delay"),
+            (got.crossfeed_tone_hz, want.crossfeed_tone_hz, "tone"),
+            (got.wide_focus_hz, want.wide_focus_hz, "focus"),
+            (got.wide_center, want.wide_center, "center"),
+            (got.room_decay, want.room_decay, "decay"),
+            (got.room_damping, want.room_damping, "damping"),
+            (got.room_width, want.room_width, "width"),
+            (got.three_d_rate_hz, want.three_d_rate_hz, "speed"),
+            (got.three_d_sway, want.three_d_sway, "sway"),
+            (got.three_d_air, want.three_d_air, "air"),
+        ] {
+            assert!((a - b).abs() < 1e-4, "{name}: {a} vs {b}");
+        }
     }
 
     #[test]

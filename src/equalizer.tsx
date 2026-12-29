@@ -221,7 +221,7 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
   );
 }
 
-const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room"];
+const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
 /** Spatial audio row in the main equalizer: one toggle, expanding into mode, space and tone controls. */
@@ -231,7 +231,7 @@ function SpatialBar(props: { status: Status }) {
   const space = computed(() => props.status.spatial.space);
   const amount = computed(() => props.status.spatial.amount);
   const bassCutoff = computed(() => props.status.spatial.bass_cutoff);
-  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom]);
+  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D]);
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
   const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));

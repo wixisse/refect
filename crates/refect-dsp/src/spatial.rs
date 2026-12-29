@@ -16,16 +16,19 @@ pub enum SpatialMode {
     Crossfeed,
     Wide,
     Room,
+    #[serde(rename = "3d")]
+    ThreeD,
 }
 
 impl SpatialMode {
-    pub const ALL: [SpatialMode; 3] = [SpatialMode::Crossfeed, SpatialMode::Wide, SpatialMode::Room];
+    pub const ALL: [SpatialMode; 4] = [SpatialMode::Crossfeed, SpatialMode::Wide, SpatialMode::Room, SpatialMode::ThreeD];
 
     pub fn key(self) -> &'static str {
         match self {
             SpatialMode::Crossfeed => "crossfeed",
             SpatialMode::Wide => "wide",
             SpatialMode::Room => "room",
+            SpatialMode::ThreeD => "3d",
         }
     }
 
@@ -38,6 +41,7 @@ impl SpatialMode {
             SpatialMode::Crossfeed => 0,
             SpatialMode::Wide => 1,
             SpatialMode::Room => 2,
+            SpatialMode::ThreeD => 3,
         }
     }
 
@@ -482,6 +486,106 @@ impl RoomReverb {
     }
 }
 
+const THREE_D_RATE_HZ: f32 = 0.11;
+const THREED_VOICE_GAIN: f32 = 0.80;
+const THREED_SWAY: f32 = 0.85;
+const THREED_DIFFUSER_A_MS: [f32; 4] = [3.1, 5.3, 8.9, 12.7];
+const THREED_DIFFUSER_B_MS: [f32; 4] = [3.7, 6.1, 9.7, 14.3];
+const THREED_PRE_A_MS: f32 = 2.3;
+const THREED_PRE_B_MS: f32 = 3.1;
+
+/// 3D effect: a decorrelated diffuse side bed with slow opposite level sway between the ears,
+/// while the centre stays solid. The all-pass chains keep the bed out of phase with the dry side.
+struct ThreeDStage {
+    pre_a: DelayLine,
+    pre_b: DelayLine,
+    pre_a_frames: f32,
+    pre_b_frames: f32,
+    diffuse_a: [Allpass; 4],
+    diffuse_b: [Allpass; 4],
+    phase: f32,
+    orbit_inc: f32,
+    amb_lp: f32,
+    amb_hp: f32,
+    lp_alpha: f32,
+    hp_alpha: f32,
+}
+
+impl ThreeDStage {
+    fn new(rate: f32) -> ThreeDStage {
+        let frames = |ms: f32| ((ms * rate / 1000.0).round() as usize).max(1);
+        ThreeDStage {
+            pre_a: DelayLine::new(frames(THREED_PRE_A_MS) + 4),
+            pre_b: DelayLine::new(frames(THREED_PRE_B_MS) + 4),
+            pre_a_frames: frames(THREED_PRE_A_MS) as f32,
+            pre_b_frames: frames(THREED_PRE_B_MS) as f32,
+            diffuse_a: std::array::from_fn(|i| Allpass::new(frames(THREED_DIFFUSER_A_MS[i]), 0.60)),
+            diffuse_b: std::array::from_fn(|i| Allpass::new(frames(THREED_DIFFUSER_B_MS[i]), 0.60)),
+            phase: 0.0,
+            orbit_inc: TAU * THREE_D_RATE_HZ / rate,
+            amb_lp: 0.0,
+            amb_hp: 0.0,
+            lp_alpha: one_pole_alpha(9_000.0, rate),
+            hp_alpha: one_pole_alpha(160.0, rate),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.pre_a.clear();
+        self.pre_b.clear();
+        for ap in &mut self.diffuse_a {
+            ap.clear();
+        }
+        for ap in &mut self.diffuse_b {
+            ap.clear();
+        }
+        self.phase = 0.0;
+        self.amb_lp = 0.0;
+        self.amb_hp = 0.0;
+    }
+
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], amount: f32) {
+        let mix = amount.clamp(0.0, 1.0);
+        let voice_gain = THREED_VOICE_GAIN * mix;
+        for (left, right) in l.iter_mut().zip(r.iter_mut()) {
+            let xl = *left;
+            let xr = *right;
+            let side = (xl - xr) * 0.5;
+
+            // Diffuse the side signal and roll off lows so bass never smears. Mono stays untouched.
+            self.amb_lp += self.lp_alpha * (side - self.amb_lp);
+            self.amb_hp += self.hp_alpha * (self.amb_lp - self.amb_hp);
+            let excite = self.amb_lp - self.amb_hp;
+
+            // Short separate pre-delays keep the diffuse bed off the dry side's zero-lag phase.
+            let pre_a = self.pre_a.read_fractional(self.pre_a_frames);
+            self.pre_a.push(excite);
+            let pre_b = self.pre_b.read_fractional(self.pre_b_frames);
+            self.pre_b.push(excite);
+            let mut a = pre_a;
+            for ap in &mut self.diffuse_a {
+                a = ap.process(a);
+            }
+            let mut b = pre_b;
+            for ap in &mut self.diffuse_b {
+                b = ap.process(b);
+            }
+            let sway = self.phase.sin();
+            let amb_l = a * voice_gain * (1.0 + THREED_SWAY * sway);
+            let amb_r = b * voice_gain * (1.0 - THREED_SWAY * sway);
+
+            // Keep the dry stereo intact; the decorrelated bed adds envelopment and sway on top.
+            *left = soft_clip(xl + amb_l);
+            *right = soft_clip(xr + amb_r);
+
+            self.phase += self.orbit_inc;
+            if self.phase >= TAU {
+                self.phase -= TAU;
+            }
+        }
+    }
+}
+
 /// Real-time stereo spatial processor. Parameter changes are smoothed; switching modes or
 /// toggling the stage clears the tails so old audio never leaks into the new setting.
 pub struct SpatialProcessor {
@@ -495,6 +599,7 @@ pub struct SpatialProcessor {
     crossfeed_delay_frames: f32,
     crossfeed_delay: [DelayLine; 2],
     room: RoomReverb,
+    three_d: ThreeDStage,
 }
 
 impl SpatialProcessor {
@@ -513,6 +618,7 @@ impl SpatialProcessor {
             crossfeed_delay_frames: delay_frames,
             crossfeed_delay: [DelayLine::new(delay_frames.ceil() as usize + 2), DelayLine::new(delay_frames.ceil() as usize + 2)],
             room: RoomReverb::new(rate, default.space),
+            three_d: ThreeDStage::new(rate),
         }
     }
 
@@ -527,6 +633,7 @@ impl SpatialProcessor {
             delay.clear();
         }
         self.room.clear();
+        self.three_d.clear();
     }
 
     pub fn configure(&mut self, rate: f32, mut config: Spatial) {
@@ -628,6 +735,9 @@ impl SpatialProcessor {
             SpatialMode::Room => {
                 let wet_gain = 0.9 * amount;
                 self.room.process(l, r, wet_gain);
+            }
+            SpatialMode::ThreeD => {
+                self.three_d.process(l, r, amount);
             }
         }
     }
@@ -823,6 +933,180 @@ mod tests {
         let output = rms(&l[48_000..]);
         let ratio = output / input;
         assert!((0.85..1.15).contains(&ratio), "room wet level should stay balanced: {ratio}");
+    }
+
+    #[test]
+    fn three_d_at_zero_amount_passes_stereo_through() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        p.configure(48_000.0, config(SpatialMode::ThreeD, 0.0, 0.0));
+        let mut l: Vec<f32> = (0..4096).map(|i| 0.2 * (TAU * 440.0 * i as f32 / 48_000.0).sin()).collect();
+        let mut r: Vec<f32> = (0..4096).map(|i| 0.18 * (TAU * 660.0 * i as f32 / 48_000.0).cos()).collect();
+        let (in_l, in_r) = (l.clone(), r.clone());
+        p.process(&mut l, &mut r);
+        for i in 0..l.len() {
+            assert!((l[i] - in_l[i]).abs() < 1e-5 && (r[i] - in_r[i]).abs() < 1e-5, "3D at amount 0 should pass through at sample {i}");
+        }
+    }
+
+    #[test]
+    fn three_d_widens_and_sways_a_music_like_mix() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        p.configure(48_000.0, config(SpatialMode::ThreeD, 100.0, 0.0));
+        let frames = 48_000 * 8;
+        let mut l = vec![0.0f32; frames];
+        let mut r = vec![0.0f32; frames];
+        let mut seed = 0x1357_9bdfu32;
+        for i in 0..frames {
+            let t = i as f32 / 48_000.0;
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let side = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.28;
+            let mid = 0.08 * (TAU * 220.0 * t).sin() + 0.06 * (TAU * 330.0 * t).sin();
+            l[i] = mid + side;
+            r[i] = mid - side;
+        }
+        let input_rms = rms(&l[24_000..]);
+        p.process(&mut l, &mut r);
+
+        let window = 12_000;
+        let mut min_balance = 1.0f32;
+        let mut max_balance = -1.0f32;
+        let mut corr_sum = 0.0f32;
+        let mut corr_n = 0usize;
+        let mut side_energy = 0.0f32;
+        let mut total_energy = 0.0f32;
+        for (cl, cr) in l[24_000..].chunks_exact(window).zip(r[24_000..].chunks_exact(window)) {
+            let el: f32 = cl.iter().map(|x| x * x).sum();
+            let er: f32 = cr.iter().map(|x| x * x).sum();
+            let dot: f32 = cl.iter().zip(cr).map(|(a, b)| a * b).sum();
+            if el + er <= 0.0 {
+                continue;
+            }
+            let balance = (el - er) / (el + er);
+            min_balance = min_balance.min(balance);
+            max_balance = max_balance.max(balance);
+            corr_sum += dot / (el * er).sqrt();
+            corr_n += 1;
+            let side: f32 = cl.iter().zip(cr).map(|(a, b)| (a - b) * (a - b)).sum();
+            let mid: f32 = cl.iter().zip(cr).map(|(a, b)| (a + b) * (a + b)).sum();
+            side_energy += side;
+            total_energy += mid + side;
+        }
+        let mean_corr = corr_sum / corr_n as f32;
+        let side_ratio = (side_energy / total_energy).sqrt();
+        let out_rms = rms(&l[24_000..]);
+        // Decorrelated side bed should lower interaural correlation and keep/raise side energy.
+        assert!(mean_corr < 0.25, "3D should decorrelate the ears: {mean_corr}");
+        assert!(side_ratio > 0.35, "3D should widen the side image: {side_ratio}");
+        assert!(min_balance < -0.05 && max_balance > 0.05, "3D ambience should sway both ways: {min_balance:.3}..{max_balance:.3}");
+        assert!(out_rms > input_rms * 0.85 && out_rms < input_rms * 1.45, "3D level should stay balanced: {:.3}", out_rms / input_rms);
+        assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+    }
+
+    #[test]
+    fn three_d_keeps_center_stable_in_mono() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        p.configure(48_000.0, config(SpatialMode::ThreeD, 100.0, 0.0));
+        let mut l = vec![0.0f32; 48_000];
+        let mut r = vec![0.0f32; 48_000];
+        for i in 0..l.len() {
+            let tone = 0.2 * (TAU * 440.0 * i as f32 / 48_000.0).sin();
+            l[i] = tone;
+            r[i] = tone;
+        }
+        let input_rms = rms(&l);
+        p.process(&mut l, &mut r);
+        let mid: Vec<f32> = l.iter().zip(&r).map(|(a, b)| (a + b) * 0.5).collect();
+        let side: Vec<f32> = l.iter().zip(&r).map(|(a, b)| (a - b) * 0.5).collect();
+        let mid_rms = rms(&mid);
+        let side_rms = rms(&side);
+        assert!((mid_rms - input_rms).abs() < 1e-4, "mono centre should stay intact: {mid_rms} vs {input_rms}");
+        assert!(side_rms < 1e-4, "a mono signal has no side information to spatialize: {side_rms}");
+        assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+    }
+
+    #[test]
+    fn bass_mono_applies_in_every_spatial_mode() {
+        let tone = |hz: f32, count: usize| -> Vec<f32> {
+            (0..count).map(|i| 0.2 * (TAU * hz * i as f32 / 48_000.0).sin()).collect()
+        };
+        for mode in SpatialMode::ALL {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, Spatial { enabled: true, mode, amount: 0.0, bass_cutoff: 120.0, space: SpatialSpace::SmallRoom });
+            let low = tone(30.0, 8192);
+            let (mut l, mut r) = (low.clone(), low.iter().map(|x| -x).collect::<Vec<_>>());
+            p.process(&mut l, &mut r);
+            assert!(rms(&l[2048..]) < rms(&low[2048..]) * 0.2, "{mode:?}: low side should be filtered by bass mono");
+
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, Spatial { enabled: true, mode, amount: 0.0, bass_cutoff: 120.0, space: SpatialSpace::SmallRoom });
+            let high = tone(4000.0, 8192);
+            let (mut l, mut r) = (high.clone(), high.iter().map(|x| -x).collect::<Vec<_>>());
+            p.process(&mut l, &mut r);
+            let flipped: Vec<f32> = l[2048..].iter().map(|x| -x).collect();
+            assert!(rms(&flipped) > rms(&high[2048..]) * 0.8, "{mode:?}: high side should pass bass mono");
+        }
+    }
+
+    #[test]
+    fn amount_controls_effect_strength_in_every_mode() {
+        // Wide: side gain rises monotonically with amount.
+        let mut wide = Vec::new();
+        for amount in [0.0, 25.0, 50.0, 100.0] {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, config(SpatialMode::Wide, amount, 0.0));
+            let (mut l, mut r) = ([0.1f32; 8192], [-0.1f32; 8192]);
+            p.process(&mut l, &mut r);
+            wide.push(l[8000]);
+        }
+        assert!(wide[0] > 0.099 && wide[1] > wide[0] && wide[2] > wide[1] && wide[3] > wide[2], "wide amounts: {wide:?}");
+        assert!((wide[3] - 0.19).abs() < 2e-3, "wide 100 reaches 1.9x side: {wide:?}");
+
+        // Crossfeed: more amount means more leakage into the opposite ear.
+        let mut leaks = Vec::new();
+        for amount in [0.0, 25.0, 50.0, 100.0] {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, config(SpatialMode::Crossfeed, amount, 0.0));
+            let (mut l, mut r) = (vec![0.2f32; 8192], vec![0.0f32; 8192]);
+            p.process(&mut l, &mut r);
+            leaks.push(rms(&r[6000..]));
+        }
+        assert!(leaks[0] < 1e-6 && leaks[1] > leaks[0] && leaks[2] > leaks[1] && leaks[3] > leaks[2], "crossfeed leaks: {leaks:?}");
+
+        // Room: wet tail scales with amount.
+        let mut tails = Vec::new();
+        for amount in [0.0, 25.0, 50.0, 100.0] {
+            let mut p = SpatialProcessor::new(48_000.0);
+            let mut cfg = config(SpatialMode::Room, amount, 0.0);
+            cfg.space = SpatialSpace::BigHall;
+            p.configure(48_000.0, cfg);
+            let mut l = vec![0.0f32; 48_000];
+            let mut r = vec![0.0f32; 48_000];
+            l[0] = 0.5;
+            p.process(&mut l, &mut r);
+            tails.push(rms(&l[8000..48_000]) + rms(&r[8000..48_000]));
+        }
+        assert!(tails[0] < 1e-6 && tails[1] > tails[0] && tails[2] > tails[1] && tails[3] > tails[2], "room tails: {tails:?}");
+
+        // 3D: side energy grows with amount (amount 0 leaves the side untouched).
+        let mut side_levels = Vec::new();
+        for amount in [0.0, 25.0, 50.0, 100.0] {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, config(SpatialMode::ThreeD, amount, 0.0));
+            let frames = 48_000 * 4;
+            let mut l = vec![0.0f32; frames];
+            let mut r = vec![0.0f32; frames];
+            let mut seed = 0x55aa_1234u32;
+            for i in 0..frames {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let noise = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.28;
+                l[i] = noise;
+                r[i] = -noise;
+            }
+            p.process(&mut l, &mut r);
+            let side: f32 = l[24_000..].iter().zip(&r[24_000..]).map(|(a, b)| (a - b) * (a - b)).sum();
+            side_levels.push((side / frames as f32).sqrt());
+        }
+        assert!(side_levels[1] > side_levels[0] && side_levels[2] > side_levels[1] && side_levels[3] > side_levels[2], "3D amount should grow the side bed: {side_levels:?}");
     }
 
     #[test]

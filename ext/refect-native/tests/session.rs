@@ -558,7 +558,10 @@ fn spatial_settings_round_trip_and_validate() {
     assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Room);
     assert_eq!(s.state.settings().spatial.space, refect_dsp::spatial::SpatialSpace::BigHall);
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"space": "arena"}})), "space must be studio, small-room, big-hall or cathedral");
-    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide or room");
+    let three_d = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "3d"}}));
+    assert_eq!(three_d["spatial"]["mode"], "3d");
+    assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::ThreeD);
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room or 3d");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 120}})), "amount must be between 0 and 100");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 10}})), "bass_cutoff must be 0 or between 20 and 400 Hz");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"unknown": 1}})), "unknown spatial setting \"unknown\"");

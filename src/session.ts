@@ -20,7 +20,7 @@ export interface Output {
   running?: boolean;
 }
 
-export type SpatialMode = "crossfeed" | "wide" | "room";
+export type SpatialMode = "crossfeed" | "wide" | "room" | "3d";
 export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
 
 export interface SpatialSettings {

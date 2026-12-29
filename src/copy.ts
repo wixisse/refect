@@ -274,6 +274,7 @@ export const copy = {
   get spatialCrossfeed() { return t("copy.spatialCrossfeed"); },
   get spatialWide() { return t("copy.spatialWide"); },
   get spatialRoom() { return t("copy.spatialRoom"); },
+  get spatial3D() { return t("copy.spatial3D"); },
   get spatialAmount() { return t("copy.spatialAmount"); },
   get spatialBassMono() { return t("copy.spatialBassMono"); },
   get spatialSpace() { return t("copy.spatialSpace"); },

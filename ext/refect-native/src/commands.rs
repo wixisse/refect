@@ -74,8 +74,8 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
     }
     if let Some(value) = set.get("mode") {
-        let key = value.as_str().ok_or("mode must be crossfeed, wide or room")?;
-        next.mode = SpatialMode::from_key(key).ok_or("mode must be crossfeed, wide or room")?;
+        let key = value.as_str().ok_or("mode must be crossfeed, wide, room or 3d")?;
+        next.mode = SpatialMode::from_key(key).ok_or("mode must be crossfeed, wide, room or 3d")?;
     }
     if let Some(value) = set.get("amount") {
         let amount = value.as_f64().filter(|number| number.is_finite()).ok_or("amount must be a finite number")?;

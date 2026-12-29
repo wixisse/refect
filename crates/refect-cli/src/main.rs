@@ -31,7 +31,7 @@ Live control (talks to the running Refect):
   preamp <db>                    Set preamp gain (-24..24 dB)
   auto-preamp [on|off]           Trim preamp automatically to curve peak (min -24 dB)
   spatial [on|off]               Toggle or set spatial audio
-  spatial mode <crossfeed|wide|room>
+  spatial mode <crossfeed|wide|room|3d>
                                  Choose the spatial mode
   spatial space <studio|small-room|big-hall|cathedral>
                                  Choose the room size for Room mode
@@ -735,7 +735,7 @@ fn main() {
                     set.insert("enabled".into(), json!(false));
                 }
                 Some("mode") => {
-                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room>")?;
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d>")?;
                     if SpatialMode::from_key(value).is_none() {
                         emit(json_mode, Err(format!("unknown spatial mode \"{value}\"")));
                     }

@@ -6,7 +6,7 @@ import "./assets/fonts/InterVariable-Italic.ttf";
 import { EqualizerScreen } from "./src/equalizer";
 import { followLook } from "./src/look";
 import { MiniScreen } from "./src/mini";
-import { mini, shown, syncMiniWindow } from "./src/window";
+import { mini, miniMaxed, setMini, shown, syncMiniWindow } from "./src/window";
 
 followLook();
 
@@ -38,8 +38,17 @@ mount(() => (
     closable={nativeFrame ? true : undefined}
     shadow={nativeFrame ? true : undefined}
     onOpenChange={(e) => shown.set(e.open)}
+    onBoundsChange={(e) => {
+      if (!mini() || !miniMaxed(e.bounds.size)) return;
+      const state = Window.get("main")?.state();
+      if (state && !miniMaxed(state.bounds.size)) return;
+      setMini(false, { keepPlacement: true });
+    }}
+    onModeChange={(e) => {
+      if (mini() && !e.minimized && e.mode !== "normal") setMini(false, { keepPlacement: true });
+    }}
   >
-    <View class={`${mini() ? "" : "flex-1 "}bg-background text-foreground`}>
+    <View class="flex-1 min-w-0 min-h-0 bg-background text-foreground">
       {mini() ? <MiniScreen /> : <EqualizerScreen />}
     </View>
   </Window>

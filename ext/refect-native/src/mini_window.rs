@@ -54,6 +54,12 @@ fn clamp_to_monitor(at: [i64; 2], size: [i64; 2]) -> [i64; 2] {
     let Ok(text) = run(&["monitors", "-j"]) else { return at };
     let Ok(list) = serde_json::from_str::<Value>(&text) else { return at };
     let Some(monitors) = list.as_array() else { return at };
+    let distance = |x: i64, y: i64, w: i64, h: i64| {
+        let dx = if at[0] < x { x - at[0] } else if at[0] >= x + w { at[0] - (x + w - 1) } else { 0 };
+        let dy = if at[1] < y { y - at[1] } else if at[1] >= y + h { at[1] - (y + h - 1) } else { 0 };
+        dx.saturating_add(dy)
+    };
+    let mut best: Option<(i64, i64, i64, i64, i64)> = None;
     for m in monitors {
         let (Some(x), Some(y), Some(w), Some(h)) = (
             m.get("x").and_then(Value::as_i64),
@@ -61,13 +67,15 @@ fn clamp_to_monitor(at: [i64; 2], size: [i64; 2]) -> [i64; 2] {
             m.get("width").and_then(Value::as_i64),
             m.get("height").and_then(Value::as_i64),
         ) else { continue };
-        if at[0] >= x && at[0] < x + w && at[1] >= y && at[1] < y + h {
-            let max_x = (x + w - size[0]).max(x);
-            let max_y = (y + h - size[1]).max(y);
-            return [at[0].clamp(x, max_x), at[1].clamp(y, max_y)];
+        let score = distance(x, y, w, h);
+        if best.is_none_or(|(_, _, _, _, best)| score < best) {
+            best = Some((x, y, w, h, score));
         }
     }
-    at
+    let Some((x, y, w, h, _)) = best else { return at };
+    let max_x = (x + w - size[0]).max(x);
+    let max_y = (y + h - size[1]).max(y);
+    [at[0].clamp(x, max_x), at[1].clamp(y, max_y)]
 }
 
 fn escape(text: &str) -> String {
@@ -76,15 +84,19 @@ fn escape(text: &str) -> String {
 
 fn apply(class: &str, floating: bool, at: [i64; 2], size: [i64; 2]) -> Result<(), String> {
     let class = escape(class);
-    let script = if floating {
-        format!(
-            "for _, w in ipairs(hl.get_windows()) do if w.class == \"{class}\" then hl.dispatch(hl.dsp.window.float({{ action = \"on\", window = w }})) hl.dispatch(hl.dsp.window.resize({{ x = {w}, y = {h}, relative = false, window = w }})) hl.dispatch(hl.dsp.window.move({{ x = {x}, y = {y}, relative = false, window = w }})) end end",
-            w = size[0], h = size[1], x = at[0], y = at[1]
-        )
-    } else {
-        format!("for _, w in ipairs(hl.get_windows()) do if w.class == \"{class}\" then hl.dispatch(hl.dsp.window.float({{ action = \"off\", window = w }})) end end")
-    };
-    run(&["eval", &script]).map(|_| ())
+    if !floating {
+        let script = format!("for _, w in ipairs(hl.get_windows()) do if w.class == \"{class}\" then hl.dispatch(hl.dsp.window.float({{ action = \"off\", window = w }})) end end");
+        return run(&["eval", &script]).map(|_| ());
+    }
+    // Floating is a layout change: give Hyprland a moment to apply its remembered floating geometry before resizing and moving.
+    let float = format!("for _, w in ipairs(hl.get_windows()) do if w.class == \"{class}\" then hl.dispatch(hl.dsp.window.float({{ action = \"on\", window = w }})) end end");
+    run(&["eval", &float])?;
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let place = format!(
+        "for _, w in ipairs(hl.get_windows()) do if w.class == \"{class}\" then hl.dispatch(hl.dsp.window.resize({{ x = {w}, y = {h}, relative = false, window = w }})) hl.dispatch(hl.dsp.window.move({{ x = {x}, y = {y}, relative = false, window = w }})) end end",
+        w = size[0], h = size[1], x = at[0], y = at[1]
+    );
+    run(&["eval", &place]).map(|_| ())
 }
 
 /// Floats the compact window at the old position and remembers the full window to restore.

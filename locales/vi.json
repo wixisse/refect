@@ -298,6 +298,9 @@
     "spatialStudio": "Phòng thu",
     "spatialSmallRoom": "Phòng nhỏ",
     "spatialBigHall": "Hội trường lớn",
-    "spatialCathedral": "Thánh đường"
+    "spatialCathedral": "Thánh đường",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

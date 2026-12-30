@@ -212,6 +212,7 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
     let mut route = route;
     let (mut checked, mut silent_since) = (Instant::now(), None);
     loop {
+        route.follow_system_controls();
         match switches.recv_timeout(CHECK) {
             Ok((output, reply)) => {
                 let (next, switched) = engine.switch(route, &output);

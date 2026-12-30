@@ -298,6 +298,9 @@
     "spatialStudio": "স্টুডিও",
     "spatialSmallRoom": "ছোট ঘর",
     "spatialBigHall": "বড় হল",
-    "spatialCathedral": "ক্যাথিড্রাল"
+    "spatialCathedral": "ক্যাথিড্রাল",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

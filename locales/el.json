@@ -298,6 +298,9 @@
     "spatialStudio": "Στούντιο",
     "spatialSmallRoom": "Μικρό δωμάτιο",
     "spatialBigHall": "Μεγάλη αίθουσα",
-    "spatialCathedral": "Καθεδρικός ναός"
+    "spatialCathedral": "Καθεδρικός ναός",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

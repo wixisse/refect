@@ -126,14 +126,20 @@ pub struct Shared {
     pub(crate) spatial_room_decay: AtomicU32,
     pub(crate) spatial_room_damping: AtomicU32,
     pub(crate) spatial_room_width: AtomicU32,
+    pub(crate) spatial_room_diffusion: AtomicU32,
     pub(crate) spatial_three_rate: AtomicU32,
     pub(crate) spatial_three_sway: AtomicU32,
     pub(crate) spatial_three_air: AtomicU32,
+    pub(crate) spatial_three_elevation: AtomicU32,
+    pub(crate) spatial_three_depth: AtomicU32,
     pub(crate) spatial_binaural_angle: AtomicU32,
     pub(crate) spatial_binaural_depth: AtomicU32,
     pub(crate) spatial_upmix_width: AtomicU32,
     pub(crate) spatial_upmix_height: AtomicU32,
     pub(crate) spatial_upmix_depth: AtomicU32,
+    pub(crate) spatial_concert_width: AtomicU32,
+    pub(crate) spatial_concert_height: AtomicU32,
+    pub(crate) spatial_concert_depth: AtomicU32,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -173,14 +179,20 @@ impl Shared {
             spatial_room_decay: AtomicU32::new(spatial.room_decay.to_bits()),
             spatial_room_damping: AtomicU32::new(spatial.room_damping.to_bits()),
             spatial_room_width: AtomicU32::new(spatial.room_width.to_bits()),
+            spatial_room_diffusion: AtomicU32::new(spatial.room_diffusion.to_bits()),
             spatial_three_rate: AtomicU32::new(spatial.three_d_rate_hz.to_bits()),
             spatial_three_sway: AtomicU32::new(spatial.three_d_sway.to_bits()),
             spatial_three_air: AtomicU32::new(spatial.three_d_air.to_bits()),
+            spatial_three_elevation: AtomicU32::new(spatial.three_d_elevation.to_bits()),
+            spatial_three_depth: AtomicU32::new(spatial.three_d_depth.to_bits()),
             spatial_binaural_angle: AtomicU32::new(spatial.binaural_angle.to_bits()),
             spatial_binaural_depth: AtomicU32::new(spatial.binaural_depth.to_bits()),
             spatial_upmix_width: AtomicU32::new(spatial.upmix_width.to_bits()),
             spatial_upmix_height: AtomicU32::new(spatial.upmix_height.to_bits()),
             spatial_upmix_depth: AtomicU32::new(spatial.upmix_depth.to_bits()),
+            spatial_concert_width: AtomicU32::new(spatial.concert_width.to_bits()),
+            spatial_concert_height: AtomicU32::new(spatial.concert_height.to_bits()),
+            spatial_concert_depth: AtomicU32::new(spatial.concert_depth.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -293,14 +305,20 @@ impl Shared {
         self.spatial_room_decay.store(spatial.room_decay.to_bits(), Relaxed);
         self.spatial_room_damping.store(spatial.room_damping.to_bits(), Relaxed);
         self.spatial_room_width.store(spatial.room_width.to_bits(), Relaxed);
+        self.spatial_room_diffusion.store(spatial.room_diffusion.to_bits(), Relaxed);
         self.spatial_three_rate.store(spatial.three_d_rate_hz.to_bits(), Relaxed);
         self.spatial_three_sway.store(spatial.three_d_sway.to_bits(), Relaxed);
         self.spatial_three_air.store(spatial.three_d_air.to_bits(), Relaxed);
+        self.spatial_three_elevation.store(spatial.three_d_elevation.to_bits(), Relaxed);
+        self.spatial_three_depth.store(spatial.three_d_depth.to_bits(), Relaxed);
         self.spatial_binaural_angle.store(spatial.binaural_angle.to_bits(), Relaxed);
         self.spatial_binaural_depth.store(spatial.binaural_depth.to_bits(), Relaxed);
         self.spatial_upmix_width.store(spatial.upmix_width.to_bits(), Relaxed);
         self.spatial_upmix_height.store(spatial.upmix_height.to_bits(), Relaxed);
         self.spatial_upmix_depth.store(spatial.upmix_depth.to_bits(), Relaxed);
+        self.spatial_concert_width.store(spatial.concert_width.to_bits(), Relaxed);
+        self.spatial_concert_height.store(spatial.concert_height.to_bits(), Relaxed);
+        self.spatial_concert_depth.store(spatial.concert_depth.to_bits(), Relaxed);
         self.version.fetch_add(1, Release);
     }
 
@@ -318,14 +336,20 @@ impl Shared {
             room_decay: f32::from_bits(self.spatial_room_decay.load(Relaxed)),
             room_damping: f32::from_bits(self.spatial_room_damping.load(Relaxed)),
             room_width: f32::from_bits(self.spatial_room_width.load(Relaxed)),
+            room_diffusion: f32::from_bits(self.spatial_room_diffusion.load(Relaxed)),
             three_d_rate_hz: f32::from_bits(self.spatial_three_rate.load(Relaxed)),
             three_d_sway: f32::from_bits(self.spatial_three_sway.load(Relaxed)),
             three_d_air: f32::from_bits(self.spatial_three_air.load(Relaxed)),
+            three_d_elevation: f32::from_bits(self.spatial_three_elevation.load(Relaxed)),
+            three_d_depth: f32::from_bits(self.spatial_three_depth.load(Relaxed)),
             binaural_angle: f32::from_bits(self.spatial_binaural_angle.load(Relaxed)),
             binaural_depth: f32::from_bits(self.spatial_binaural_depth.load(Relaxed)),
             upmix_width: f32::from_bits(self.spatial_upmix_width.load(Relaxed)),
             upmix_height: f32::from_bits(self.spatial_upmix_height.load(Relaxed)),
             upmix_depth: f32::from_bits(self.spatial_upmix_depth.load(Relaxed)),
+            concert_width: f32::from_bits(self.spatial_concert_width.load(Relaxed)),
+            concert_height: f32::from_bits(self.spatial_concert_height.load(Relaxed)),
+            concert_depth: f32::from_bits(self.spatial_concert_depth.load(Relaxed)),
         };
         spatial.sanitize();
         spatial
@@ -692,14 +716,20 @@ mod tests {
             room_decay: 145.0,
             room_damping: 35.0,
             room_width: 128.0,
+            room_diffusion: 133.0,
             three_d_rate_hz: 0.24,
             three_d_sway: 62.0,
             three_d_air: 71.0,
+            three_d_elevation: 117.0,
+            three_d_depth: 88.0,
             binaural_angle: 42.0,
             binaural_depth: 136.0,
             upmix_width: 144.0,
             upmix_height: 77.0,
             upmix_depth: 121.0,
+            concert_width: 157.0,
+            concert_height: 104.0,
+            concert_depth: 93.0,
         };
         shared.set_spatial(&want);
         let got = shared.spatial_config();
@@ -716,14 +746,20 @@ mod tests {
             (got.room_decay, want.room_decay, "decay"),
             (got.room_damping, want.room_damping, "damping"),
             (got.room_width, want.room_width, "width"),
+            (got.room_diffusion, want.room_diffusion, "diffusion"),
             (got.three_d_rate_hz, want.three_d_rate_hz, "speed"),
             (got.three_d_sway, want.three_d_sway, "sway"),
             (got.three_d_air, want.three_d_air, "air"),
+            (got.three_d_elevation, want.three_d_elevation, "elevation"),
+            (got.three_d_depth, want.three_d_depth, "3d depth"),
             (got.binaural_angle, want.binaural_angle, "binaural angle"),
             (got.binaural_depth, want.binaural_depth, "binaural depth"),
             (got.upmix_width, want.upmix_width, "upmix width"),
             (got.upmix_height, want.upmix_height, "upmix height"),
             (got.upmix_depth, want.upmix_depth, "upmix depth"),
+            (got.concert_width, want.concert_width, "concert width"),
+            (got.concert_height, want.concert_height, "concert height"),
+            (got.concert_depth, want.concert_depth, "concert depth"),
         ] {
             assert!((a - b).abs() < 1e-4, "{name}: {a} vs {b}");
         }

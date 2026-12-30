@@ -567,7 +567,10 @@ fn spatial_settings_round_trip_and_validate() {
     let upmix = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "upmix"}}));
     assert_eq!(upmix["spatial"]["mode"], "upmix");
     assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Upmix);
-    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural or upmix");
+    let concert = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "concert"}}));
+    assert_eq!(concert["spatial"]["mode"], "concert");
+    assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Concert);
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural, upmix or concert");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 220}})), "amount must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 5}})), "bass_cutoff must be 0 or between 10 and 800 Hz");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 820}})), "bass_cutoff must be 0 or between 10 and 800 Hz");
@@ -578,18 +581,20 @@ fn spatial_settings_round_trip_and_validate() {
     let tuned = ask(&mut s, json!({"cmd": "spatial", "set": {
         "crossfeed_delay_ms": 0.65, "crossfeed_tone_hz": 1250,
         "wide_focus_hz": 320, "wide_center": 118,
-        "room_decay": 145, "room_damping": 35, "room_width": 128,
-        "three_d_rate_hz": 0.24, "three_d_sway": 62, "three_d_air": 71,
+        "room_decay": 145, "room_damping": 35, "room_width": 128, "room_diffusion": 133,
+        "three_d_rate_hz": 0.24, "three_d_sway": 62, "three_d_air": 71, "three_d_elevation": 117, "three_d_depth": 88,
         "binaural_angle": 42, "binaural_depth": 136,
-        "upmix_width": 144, "upmix_height": 77, "upmix_depth": 121
+        "upmix_width": 144, "upmix_height": 77, "upmix_depth": 121,
+        "concert_width": 157, "concert_height": 104, "concert_depth": 93
     }}));
     for (key, value) in [
         ("crossfeed_delay_ms", 0.65_f64), ("crossfeed_tone_hz", 1250.0),
         ("wide_focus_hz", 320.0), ("wide_center", 118.0),
-        ("room_decay", 145.0), ("room_damping", 35.0), ("room_width", 128.0),
-        ("three_d_rate_hz", 0.24), ("three_d_sway", 62.0), ("three_d_air", 71.0),
+        ("room_decay", 145.0), ("room_damping", 35.0), ("room_width", 128.0), ("room_diffusion", 133.0),
+        ("three_d_rate_hz", 0.24), ("three_d_sway", 62.0), ("three_d_air", 71.0), ("three_d_elevation", 117.0), ("three_d_depth", 88.0),
         ("binaural_angle", 42.0), ("binaural_depth", 136.0),
         ("upmix_width", 144.0), ("upmix_height", 77.0), ("upmix_depth", 121.0),
+        ("concert_width", 157.0), ("concert_height", 104.0), ("concert_depth", 93.0),
     ] {
         let got = tuned["spatial"][key].as_f64().unwrap();
         assert!((got - value).abs() < 1e-4, "{key}: {got} vs {value}");
@@ -601,14 +606,20 @@ fn spatial_settings_round_trip_and_validate() {
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_decay": 450}})), "room_decay must be between 20 and 400");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_damping": 101}})), "room_damping must be between 0 and 100");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_width": -1}})), "room_width must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"room_diffusion": 250}})), "room_diffusion must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_rate_hz": 2.0}})), "three_d_rate_hz must be between 0.02 and 1.5");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_sway": 250}})), "three_d_sway must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_air": 250}})), "three_d_air must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_elevation": 250}})), "three_d_elevation must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"three_d_depth": -1}})), "three_d_depth must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"binaural_angle": 10}})), "binaural_angle must be between 15 and 90");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"binaural_depth": 250}})), "binaural_depth must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"upmix_width": 250}})), "upmix_width must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"upmix_height": -1}})), "upmix_height must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"upmix_depth": 250}})), "upmix_depth must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_width": 250}})), "concert_width must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_height": -1}})), "concert_height must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_depth": 250}})), "concert_depth must be between 0 and 200");
     assert_eq!(s.state.settings().spatial.room_decay, 145.0);
 
     // Extreme ends now work rather than being rejected.
@@ -616,19 +627,21 @@ fn spatial_settings_round_trip_and_validate() {
         "amount": 200, "bass_cutoff": 800,
         "crossfeed_delay_ms": 2.0, "crossfeed_tone_hz": 6000,
         "wide_focus_hz": 2000, "wide_center": 200,
-        "room_decay": 400, "room_damping": 0, "room_width": 200,
-        "three_d_rate_hz": 1.5, "three_d_sway": 200, "three_d_air": 200,
+        "room_decay": 400, "room_damping": 0, "room_width": 200, "room_diffusion": 200,
+        "three_d_rate_hz": 1.5, "three_d_sway": 200, "three_d_air": 200, "three_d_elevation": 200, "three_d_depth": 200,
         "binaural_angle": 90, "binaural_depth": 200,
-        "upmix_width": 200, "upmix_height": 200, "upmix_depth": 200
+        "upmix_width": 200, "upmix_height": 200, "upmix_depth": 200,
+        "concert_width": 200, "concert_height": 200, "concert_depth": 200
     }}));
     for (key, value) in [
         ("amount", 200.0_f64), ("bass_cutoff", 800.0),
         ("crossfeed_delay_ms", 2.0), ("crossfeed_tone_hz", 6000.0),
         ("wide_focus_hz", 2000.0), ("wide_center", 200.0),
-        ("room_decay", 400.0), ("room_damping", 0.0), ("room_width", 200.0),
-        ("three_d_rate_hz", 1.5), ("three_d_sway", 200.0), ("three_d_air", 200.0),
+        ("room_decay", 400.0), ("room_damping", 0.0), ("room_width", 200.0), ("room_diffusion", 200.0),
+        ("three_d_rate_hz", 1.5), ("three_d_sway", 200.0), ("three_d_air", 200.0), ("three_d_elevation", 200.0), ("three_d_depth", 200.0),
         ("binaural_angle", 90.0), ("binaural_depth", 200.0),
         ("upmix_width", 200.0), ("upmix_height", 200.0), ("upmix_depth", 200.0),
+        ("concert_width", 200.0), ("concert_height", 200.0), ("concert_depth", 200.0),
     ] {
         let got = extreme["spatial"][key].as_f64().unwrap();
         assert!((got - value).abs() < 1e-4, "extreme {key}: {got} vs {value}");

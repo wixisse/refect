@@ -210,7 +210,6 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
                 return Ok(true);
             }
             checked = Instant::now();
-            route.source.keep_muted()?;
             Ok(system::default_output()? == route.source.id)
         });
         match current {

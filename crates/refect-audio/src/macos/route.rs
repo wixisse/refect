@@ -73,6 +73,8 @@ pub(super) struct Route {
     /// The adjusted processes, and what was captured of each.
     adjusted: Vec<(u32, Option<AudioObjectID>)>,
     rate: f64,
+    /// The last system-default level and mute mirrored to the playback output.
+    controls: Option<(f32, bool)>,
 }
 
 fn number(value: u32) -> Retained<NSNumber> {
@@ -121,6 +123,7 @@ impl Route {
             uid: uid.to_string(),
             adjusted,
             rate: 0.0,
+            controls: None,
         };
         route.connect(own, &apart, gains, shared, heard).map_err(|e| failed("route", e))?;
         Ok(route)
@@ -190,6 +193,25 @@ impl Route {
             self.tap_objects.push(object);
             Ok(dictionary(&[(kAudioSubTapUIDKey, any(description.UUID().UUIDString())), (kAudioSubTapDriftCompensationKey, any(number(1)))]))
         }
+    }
+
+    /// Mirrors the system default output's level and mute to the hardware device Refect plays
+    /// into. When Refect uses a different output than the system default, the volume keys and
+    /// mute key still control Refect's sound; when it uses the default itself, the hardware
+    /// already handles them directly.
+    pub(super) fn follow_system_controls(&mut self) {
+        let Ok(Some(default)) = system::default_output_device() else { return };
+        let Some(level) = system::output_volume(default) else { return };
+        let Some(muted) = system::output_mute(default) else { return };
+        if default == self.output {
+            self.controls = Some((level, muted));
+            return;
+        }
+        if self.controls == Some((level, muted)) {
+            return;
+        }
+        let _ = system::set_output_volume(self.output, level).and_then(|()| system::set_output_mute(self.output, muted));
+        self.controls = Some((level, muted));
     }
 
     /// False once the output is gone or its rate changed.

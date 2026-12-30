@@ -1,9 +1,9 @@
 //! Core Audio properties, read and checked.
 
 use objc2_core_audio::{
-    AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyScope,
-    AudioObjectPropertySelector, kAudioHardwareBadDeviceError, kAudioHardwareBadObjectError, kAudioHardwareBadPropertySizeError,
-    kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal,
+    AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectHasProperty, AudioObjectID, AudioObjectPropertyAddress,
+    AudioObjectPropertyScope, AudioObjectPropertySelector, AudioObjectSetPropertyData, kAudioHardwareBadDeviceError,
+    kAudioHardwareBadObjectError, kAudioHardwareBadPropertySizeError, kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal,
 };
 use objc2_core_foundation::CFString;
 use std::ffi::c_void;
@@ -44,13 +44,70 @@ pub(super) fn check(what: u32, status: i32) -> Result<(), HalError> {
 }
 
 fn address(selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
-    AudioObjectPropertyAddress { mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain }
+    address_at(selector, scope, kAudioObjectPropertyElementMain)
+}
+
+fn address_at(selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope, element: u32) -> AudioObjectPropertyAddress {
+    AudioObjectPropertyAddress { mSelector: selector, mScope: scope, mElement: element }
+}
+
+/// Whether an object has a scoped property on one channel element.
+pub(super) fn has(object: AudioObjectID, selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope, element: u32) -> bool {
+    let mut address = address_at(selector, scope, element);
+    unsafe { AudioObjectHasProperty(object, NonNull::from(&mut address)) }
+}
+
+/// Reads a property on a channel element rather than the global main element.
+pub(super) fn get_at<T: Plain>(
+    object: AudioObjectID,
+    selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope,
+    element: u32,
+) -> Result<T, HalError> {
+    let (mut value, mut size) = (T::default(), size_of::<T>() as u32);
+    let mut address = address_at(selector, scope, element);
+    let status = unsafe {
+        AudioObjectGetPropertyData(
+            object,
+            NonNull::from(&mut address),
+            0,
+            null(),
+            NonNull::from(&mut size),
+            NonNull::from(&mut value).cast(),
+        )
+    };
+    check(selector, if status == 0 && size as usize != size_of::<T>() { kAudioHardwareBadPropertySizeError } else { status })?;
+    Ok(value)
+}
+
+/// Writes a property on a channel element.
+pub(super) fn set_at<T: Plain>(
+    object: AudioObjectID,
+    selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope,
+    element: u32,
+    value: T,
+) -> Result<(), HalError> {
+    let mut address = address_at(selector, scope, element);
+    let mut value = value;
+    let status = unsafe {
+        AudioObjectSetPropertyData(
+            object,
+            NonNull::from(&mut address),
+            0,
+            null(),
+            size_of::<T>() as u32,
+            NonNull::from(&mut value).cast(),
+        )
+    };
+    check(selector, status)
 }
 
 /// Values that Core Audio fills in as plain bytes.
 pub(super) trait Plain: Copy + Default {}
 impl Plain for u32 {}
 impl Plain for i32 {}
+impl Plain for f32 {}
 impl Plain for f64 {}
 
 pub(super) fn get<T: Plain>(object: AudioObjectID, selector: AudioObjectPropertySelector) -> Result<T, HalError> {

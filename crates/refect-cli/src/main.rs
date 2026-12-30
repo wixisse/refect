@@ -31,7 +31,7 @@ Live control (talks to the running Refect):
   preamp <db>                    Set preamp gain (-24..24 dB)
   auto-preamp [on|off]           Trim preamp automatically to curve peak (min -24 dB)
   spatial [on|off]               Toggle or set spatial audio
-  spatial mode <crossfeed|wide|room|3d|binaural|upmix>
+  spatial mode <crossfeed|wide|room|3d|binaural|upmix|concert>
                                  Choose the spatial mode
   spatial space <studio|small-room|big-hall|cathedral>
                                  Choose the room/reflection size for Room, 3D and Upmix
@@ -44,14 +44,20 @@ Live control (talks to the running Refect):
   spatial decay <20-400>         Room decay-time scale in percent
   spatial damping <0-100>        Room high-frequency damping in percent
   spatial width <0-200>          Room wet stereo width in percent
+  spatial diffusion <0-200>      Room/Concert all-pass diffusion in percent
   spatial speed <0.02-1.50>      3D sway speed in Hz
   spatial sway <0-200>           3D sway depth in percent
   spatial air <0-200>            3D/binaural ambience brightness in percent
+  spatial elevation <0-200>      3D height/elevation layer in percent
+  spatial 3d-depth <0-200>       3D reflection/ambience depth in percent
   spatial angle <15-90>          Binaural virtual speaker angle in degrees
   spatial binaural-depth <0-200> Binaural front-wall reflection depth in percent
   spatial upmix-width <0-200>    Upmix side width in percent
   spatial upmix-height <0-200>   Upmix height ambience in percent
   spatial upmix-depth <0-200>    Upmix rear reflection depth in percent
+  spatial concert-width <0-200>  Concert stage width in percent
+  spatial concert-height <0-200> Concert height ambience in percent
+  spatial concert-depth <0-200>  Concert reflection depth in percent
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -758,7 +764,7 @@ fn main() {
                     set.insert("enabled".into(), json!(false));
                 }
                 Some("mode") => {
-                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d|binaural|upmix>")?;
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d|binaural|upmix|concert>")?;
                     if SpatialMode::from_key(value).is_none() {
                         emit(json_mode, Err(format!("unknown spatial mode \"{value}\"")));
                     }
@@ -812,6 +818,9 @@ fn main() {
                 Some("width") => {
                     set.insert("room_width".into(), json!(bounded(rest.get(1), "width", 0.0, 200.0)?));
                 }
+                Some("diffusion" | "diffuse") => {
+                    set.insert("room_diffusion".into(), json!(bounded(rest.get(1), "diffusion", 0.0, 200.0)?));
+                }
                 Some("speed" | "rate") => {
                     set.insert("three_d_rate_hz".into(), json!(bounded(rest.get(1), "speed", 0.02, 1.5)?));
                 }
@@ -820,6 +829,12 @@ fn main() {
                 }
                 Some("air") => {
                     set.insert("three_d_air".into(), json!(bounded(rest.get(1), "air", 0.0, 200.0)?));
+                }
+                Some("elevation") => {
+                    set.insert("three_d_elevation".into(), json!(bounded(rest.get(1), "elevation", 0.0, 200.0)?));
+                }
+                Some("3d-depth" | "three-d-depth") => {
+                    set.insert("three_d_depth".into(), json!(bounded(rest.get(1), "3d-depth", 0.0, 200.0)?));
                 }
                 Some("angle") => {
                     set.insert("binaural_angle".into(), json!(bounded(rest.get(1), "angle", 15.0, 90.0)?));
@@ -835,6 +850,15 @@ fn main() {
                 }
                 Some("upmix-depth") => {
                     set.insert("upmix_depth".into(), json!(bounded(rest.get(1), "upmix-depth", 0.0, 200.0)?));
+                }
+                Some("concert-width") => {
+                    set.insert("concert_width".into(), json!(bounded(rest.get(1), "concert-width", 0.0, 200.0)?));
+                }
+                Some("concert-height") => {
+                    set.insert("concert_height".into(), json!(bounded(rest.get(1), "concert-height", 0.0, 200.0)?));
+                }
+                Some("concert-depth") => {
+                    set.insert("concert_depth".into(), json!(bounded(rest.get(1), "concert-depth", 0.0, 200.0)?));
                 }
                 Some(other) => return Err(format!("unknown spatial option \"{other}\"")),
             }

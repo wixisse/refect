@@ -321,7 +321,7 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
   );
 }
 
-const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix"];
+const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix", "concert"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
 /** Spatial audio row in the main equalizer: one toggle, expanding into mode, space and tone controls. */
@@ -338,15 +338,21 @@ function SpatialBar(props: { status: Status }) {
   const roomDecay = computed(() => props.status.spatial.room_decay);
   const roomDamping = computed(() => props.status.spatial.room_damping);
   const roomWidth = computed(() => props.status.spatial.room_width);
+  const roomDiffusion = computed(() => props.status.spatial.room_diffusion);
   const threeRate = computed(() => props.status.spatial.three_d_rate_hz);
   const threeSway = computed(() => props.status.spatial.three_d_sway);
   const threeAir = computed(() => props.status.spatial.three_d_air);
+  const threeElevation = computed(() => props.status.spatial.three_d_elevation);
+  const threeDepth = computed(() => props.status.spatial.three_d_depth);
   const binauralAngle = computed(() => props.status.spatial.binaural_angle);
   const binauralDepth = computed(() => props.status.spatial.binaural_depth);
   const upmixWidth = computed(() => props.status.spatial.upmix_width);
   const upmixHeight = computed(() => props.status.spatial.upmix_height);
   const upmixDepth = computed(() => props.status.spatial.upmix_depth);
-  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D, copy.spatialBinaural, copy.spatialUpmix]);
+  const concertWidth = computed(() => props.status.spatial.concert_width);
+  const concertHeight = computed(() => props.status.spatial.concert_height);
+  const concertDepth = computed(() => props.status.spatial.concert_depth);
+  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D, copy.spatialBinaural, copy.spatialUpmix, copy.spatialConcert]);
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
   const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));
@@ -360,7 +366,7 @@ function SpatialBar(props: { status: Status }) {
           <>
             <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
               <SegmentedControl label={copy.spatialMode} items={modeItems()} value={modeIndex()} onChange={(e) => setSpatial({ mode: SPATIAL_MODES[e.index] })} />
-              {(mode() === "room" || mode() === "3d" || mode() === "upmix") && (
+              {(mode() === "room" || mode() === "3d" || mode() === "upmix" || mode() === "concert") && (
                 <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => setSpatial({ space: SPATIAL_SPACES[e.index] })} />
               )}
             </View>
@@ -387,6 +393,7 @@ function SpatialBar(props: { status: Status }) {
                   <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
                   <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
                   <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={0} max={200} step={5} onChange={(room_width) => setSpatial({ room_width })} />
+                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => setSpatial({ room_diffusion })} />
                 </>
               )}
               {mode() === "3d" && (
@@ -394,6 +401,8 @@ function SpatialBar(props: { status: Status }) {
                   <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={1.5} step={0.01} onChange={(three_d_rate_hz) => setSpatial({ three_d_rate_hz })} />
                   <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={200} step={5} onChange={(three_d_sway) => setSpatial({ three_d_sway })} />
                   <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                  <SpatialSlider label={copy.spatialElevation} readout={Math.round(threeElevation()) + "%"} value={threeElevation()} min={0} max={200} step={5} onChange={(three_d_elevation) => setSpatial({ three_d_elevation })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(threeDepth()) + "%"} value={threeDepth()} min={0} max={200} step={5} onChange={(three_d_depth) => setSpatial({ three_d_depth })} />
                 </>
               )}
               {mode() === "binaural" && (
@@ -408,6 +417,16 @@ function SpatialBar(props: { status: Status }) {
                   <SpatialSlider label={copy.spatialWidth} readout={Math.round(upmixWidth()) + "%"} value={upmixWidth()} min={0} max={200} step={5} onChange={(upmix_width) => setSpatial({ upmix_width })} />
                   <SpatialSlider label={copy.spatialHeight} readout={Math.round(upmixHeight()) + "%"} value={upmixHeight()} min={0} max={200} step={5} onChange={(upmix_height) => setSpatial({ upmix_height })} />
                   <SpatialSlider label={copy.spatialDepth} readout={Math.round(upmixDepth()) + "%"} value={upmixDepth()} min={0} max={200} step={5} onChange={(upmix_depth) => setSpatial({ upmix_depth })} />
+                </>
+              )}
+              {mode() === "concert" && (
+                <>
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(concertWidth()) + "%"} value={concertWidth()} min={0} max={200} step={5} onChange={(concert_width) => setSpatial({ concert_width })} />
+                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(concertHeight()) + "%"} value={concertHeight()} min={0} max={200} step={5} onChange={(concert_height) => setSpatial({ concert_height })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(concertDepth()) + "%"} value={concertDepth()} min={0} max={200} step={5} onChange={(concert_depth) => setSpatial({ concert_depth })} />
+                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
+                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
+                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => setSpatial({ room_diffusion })} />
                 </>
               )}
               </View>

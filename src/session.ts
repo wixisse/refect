@@ -20,7 +20,7 @@ export interface Output {
   running?: boolean;
 }
 
-export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix";
+export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert";
 export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
 
 export interface SpatialSettings {
@@ -36,14 +36,20 @@ export interface SpatialSettings {
   room_decay: number;
   room_damping: number;
   room_width: number;
+  room_diffusion: number;
   three_d_rate_hz: number;
   three_d_sway: number;
   three_d_air: number;
+  three_d_elevation: number;
+  three_d_depth: number;
   binaural_angle: number;
   binaural_depth: number;
   upmix_width: number;
   upmix_height: number;
   upmix_depth: number;
+  concert_width: number;
+  concert_height: number;
+  concert_depth: number;
 }
 
 export interface App {

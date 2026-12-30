@@ -298,6 +298,9 @@
     "spatialStudio": "스튜디오",
     "spatialSmallRoom": "작은 방",
     "spatialBigHall": "큰 홀",
-    "spatialCathedral": "대성당"
+    "spatialCathedral": "대성당",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

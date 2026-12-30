@@ -20,16 +20,18 @@ pub enum SpatialMode {
     ThreeD,
     Binaural,
     Upmix,
+    Concert,
 }
 
 impl SpatialMode {
-    pub const ALL: [SpatialMode; 6] = [
+    pub const ALL: [SpatialMode; 7] = [
         SpatialMode::Crossfeed,
         SpatialMode::Wide,
         SpatialMode::Room,
         SpatialMode::ThreeD,
         SpatialMode::Binaural,
         SpatialMode::Upmix,
+        SpatialMode::Concert,
     ];
 
     pub fn key(self) -> &'static str {
@@ -40,6 +42,7 @@ impl SpatialMode {
             SpatialMode::ThreeD => "3d",
             SpatialMode::Binaural => "binaural",
             SpatialMode::Upmix => "upmix",
+            SpatialMode::Concert => "concert",
         }
     }
 
@@ -55,6 +58,7 @@ impl SpatialMode {
             SpatialMode::ThreeD => 3,
             SpatialMode::Binaural => 4,
             SpatialMode::Upmix => 5,
+            SpatialMode::Concert => 6,
         }
     }
 
@@ -112,7 +116,7 @@ pub struct Spatial {
     pub amount: f32,
     /// Side high-pass cutoff in Hz; 0 turns bass mono off (10..800).
     pub bass_cutoff: f32,
-    /// Room size used by the Room mode.
+    /// Room/reflection size used by Room, 3D, Upmix and Concert.
     pub space: SpatialSpace,
     /// Crossfeed interaural delay in milliseconds (0.05..2.00).
     pub crossfeed_delay_ms: f32,
@@ -128,12 +132,18 @@ pub struct Spatial {
     pub room_damping: f32,
     /// Room: stereo width of the wet field in percent (0..200).
     pub room_width: f32,
+    /// Room/Concert: all-pass diffusion amount in percent (0 smears nothing .. 200 dense).
+    pub room_diffusion: f32,
     /// 3D: sway rate in Hz (0.02..1.50).
     pub three_d_rate_hz: f32,
     /// 3D: sway depth in percent (0..200).
     pub three_d_sway: f32,
     /// 3D/Binaural: ambient brightness/air in percent (0 warm .. 200 extreme airy).
     pub three_d_air: f32,
+    /// 3D: height/elevation layer amount in percent (0..200).
+    pub three_d_elevation: f32,
+    /// 3D: reflection/ambience depth in percent (0 tight .. 200 huge).
+    pub three_d_depth: f32,
     /// Binaural: virtual speaker angle in degrees (15..90).
     pub binaural_angle: f32,
     /// Binaural: front-wall reflection depth in percent (0..200).
@@ -144,6 +154,12 @@ pub struct Spatial {
     pub upmix_height: f32,
     /// Upmix: rear/lateral reflection depth in percent (0..200).
     pub upmix_depth: f32,
+    /// Concert: stage/stereo width in percent (0..200).
+    pub concert_width: f32,
+    /// Concert: height/air ambience in percent (0..200).
+    pub concert_height: f32,
+    /// Concert: depth/rear reflection amount in percent (0..200).
+    pub concert_depth: f32,
 }
 
 impl Default for Spatial {
@@ -161,14 +177,20 @@ impl Default for Spatial {
             room_decay: 100.0,
             room_damping: 50.0,
             room_width: 100.0,
+            room_diffusion: 100.0,
             three_d_rate_hz: 0.11,
             three_d_sway: 85.0,
             three_d_air: 50.0,
+            three_d_elevation: 100.0,
+            three_d_depth: 100.0,
             binaural_angle: 30.0,
             binaural_depth: 100.0,
             upmix_width: 100.0,
             upmix_height: 100.0,
             upmix_depth: 100.0,
+            concert_width: 140.0,
+            concert_height: 120.0,
+            concert_depth: 120.0,
         }
     }
 }
@@ -185,14 +207,20 @@ impl Spatial {
         self.room_decay = sane(self.room_decay, 100.0, 20.0, 400.0);
         self.room_damping = sane(self.room_damping, 50.0, 0.0, 100.0);
         self.room_width = sane(self.room_width, 100.0, 0.0, 200.0);
+        self.room_diffusion = sane(self.room_diffusion, 100.0, 0.0, 200.0);
         self.three_d_rate_hz = sane(self.three_d_rate_hz, 0.11, 0.02, 1.50);
         self.three_d_sway = sane(self.three_d_sway, 85.0, 0.0, 200.0);
         self.three_d_air = sane(self.three_d_air, 50.0, 0.0, 200.0);
+        self.three_d_elevation = sane(self.three_d_elevation, 100.0, 0.0, 200.0);
+        self.three_d_depth = sane(self.three_d_depth, 100.0, 0.0, 200.0);
         self.binaural_angle = sane(self.binaural_angle, 30.0, 15.0, 90.0);
         self.binaural_depth = sane(self.binaural_depth, 100.0, 0.0, 200.0);
         self.upmix_width = sane(self.upmix_width, 100.0, 0.0, 200.0);
         self.upmix_height = sane(self.upmix_height, 100.0, 0.0, 200.0);
         self.upmix_depth = sane(self.upmix_depth, 100.0, 0.0, 200.0);
+        self.concert_width = sane(self.concert_width, 140.0, 0.0, 200.0);
+        self.concert_height = sane(self.concert_height, 120.0, 0.0, 200.0);
+        self.concert_depth = sane(self.concert_depth, 120.0, 0.0, 200.0);
     }
 }
 
@@ -392,6 +420,7 @@ struct RoomReverb {
     rate: f32,
     base_rt60: f32,
     base_damping_hz: f32,
+    base_diffusion: f32,
     width: f32,
     early_l: DelayLine,
     early_r: DelayLine,
@@ -420,7 +449,7 @@ struct RoomReverb {
 }
 
 impl RoomReverb {
-    fn new(rate: f32, space: SpatialSpace, decay: f32, damping: f32, width: f32) -> RoomReverb {
+    fn new(rate: f32, space: SpatialSpace, decay: f32, damping: f32, width: f32, diffusion: f32) -> RoomReverb {
         let cfg = room_config(space);
         let delays: [f32; ROOM_LINES] = std::array::from_fn(|i| (DIFFUSION_SCALE * FDN_SEEDS[i] * cfg.delay_scale * rate).round().max(2.0));
         let lines = std::array::from_fn(|i| DelayLine::new((delays[i] + 8.0) as usize));
@@ -443,6 +472,7 @@ impl RoomReverb {
             rate,
             base_rt60: cfg.rt60,
             base_damping_hz: cfg.damping_hz,
+            base_diffusion: cfg.diffusion,
             width: 1.0,
             early_l,
             early_r,
@@ -469,11 +499,11 @@ impl RoomReverb {
             mod_depth,
             wet_scale: cfg.wet_scale,
         };
-        room.set_params(decay, damping, width);
+        room.set_params(decay, damping, width, diffusion);
         room
     }
 
-    fn set_params(&mut self, decay: f32, damping: f32, width: f32) {
+    fn set_params(&mut self, decay: f32, damping: f32, width: f32, diffusion: f32) {
         let rt60 = (self.base_rt60 * decay / 100.0).max(0.05);
         for i in 0..ROOM_LINES {
             let seconds = self.delays[i] / self.rate;
@@ -487,6 +517,10 @@ impl RoomReverb {
         self.damping_alpha = one_pole_alpha(damping_hz, self.rate);
         self.early_alpha = one_pole_alpha((damping_hz * 1.5).min(18_000.0), self.rate);
         self.width = (width / 100.0).clamp(0.0, 2.0);
+        let diffusion_gain = (self.base_diffusion * diffusion / 100.0).clamp(0.0, 0.92);
+        for ap in self.diffuse_l.iter_mut().chain(self.diffuse_r.iter_mut()) {
+            ap.gain = diffusion_gain;
+        }
     }
 
     fn clear(&mut self) {
@@ -594,7 +628,7 @@ impl RoomReverb {
     }
 }
 
-const THREED_DRY_SIDE_BOOST: f32 = 0.22;
+const THREED_DRY_SIDE_BOOST: f32 = 0.34;
 const THREED_DIFFUSER_A_MS: [f32; 4] = [3.1, 5.3, 8.9, 12.7];
 const THREED_DIFFUSER_B_MS: [f32; 4] = [3.7, 6.1, 9.7, 14.3];
 /// Bounded reflection layout for each size: pre-delay A/B, early reflection A/B and bed level.
@@ -625,14 +659,19 @@ struct ThreeDStage {
     phase: f32,
     orbit_inc: f32,
     sway: f32,
+    depth: f32,
+    elevation: f32,
     voice_gain: f32,
     air_tilt: f32,
     amb_lp: f32,
     amb_hp: f32,
     air_lp: f32,
+    elev_hp_a: f32,
+    elev_hp_b: f32,
     lp_alpha: f32,
     hp_alpha: f32,
     air_alpha: f32,
+    elev_alpha: f32,
 }
 
 impl ThreeDStage {
@@ -656,14 +695,19 @@ impl ThreeDStage {
             phase: 0.0,
             orbit_inc: TAU * default.three_d_rate_hz / rate,
             sway: default.three_d_sway / 100.0,
+            depth: 1.0,
+            elevation: 1.0,
             voice_gain: 1.25,
             air_tilt: 1.0,
             amb_lp: 0.0,
             amb_hp: 0.0,
             air_lp: 0.0,
+            elev_hp_a: 0.0,
+            elev_hp_b: 0.0,
             lp_alpha: one_pole_alpha(6_900.0, rate),
             hp_alpha: one_pole_alpha(180.0, rate),
             air_alpha: one_pole_alpha(2_500.0, rate),
+            elev_alpha: one_pole_alpha(1_900.0, rate),
         }
     }
 
@@ -677,7 +721,9 @@ impl ThreeDStage {
         self.voice_gain = gain;
         self.orbit_inc = TAU * config.three_d_rate_hz / self.rate;
         // Keep the pan gain positive even at 200%, so the ambience never flips phase.
-        self.sway = (0.55 * (config.three_d_sway / 100.0).clamp(0.0, 2.0)).min(0.92);
+        self.sway = (0.72 * (config.three_d_sway / 100.0).clamp(0.0, 2.0)).min(0.92);
+        self.depth = (config.three_d_depth / 100.0).clamp(0.0, 2.0);
+        self.elevation = (config.three_d_elevation / 100.0).clamp(0.0, 2.0);
         let air = (config.three_d_air / 100.0).clamp(0.0, 2.0);
         // Air opens the diffuse bed from warm/dark (0) through natural (50) to very
         // bright and airy (200), with a high shelf as well as the band-pass edges.
@@ -705,11 +751,14 @@ impl ThreeDStage {
         self.amb_lp = 0.0;
         self.amb_hp = 0.0;
         self.air_lp = 0.0;
+        self.elev_hp_a = 0.0;
+        self.elev_hp_b = 0.0;
     }
 
     fn process(&mut self, l: &mut [f32], r: &mut [f32], amount: f32) {
         let mix = amount.clamp(0.0, 2.0);
-        let voice_gain = self.voice_gain * mix;
+        let voice_gain = self.voice_gain * mix * self.depth;
+        let elev_gain = 0.65 * voice_gain * self.elevation;
         let side_boost = THREED_DRY_SIDE_BOOST * mix;
         for (left, right) in l.iter_mut().zip(r.iter_mut()) {
             let xl = *left;
@@ -746,12 +795,21 @@ impl ThreeDStage {
             let bed_l = 0.82 * a + 0.52 * early_a;
             let bed_r = 0.82 * b + 0.52 * early_b;
 
+            // The elevation layer is a bright, partly shared height bed above the side image.
+            // It follows the same space-scaled pre-delay, so bigger rooms lift later and wider.
+            self.elev_hp_a += self.elev_alpha * (a - self.elev_hp_a);
+            self.elev_hp_b += self.elev_alpha * (b - self.elev_hp_b);
+            let hi_a = a - self.elev_hp_a;
+            let hi_b = b - self.elev_hp_b;
+            let elev_l = (0.72 * hi_a + 0.28 * hi_b) * elev_gain;
+            let elev_r = (0.28 * hi_a + 0.72 * hi_b) * elev_gain;
+
             let sway = self.phase.sin() * self.sway;
-            let amb_l = bed_l * voice_gain * (1.0 + sway);
-            let amb_r = bed_r * voice_gain * (1.0 - sway);
+            let amb_l = bed_l * voice_gain * (1.0 + sway) + elev_l;
+            let amb_r = bed_r * voice_gain * (1.0 - sway) + elev_r;
             let dry_side = side * side_boost;
 
-            // Keep the centre intact; widen the dry side slightly and add the decorrelated bed.
+            // Keep the centre intact; widen the dry side and add the decorrelated bed.
             *left = soft_clip(xl + dry_side + amb_l);
             *right = soft_clip(xr - dry_side + amb_r);
 
@@ -805,7 +863,7 @@ impl BinauralStage {
             air_tilt: 1.0,
             echo: DelayLine::new(frames(7.5) + 8),
             echo_frames: frames(7.5) as f32,
-            echo_gain: 0.12,
+            echo_gain: 0.20,
             echo_lp: 0.0,
             echo_alpha: one_pole_alpha(4_500.0, rate),
         };
@@ -821,15 +879,15 @@ impl BinauralStage {
         self.delay_frames = (angle / 2.7 / 48_000.0 * self.rate).max(1.0);
         // Wide angles keep more separation (less cross-feed), small angles blend the
         // virtual speakers closer together while the interaural delay grows with angle.
-        self.cross_gain = 0.38 - 0.26 * radians.sin();
-        self.angle_width = 0.70 + 0.60 * ((angle - 15.0) / 75.0);
+        self.cross_gain = 0.48 - 0.36 * radians.sin();
+        self.angle_width = 0.55 + 0.90 * ((angle - 15.0) / 75.0);
         let shadow_hz = 2_100.0 - 900.0 * radians.sin();
         self.cross_alpha = one_pole_alpha(shadow_hz, self.rate);
         self.bass_alpha = one_pole_alpha(120.0, self.rate);
         let air = (config.three_d_air / 100.0).clamp(0.0, 2.0);
         self.air_tilt = (0.25 + 1.5 * air).clamp(0.25, 3.25);
         self.echo_frames = 0.0075 * self.rate;
-        self.echo_gain = 0.12 * (config.binaural_depth / 100.0).clamp(0.0, 2.0);
+        self.echo_gain = 0.20 * (config.binaural_depth / 100.0).clamp(0.0, 2.0);
     }
 
     fn clear(&mut self) {
@@ -976,8 +1034,8 @@ impl UpmixStage {
         self.refl_delay = delay_ms * self.rate / 1000.0;
         self.height_pre_frames = pre_ms * self.rate / 1000.0;
         self.width = (config.upmix_width / 100.0).clamp(0.0, 2.0);
-        self.height_gain = 1.15 * (config.upmix_height / 100.0).clamp(0.0, 2.0) * space_gain;
-        self.depth_gain = 0.42 * (config.upmix_depth / 100.0).clamp(0.0, 2.0) * space_gain;
+        self.height_gain = 1.45 * (config.upmix_height / 100.0).clamp(0.0, 2.0) * space_gain;
+        self.depth_gain = 0.68 * (config.upmix_depth / 100.0).clamp(0.0, 2.0) * space_gain;
         self.bass_alpha = one_pole_alpha(120.0, self.rate);
         self.mid_alpha = one_pole_alpha(1_100.0, self.rate);
         self.refl_alpha = one_pole_alpha(5_500.0, self.rate);
@@ -1094,7 +1152,7 @@ impl SpatialProcessor {
             wide_lp: 0.0,
             wide_lp2: 0.0,
             wide_alpha: one_pole_alpha(default.wide_focus_hz, rate),
-            room: RoomReverb::new(rate, default.space, default.room_decay, default.room_damping, default.room_width),
+            room: RoomReverb::new(rate, default.space, default.room_decay, default.room_damping, default.room_width, default.room_diffusion),
             three_d,
             binaural: BinauralStage::new(rate),
             upmix: UpmixStage::new(rate),
@@ -1135,14 +1193,23 @@ impl SpatialProcessor {
         self.wide_alpha = one_pole_alpha(config.wide_focus_hz, self.rate);
         let delay_target = config.crossfeed_delay_ms * 0.001 * self.rate;
         self.crossfeed_delay_target = delay_target;
+        // Concert shares the hall engine with Room but uses its own width control,
+        // and shares Upmix's height/rear stage with its own width, height and depth.
+        let room_width = if config.mode == SpatialMode::Concert { config.concert_width } else { config.room_width };
         if space_changed {
-            self.room = RoomReverb::new(self.rate, config.space, config.room_decay, config.room_damping, config.room_width);
+            self.room = RoomReverb::new(self.rate, config.space, config.room_decay, config.room_damping, room_width, config.room_diffusion);
         } else {
-            self.room.set_params(config.room_decay, config.room_damping, config.room_width);
+            self.room.set_params(config.room_decay, config.room_damping, room_width, config.room_diffusion);
         }
         self.three_d.configure(&config);
         self.binaural.configure(&config);
-        self.upmix.configure(&config);
+        let mut upmix_config = config;
+        if config.mode == SpatialMode::Concert {
+            upmix_config.upmix_width = config.concert_width;
+            upmix_config.upmix_height = config.concert_height;
+            upmix_config.upmix_depth = config.concert_depth;
+        }
+        self.upmix.configure(&upmix_config);
         if bass_changed {
             self.bass_coeff = (config.bass_cutoff > 0.0).then(|| Biquad::new(BandKind::HighPass, config.bass_cutoff, 0.0, FRAC_1_SQRT_2, self.rate));
             if config.bass_cutoff == 0.0 || restart {
@@ -1258,6 +1325,13 @@ impl SpatialProcessor {
                 self.binaural.process(l, r, amount);
             }
             SpatialMode::Upmix => {
+                self.upmix.process(l, r, amount);
+            }
+            SpatialMode::Concert => {
+                // A complete virtual venue: early/height/rear bloom from Upmix wrapped
+                // in the hall's diffusion and late tail.
+                let wet_gain = 1.0 * amount;
+                self.room.process(l, r, wet_gain);
                 self.upmix.process(l, r, amount);
             }
         }
@@ -1855,14 +1929,20 @@ mod tests {
             room_decay: 9_999.0,
             room_damping: 999.0,
             room_width: 999.0,
+            room_diffusion: 999.0,
             three_d_rate_hz: 99.0,
             three_d_sway: 999.0,
             three_d_air: 999.0,
+            three_d_elevation: 999.0,
+            three_d_depth: 999.0,
             binaural_angle: 999.0,
             binaural_depth: 999.0,
             upmix_width: 999.0,
             upmix_height: 999.0,
             upmix_depth: 999.0,
+            concert_width: 999.0,
+            concert_height: 999.0,
+            concert_depth: 999.0,
             ..Spatial::default()
         };
         extreme.sanitize();
@@ -1875,14 +1955,20 @@ mod tests {
         assert_eq!(extreme.room_decay, 400.0);
         assert_eq!(extreme.room_damping, 100.0);
         assert_eq!(extreme.room_width, 200.0);
+        assert_eq!(extreme.room_diffusion, 200.0);
         assert_eq!(extreme.three_d_rate_hz, 1.5);
         assert_eq!(extreme.three_d_sway, 200.0);
         assert_eq!(extreme.three_d_air, 200.0);
+        assert_eq!(extreme.three_d_elevation, 200.0);
+        assert_eq!(extreme.three_d_depth, 200.0);
         assert_eq!(extreme.binaural_angle, 90.0);
         assert_eq!(extreme.binaural_depth, 200.0);
         assert_eq!(extreme.upmix_width, 200.0);
         assert_eq!(extreme.upmix_height, 200.0);
         assert_eq!(extreme.upmix_depth, 200.0);
+        assert_eq!(extreme.concert_width, 200.0);
+        assert_eq!(extreme.concert_height, 200.0);
+        assert_eq!(extreme.concert_depth, 200.0);
 
         // Every mode at its most extreme settings must stay finite and bounded.
         for mode in SpatialMode::ALL {
@@ -1900,14 +1986,20 @@ mod tests {
                 room_decay: 400.0,
                 room_damping: 0.0,
                 room_width: 200.0,
+                room_diffusion: 200.0,
                 three_d_rate_hz: 1.5,
                 three_d_sway: 200.0,
                 three_d_air: 200.0,
+                three_d_elevation: 200.0,
+                three_d_depth: 200.0,
                 binaural_angle: 90.0,
                 binaural_depth: 200.0,
                 upmix_width: 200.0,
                 upmix_height: 200.0,
                 upmix_depth: 200.0,
+                concert_width: 200.0,
+                concert_height: 200.0,
+                concert_depth: 200.0,
                 ..Spatial::default()
             });
             let frames = 48_000 * 2;
@@ -2138,5 +2230,187 @@ mod tests {
         assert!(rms(&no_refl[100..]) < 1e-4, "depth 0 should have no reflection tail");
         assert!(rms(&small[100..]) > 1e-3, "depth 100 should add reflections");
         assert!(first_small > 100 && first_small < first_cathedral, "larger spaces should reflect later: {first_small} vs {first_cathedral}");
+    }
+    #[test]
+    fn three_d_elevation_and_depth_shape_the_stage() {
+        let render = |cfg: Spatial, left: &[f32], right: &[f32]| -> (Vec<f32>, Vec<f32>) {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, cfg);
+            let (mut l, mut r) = (left.to_vec(), right.to_vec());
+            p.process(&mut l, &mut r);
+            (l, r)
+        };
+        let frames = 48_000;
+        let left: Vec<f32> = (0..frames).map(|i| 0.08 * (TAU * 4_000.0 * i as f32 / 48_000.0).sin()).collect();
+        let right: Vec<f32> = left.iter().map(|x| -x).collect();
+        let mut base = config(SpatialMode::ThreeD, 100.0, 0.0);
+        base.three_d_sway = 0.0;
+        base.three_d_air = 100.0;
+
+        let elevation_level = |elevation: f32| -> f32 {
+            let mut cfg = base;
+            cfg.three_d_elevation = elevation;
+            let (l, r) = render(cfg, &left, &right);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+            rms(&l[24_000..])
+        };
+        let flat = elevation_level(0.0);
+        let neutral = elevation_level(100.0);
+        let lifted = elevation_level(200.0);
+        assert!(neutral > flat * 1.05 && lifted > neutral * 1.05, "elevation should lift the high side stage: {flat} {neutral} {lifted}");
+
+        base.three_d_elevation = 100.0;
+        let depth_level = |depth: f32| -> f32 {
+            let mut cfg = base;
+            cfg.three_d_depth = depth;
+            let (l, r) = render(cfg, &left, &right);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+            rms(&l[24_000..])
+        };
+        let tight = depth_level(0.0);
+        let normal = depth_level(100.0);
+        let deep = depth_level(200.0);
+        assert!(normal > tight * 1.4 && deep > normal * 1.2, "3D depth should scale the ambience and reflections: {tight} {normal} {deep}");
+    }
+
+    #[test]
+    fn room_diffusion_changes_the_tail_texture() {
+        let response = |diffusion: f32| -> (Vec<f32>, Vec<f32>) {
+            let mut p = SpatialProcessor::new(48_000.0);
+            let mut cfg = config(SpatialMode::Room, 100.0, 0.0);
+            cfg.space = SpatialSpace::BigHall;
+            cfg.room_diffusion = diffusion;
+            p.configure(48_000.0, cfg);
+            let mut l = vec![0.0f32; 48_000];
+            let mut r = vec![0.0f32; 48_000];
+            l[0] = 0.5;
+            p.process(&mut l, &mut r);
+            (l, r)
+        };
+        let (dry_l, dry_r) = response(0.0);
+        let base: f32 = dry_l[..12_000].iter().chain(&dry_r[..12_000]).map(|x| x.abs()).sum();
+        for diffusion in [100.0, 200.0] {
+            let (l, r) = response(diffusion);
+            let difference: f32 = l[..12_000]
+                .iter()
+                .zip(&dry_l[..12_000])
+                .chain(r[..12_000].iter().zip(&dry_r[..12_000]))
+                .map(|(a, b)| (a - b).abs())
+                .sum();
+            assert!(difference > base * 2.0, "diffusion {diffusion} should change the room response audibly: {difference} vs {base}");
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+        }
+    }
+
+    #[test]
+    fn concert_width_height_and_depth_sculpt_an_immersive_stage() {
+        let render = |cfg: Spatial, left: &[f32], right: &[f32]| -> (Vec<f32>, Vec<f32>) {
+            let mut p = SpatialProcessor::new(48_000.0);
+            p.configure(48_000.0, cfg);
+            let (mut l, mut r) = (left.to_vec(), right.to_vec());
+            p.process(&mut l, &mut r);
+            (l, r)
+        };
+        let frames = 48_000;
+
+        // Width opens a music-like stereo mix from narrow to deeply wide.
+        let mut music_l = vec![0.0f32; frames];
+        let mut music_r = vec![0.0f32; frames];
+        let mut seed = 0x55aa_1234u32;
+        for i in 0..frames {
+            let t = i as f32 / 48_000.0;
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let side = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.26;
+            let mid = 0.08 * (TAU * 220.0 * t).sin() + 0.05 * (TAU * 440.0 * t).sin();
+            music_l[i] = mid + side;
+            music_r[i] = mid - side;
+        }
+        let width_corr = |width: f32| -> f32 {
+            let mut cfg = config(SpatialMode::Concert, 100.0, 0.0);
+            cfg.concert_width = width;
+            let (l, r) = render(cfg, &music_l, &music_r);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+            corr(&l[24_000..], &r[24_000..])
+        };
+        let narrow = width_corr(0.0);
+        let stage = width_corr(100.0);
+        let wide = width_corr(200.0);
+        assert!(narrow > stage && stage > wide, "Concert width should open the stage monotonically: {narrow} {stage} {wide}");
+        assert!(narrow - wide > 0.6, "Concert width range should be clearly audible: {narrow}..{wide}");
+
+        // Height lifts the highs into a decorrelated air layer on a grounded mono signal.
+        let mut mono = vec![0.0f32; frames];
+        let mut seed = 0x1234_5678u32;
+        for sample in &mut mono {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *sample = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.16;
+        }
+        let height_side = |height: f32| -> f32 {
+            let mut cfg = config(SpatialMode::Concert, 100.0, 0.0);
+            cfg.concert_height = height;
+            cfg.concert_depth = 0.0;
+            cfg.room_decay = 40.0;
+            let (l, r) = render(cfg, &mono, &mono);
+            let side: Vec<f32> = l[24_000..].iter().zip(&r[24_000..]).map(|(a, b)| (a - b) * 0.5).collect();
+            rms(&side)
+        };
+        let grounded = height_side(0.0);
+        let lifted = height_side(120.0);
+        let airy = height_side(200.0);
+        assert!(lifted > grounded && airy > lifted, "Concert height should add a growing air layer: {grounded} {lifted} {airy}");
+
+        // Depth grows the early/lateral reflection energy around an impulse.
+        let depth_energy = |depth: f32| -> f32 {
+            let mut cfg = config(SpatialMode::Concert, 100.0, 0.0);
+            cfg.concert_height = 0.0;
+            cfg.concert_depth = depth;
+            let mut l = vec![0.0f32; 8_192];
+            let r = vec![0.0f32; 8_192];
+            l[0] = 0.5;
+            let (l, r) = render(cfg, &l, &r);
+            l[200..4_000].iter().chain(&r[200..4_000]).map(|x| x * x).sum()
+        };
+        let tight = depth_energy(0.0);
+        let present = depth_energy(120.0);
+        let deep = depth_energy(200.0);
+        assert!(present > tight * 1.5 && deep > present * 1.5, "Concert depth should grow reflections: {tight} {present} {deep}");
+    }
+
+    #[test]
+    fn concert_decay_damping_and_space_shape_the_venue() {
+        let impulse = |space: SpatialSpace, decay: f32, damping: f32| -> (Vec<f32>, Vec<f32>) {
+            let mut p = SpatialProcessor::new(48_000.0);
+            let mut cfg = config(SpatialMode::Concert, 100.0, 0.0);
+            cfg.space = space;
+            cfg.room_decay = decay;
+            cfg.room_damping = damping;
+            p.configure(48_000.0, cfg);
+            let mut l = vec![0.0f32; 96_000];
+            let mut r = vec![0.0f32; 96_000];
+            l[0] = 0.5;
+            p.process(&mut l, &mut r);
+            (l, r)
+        };
+        let tail_energy = |space: SpatialSpace, decay: f32, damping: f32| -> f32 {
+            let (l, r) = impulse(space, decay, damping);
+            l[24_000..72_000].iter().map(|x| x * x).sum::<f32>() + r[24_000..72_000].iter().map(|x| x * x).sum::<f32>()
+        };
+        let studio = tail_energy(SpatialSpace::Studio, 100.0, 50.0);
+        let small = tail_energy(SpatialSpace::SmallRoom, 100.0, 50.0);
+        let hall = tail_energy(SpatialSpace::BigHall, 100.0, 50.0);
+        let cathedral = tail_energy(SpatialSpace::Cathedral, 100.0, 50.0);
+        assert!(studio < small && small < hall && hall < cathedral, "Concert spaces should grow the venue: {studio} {small} {hall} {cathedral}");
+        let short = tail_energy(SpatialSpace::BigHall, 40.0, 50.0);
+        let long = tail_energy(SpatialSpace::BigHall, 250.0, 50.0);
+        assert!(long > short * 2.0, "Concert decay should lengthen the hall: {short} vs {long}");
+        let (open_l, open_r) = impulse(SpatialSpace::BigHall, 100.0, 0.0);
+        let (dark_l, dark_r) = impulse(SpatialSpace::BigHall, 100.0, 100.0);
+        let high = |l: &[f32], r: &[f32]| -> f32 {
+            l[..40_000].windows(2).skip(12_000).map(|w| (w[1] - w[0]) * (w[1] - w[0])).sum::<f32>()
+                + r[..40_000].windows(2).skip(12_000).map(|w| (w[1] - w[0]) * (w[1] - w[0])).sum::<f32>()
+        };
+        let open = high(&open_l, &open_r);
+        let damped = high(&dark_l, &dark_r);
+        assert!(open > damped * 1.15, "damping should darken the venue tail: {open} vs {damped}");
     }
 }

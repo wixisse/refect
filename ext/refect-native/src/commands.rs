@@ -64,13 +64,14 @@ fn change_look(s: &mut Session, set: &Value) -> Result<(), String> {
 /// Changes the spatial stage settings together, or none of them.
 fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
     let set = set.as_object().ok_or("spatial changes are required")?;
-    const KEYS: [&str; 20] = [
+    const KEYS: [&str; 26] = [
         "enabled", "mode", "amount", "bass_cutoff", "space",
         "crossfeed_delay_ms", "crossfeed_tone_hz", "wide_focus_hz", "wide_center",
-        "room_decay", "room_damping", "room_width",
-        "three_d_rate_hz", "three_d_sway", "three_d_air",
+        "room_decay", "room_damping", "room_width", "room_diffusion",
+        "three_d_rate_hz", "three_d_sway", "three_d_air", "three_d_elevation", "three_d_depth",
         "binaural_angle", "binaural_depth",
         "upmix_width", "upmix_height", "upmix_depth",
+        "concert_width", "concert_height", "concert_depth",
     ];
     for key in set.keys() {
         if !KEYS.contains(&key.as_str()) {
@@ -82,7 +83,7 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
     }
     if let Some(value) = set.get("mode") {
-        let message = "mode must be crossfeed, wide, room, 3d, binaural or upmix";
+        let message = "mode must be crossfeed, wide, room, 3d, binaural, upmix or concert";
         let key = value.as_str().ok_or(message)?;
         next.mode = SpatialMode::from_key(key).ok_or(message)?;
     }
@@ -128,6 +129,12 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         ("upmix_width", 0.0, 200.0, 12),
         ("upmix_height", 0.0, 200.0, 13),
         ("upmix_depth", 0.0, 200.0, 14),
+        ("room_diffusion", 0.0, 200.0, 15),
+        ("three_d_elevation", 0.0, 200.0, 16),
+        ("three_d_depth", 0.0, 200.0, 17),
+        ("concert_width", 0.0, 200.0, 18),
+        ("concert_height", 0.0, 200.0, 19),
+        ("concert_depth", 0.0, 200.0, 20),
     ] {
         if let Some(value) = ranged(key, low, high)? {
             match field {
@@ -145,7 +152,13 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
                 11 => next.binaural_depth = value,
                 12 => next.upmix_width = value,
                 13 => next.upmix_height = value,
-                _ => next.upmix_depth = value,
+                14 => next.upmix_depth = value,
+                15 => next.room_diffusion = value,
+                16 => next.three_d_elevation = value,
+                17 => next.three_d_depth = value,
+                18 => next.concert_width = value,
+                19 => next.concert_height = value,
+                _ => next.concert_depth = value,
             }
         }
     }

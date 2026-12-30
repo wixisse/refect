@@ -298,6 +298,9 @@
     "spatialStudio": "录音室",
     "spatialSmallRoom": "小房间",
     "spatialBigHall": "大礼堂",
-    "spatialCathedral": "大教堂"
+    "spatialCathedral": "大教堂",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

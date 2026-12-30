@@ -298,6 +298,9 @@
     "spatialStudio": "Studio",
     "spatialSmallRoom": "Malá místnost",
     "spatialBigHall": "Velký sál",
-    "spatialCathedral": "Katedrála"
+    "spatialCathedral": "Katedrála",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

@@ -298,6 +298,9 @@
     "spatialStudio": "Studio",
     "spatialSmallRoom": "Lite rom",
     "spatialBigHall": "Stor hall",
-    "spatialCathedral": "Katedral"
+    "spatialCathedral": "Katedral",
+    "spatialConcert": "Concert",
+    "spatialElevation": "Elevation",
+    "spatialDiffusion": "Diffusion"
   }
 }

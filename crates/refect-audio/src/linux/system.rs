@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -304,8 +304,13 @@ fn sink_volume_raw(sink: &Value) -> Option<f64> {
     (count > 0).then_some(sum / count as f64)
 }
 
+/// PulseAudio's raw scale is 65536 per 100%; PipeWire allows amplification above 100%.
+/// Four times full scale is a generous safety cap while keeping the user's system-volume
+/// steps intact.
+const MAX_SINK_VOLUME_RAW: f64 = 65_536.0 * 4.0;
+
 fn set_sink_volume_raw(sink: &str, raw: f64) -> Result<(), String> {
-    let value = raw.round().clamp(0.0, 65_536.0) as i64;
+    let value = raw.round().clamp(0.0, MAX_SINK_VOLUME_RAW) as i64;
     pactl(&["set-sink-volume", sink, &value.to_string()]).map(|_| ())
 }
 
@@ -313,27 +318,48 @@ fn set_sink_mute_state(sink: &str, mute: bool) -> Result<(), String> {
     pactl(&["set-sink-mute", sink, if mute { "1" } else { "0" }]).map(|_| ())
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SyncedVolume {
+    target: String,
+    volume: Option<i64>,
+    mute: bool,
+}
+
+static SYNCED: Mutex<Option<SyncedVolume>> = Mutex::new(None);
+
 /// Mirrors the system's default volume and mute from Refect's virtual sink to the real
 /// output it plays into. The virtual sink is the default, so volume keys and the desktop
 /// mixer change it while app streams keep their own per-app levels on the input side.
+///
+/// The source state is remembered so changing hardware independently or a target that
+/// clamps its maximum cannot trigger a feedback loop with the change watcher.
 pub fn sync_volume(target: &str) -> Result<(), String> {
     if target.is_empty() || target == SINK_NAME {
         return Ok(());
     }
     let sinks = pactl_json(&["list", "sinks"])?;
     let (Some(source), Some(destination)) = (find_sink(&sinks, SINK_NAME), find_sink(&sinks, target)) else {
+        *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) = None;
         return Ok(());
     };
-    if let (Some(wanted), Some(current)) = (sink_volume_raw(source), sink_volume_raw(destination)) {
+    let wanted = sink_volume_raw(source);
+    let wanted_mute = source["mute"].as_bool().unwrap_or(false);
+    let state = SyncedVolume { target: target.to_string(), volume: wanted.map(|value| value.round() as i64), mute: wanted_mute };
+    {
+        let last = SYNCED.lock().unwrap_or_else(|e| e.into_inner());
+        if last.as_ref() == Some(&state) {
+            return Ok(());
+        }
+    }
+    if let (Some(wanted), Some(current)) = (wanted, sink_volume_raw(destination)) {
         if wanted.round() as i64 != current.round() as i64 {
             set_sink_volume_raw(target, wanted)?;
         }
     }
-    let wanted_mute = source["mute"].as_bool().unwrap_or(false);
-    let current_mute = destination["mute"].as_bool().unwrap_or(false);
-    if wanted_mute != current_mute {
+    if wanted_mute != destination["mute"].as_bool().unwrap_or(false) {
         set_sink_mute_state(target, wanted_mute)?;
     }
+    *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) = Some(state);
     Ok(())
 }
 

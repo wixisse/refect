@@ -3,9 +3,10 @@
 use super::hal::{self, HalError, present};
 use crate::devices::{AppStream, OutputDevice, Snapshot, app_failed, unreadable};
 use objc2_core_audio::{
-    AudioObjectID, kAudioDevicePropertyDeviceIsAlive, kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioDevicePropertyDeviceUID, kAudioDevicePropertyStreams,
-    kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
-    kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioObjectPropertyName,
+    AudioObjectID, AudioObjectPropertySelector, kAudioDevicePropertyDeviceIsAlive, kAudioDevicePropertyDeviceIsRunningSomewhere,
+    kAudioDevicePropertyDeviceUID, kAudioDevicePropertyMute, kAudioDevicePropertyStreams, kAudioDevicePropertyVolumeScalar,
+    kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices, kAudioHardwarePropertyProcessObjectList,
+    kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioObjectPropertyElementMain, kAudioObjectPropertyName,
     kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput, kAudioObjectSystemObject, kAudioObjectUnknown,
     kAudioProcessPropertyIsRunningOutput, kAudioProcessPropertyPID,
 };
@@ -246,6 +247,63 @@ fn read_snapshot() -> Result<Snapshot, String> {
         apps.push(AppStream { id: process, name, detail: String::new(), volume, mute, sink: mix.playback.clone().unwrap_or_default() });
     }
     Ok(Snapshot { apps, playback_sink: mix.playback.clone(), ..outputs })
+}
+
+/// The hardware device the system volume and mute keys control right now.
+pub(super) fn default_output_device() -> Result<Option<AudioObjectID>, HalError> {
+    let device: AudioObjectID = hal::get(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice)?;
+    Ok((device != kAudioObjectUnknown).then_some(device))
+}
+
+/// The channel elements that carry a device's volume or mute property: the main element when
+/// the device has one, otherwise stereo channels 1 and 2.
+fn control_elements(device: AudioObjectID, selector: AudioObjectPropertySelector) -> Vec<u32> {
+    if hal::has(device, selector, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain) {
+        return vec![kAudioObjectPropertyElementMain];
+    }
+    [1u32, 2].into_iter().filter(|&element| hal::has(device, selector, kAudioObjectPropertyScopeOutput, element)).collect()
+}
+
+/// The output device's current volume, 0..1, from its main element or stereo channels.
+pub(super) fn output_volume(device: AudioObjectID) -> Option<f32> {
+    let elements = control_elements(device, kAudioDevicePropertyVolumeScalar);
+    if elements.is_empty() {
+        return None;
+    }
+    let (mut sum, mut count) = (0.0f32, 0usize);
+    for element in elements {
+        if let Ok(level) = hal::get_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, element) {
+            if level.is_finite() {
+                sum += level.clamp(0.0, 1.0);
+                count += 1;
+            }
+        }
+    }
+    (count > 0).then_some(sum / count as f32)
+}
+
+pub(super) fn output_mute(device: AudioObjectID) -> Option<bool> {
+    for element in control_elements(device, kAudioDevicePropertyMute) {
+        if let Ok(mute) = hal::get_at::<u32>(device, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, element) {
+            return Some(mute != 0);
+        }
+    }
+    None
+}
+
+pub(super) fn set_output_volume(device: AudioObjectID, level: f32) -> Result<(), HalError> {
+    let level = if level.is_finite() { level.clamp(0.0, 1.0) } else { return Ok(()) };
+    for element in control_elements(device, kAudioDevicePropertyVolumeScalar) {
+        hal::set_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, element, level)?;
+    }
+    Ok(())
+}
+
+pub(super) fn set_output_mute(device: AudioObjectID, muted: bool) -> Result<(), HalError> {
+    for element in control_elements(device, kAudioDevicePropertyMute) {
+        hal::set_at::<u32>(device, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, element, u32::from(muted))?;
+    }
+    Ok(())
 }
 
 pub fn snapshot() -> Result<Snapshot, String> {

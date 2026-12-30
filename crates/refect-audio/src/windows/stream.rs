@@ -57,7 +57,6 @@ pub(super) struct Source {
     client: IAudioClient,
     capture: IAudioCaptureClient,
     volume: IAudioEndpointVolume,
-    was_muted: bool,
     last_volume: f32,
     user_muted: bool,
     l: Vec<f32>,
@@ -68,7 +67,7 @@ impl Source {
     pub(super) fn open(id: &str) -> Result<Source, String> {
         // Its mute may be one that Refect left while the output was not connected.
         let left_muted = silenced::lists(id).map_err(|e| failed("capture", e))?;
-        let source = || -> WinResult<Option<Source>> {
+        let source = || -> WinResult<Option<(Source, bool)>> {
             unsafe {
                 let volume: IAudioEndpointVolume = system::device(id)?.Activate(CLSCTX_ALL, None)?;
                 // Only a mute in hardware leaves the captured audio intact.
@@ -82,29 +81,31 @@ impl Source {
                 let last_volume = volume.GetMasterVolumeLevelScalar()?.clamp(0.0, 1.0);
                 let user_muted = was_muted;
                 let buffer = || Vec::with_capacity(BLOCK);
-                Ok(Some(Source { id: id.to_string(), client, capture, volume, was_muted, last_volume, user_muted, l: buffer(), r: buffer() }))
+                let source = Source { id: id.to_string(), client, capture, volume, last_volume, user_muted, l: buffer(), r: buffer() };
+                Ok(Some((source, was_muted)))
             }
         };
-        let Some(source) = source().map_err(|e| failed("capture", e))? else {
+        let Some((source, was_muted)) = source().map_err(|e| failed("capture", e))? else {
             let output = system::label(id).map_err(|e| failed("capture", e))?;
             return Err(format!("Refect cannot use {output} because it does not support muting."));
         };
-        if !source.was_muted {
+        if !was_muted {
             silenced::add(id).map_err(|e| failed("capture", e))?;
         }
-        settle(10, || match source.keep_muted().and_then(|()| unsafe { source.volume.GetMute() }) {
+        let hold_muted = || -> WinResult<()> {
+            unsafe {
+                if !source.volume.GetMute()?.as_bool() {
+                    source.volume.SetMute(true, std::ptr::null())?;
+                }
+                Ok(())
+            }
+        };
+        settle(10, || match hold_muted().and_then(|()| unsafe { source.volume.GetMute() }) {
             Ok(muted) if muted.as_bool() => Ok(()),
             Ok(_) => Err(failed("capture", "the output stays unmuted")),
             Err(e) => Err(failed("capture", e)),
         })?;
         Ok(source)
-    }
-
-    /// Mutes the output again after a volume key or another app has unmuted it.
-    pub(super) fn keep_muted(&self) -> WinResult<()> {
-        unsafe {
-            if self.volume.GetMute()?.as_bool() { Ok(()) } else { self.volume.SetMute(true, std::ptr::null()) }
-        }
     }
 
     /// The master level and mute the playback output follows.
@@ -113,18 +114,19 @@ impl Source {
     }
 
     /// Follows the user's system volume keys while Refect holds the default output muted for
-    /// capture. Level changes apply directly; lifting the held mute is a mute-key press, so the
-    /// logical mute toggles and the capture output is held muted again.
+    /// capture. A pure unmute (unchanged level) is a mute-key press and toggles the logical
+    /// mute. A volume key that unmutes the held output also changes the level, so it must not
+    /// toggle the logical mute.
     pub(super) fn sync_controls(&mut self) -> WinResult<()> {
         unsafe {
             let level = self.volume.GetMasterVolumeLevelScalar()?;
-            if level.is_finite() {
-                self.last_volume = level.clamp(0.0, 1.0);
-            }
-            if !self.volume.GetMute()?.as_bool() {
+            let source_unmuted = !self.volume.GetMute()?.as_bool();
+            let (level, muted, remute) = observed_controls(self.last_volume, level, source_unmuted, self.user_muted);
+            if remute {
                 self.volume.SetMute(true, std::ptr::null())?;
-                self.user_muted = !self.user_muted;
             }
+            self.last_volume = level;
+            self.user_muted = muted;
         }
         Ok(())
     }
@@ -164,7 +166,8 @@ impl Source {
 
 impl Drop for Source {
     fn drop(&mut self) {
-        match unsafe { self.volume.SetMute(self.was_muted, std::ptr::null()) } {
+        // Restore the mute the user chose while Refect was running, not the state before it.
+        match unsafe { self.volume.SetMute(self.user_muted, std::ptr::null()) } {
             Err(e) => eprintln!("refect: the mute of {} was not restored: {e}", self.id),
             Ok(()) => {
                 if let Err(e) = silenced::remove(&self.id) {
@@ -298,6 +301,20 @@ impl Drop for Playback {
     }
 }
 
+/// Folds one observation of the default output's volume and held mute into the user's logical
+/// level and mute. Returns `(level, user_muted, remute)`; `remute` says the capture output has
+/// to be held muted again. A level change and an unmute in the same observation is a volume
+/// key side effect, while an unmute with the same level is a mute-key press.
+fn observed_controls(last_level: f32, level: f32, source_unmuted: bool, user_muted: bool) -> (f32, bool, bool) {
+    let level = if level.is_finite() { level.clamp(0.0, 1.0) } else { last_level };
+    let level_changed = (level - last_level).abs() > 1e-4;
+    if !source_unmuted {
+        return (level, user_muted, false);
+    }
+    let muted = if level_changed { user_muted } else { !user_muted };
+    (level, muted, true)
+}
+
 /// Decides when captured audio starts to play, and how fast.
 #[derive(Default)]
 struct Queue {
@@ -410,5 +427,21 @@ mod tests {
         let (mut l, mut r) = ([0.0; 2], [0.0; 2]);
         assert_eq!(shared.ring.lock().unwrap().pop(&mut l, &mut r), 1);
         assert_eq!(l, [3.0, 0.0]);
+    }
+
+    #[test]
+    fn volume_keys_do_not_toggle_the_logical_mute() {
+        // A volume key can unmute the held output on Windows while changing the level: keep
+        // playback unmuted and just follow the new level.
+        assert_eq!(observed_controls(0.50, 0.52, true, false), (0.52, false, true));
+        assert_eq!(observed_controls(0.50, 0.48, true, true), (0.48, true, true));
+        // A pure unmute is the mute key and toggles the logical mute.
+        assert_eq!(observed_controls(0.50, 0.50, true, false), (0.50, true, true));
+        assert_eq!(observed_controls(0.50, 0.50, true, true), (0.50, false, true));
+        // The output staying held muted only updates the remembered level.
+        assert_eq!(observed_controls(0.50, 0.45, false, false), (0.45, false, false));
+        assert_eq!(observed_controls(0.50, 0.55, false, true), (0.55, true, false));
+        // A broken reading does not move anything.
+        assert_eq!(observed_controls(0.50, f32::NAN, false, false), (0.50, false, false));
     }
 }

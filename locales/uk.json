@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Перехресне змішування",
     "spatialWide": "Широкий",
     "spatialRoom": "Кімната",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Кількість",
     "spatialBassMono": "Моно басу",
     "spatialDelay": "Delay",

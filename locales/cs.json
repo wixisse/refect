@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Přeslech",
     "spatialWide": "Šíře",
     "spatialRoom": "Místnost",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Míra",
     "spatialBassMono": "Mono basy",
     "spatialDelay": "Delay",

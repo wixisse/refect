@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Crossfeed",
     "spatialWide": "Amplo",
     "spatialRoom": "Sala",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Quantidade",
     "spatialBassMono": "Graves mono",
     "spatialDelay": "Delay",

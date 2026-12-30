@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Crossfeed",
     "spatialWide": "Ευρύ",
     "spatialRoom": "Δωμάτιο",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Ποσότητα",
     "spatialBassMono": "Μονοφωνικό μπάσο",
     "spatialDelay": "Delay",

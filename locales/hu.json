@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Keresztáthallás",
     "spatialWide": "Széles",
     "spatialRoom": "Terem",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Mérték",
     "spatialBassMono": "Mélyhang mono",
     "spatialDelay": "Delay",

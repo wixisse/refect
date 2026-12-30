@@ -31,22 +31,27 @@ Live control (talks to the running Refect):
   preamp <db>                    Set preamp gain (-24..24 dB)
   auto-preamp [on|off]           Trim preamp automatically to curve peak (min -24 dB)
   spatial [on|off]               Toggle or set spatial audio
-  spatial mode <crossfeed|wide|room|3d>
+  spatial mode <crossfeed|wide|room|3d|binaural|upmix>
                                  Choose the spatial mode
   spatial space <studio|small-room|big-hall|cathedral>
-                                 Choose the room size for Room mode
-  spatial amount <0-100>         Set spatial intensity (0-100)
-  spatial bass <hz|off>          Keep bass centred below a frequency (10-400)
-  spatial delay <0.05-1.00>      Crossfeed interaural delay in ms
-  spatial tone <300-2000>        Crossfeed head-shadow tone in Hz
-  spatial focus <60-1000>        Wide focus frequency in Hz (lows below stay narrow)
-  spatial center <50-150>        Wide centre level in percent
-  spatial decay <40-200>         Room decay-time scale in percent
+                                 Choose the room/reflection size for Room, 3D and Upmix
+  spatial amount <0-200>         Set spatial intensity (0-100 normal, 200 extreme)
+  spatial bass <hz|off>          Keep bass centred below a frequency (10-800)
+  spatial delay <0.05-2.00>      Crossfeed interaural delay in ms
+  spatial tone <200-6000>        Crossfeed head-shadow tone in Hz
+  spatial focus <20-2000>        Wide focus frequency in Hz (lows below stay narrow)
+  spatial center <0-200>         Wide centre level in percent
+  spatial decay <20-400>         Room decay-time scale in percent
   spatial damping <0-100>        Room high-frequency damping in percent
-  spatial width <50-150>         Room wet stereo width in percent
-  spatial speed <0.02-0.40>      3D sway speed in Hz
-  spatial sway <0-100>           3D sway depth in percent
-  spatial air <0-100>            3D ambience brightness in percent
+  spatial width <0-200>          Room wet stereo width in percent
+  spatial speed <0.02-1.50>      3D sway speed in Hz
+  spatial sway <0-200>           3D sway depth in percent
+  spatial air <0-200>            3D/binaural ambience brightness in percent
+  spatial angle <15-90>          Binaural virtual speaker angle in degrees
+  spatial binaural-depth <0-200> Binaural front-wall reflection depth in percent
+  spatial upmix-width <0-200>    Upmix side width in percent
+  spatial upmix-height <0-200>   Upmix height ambience in percent
+  spatial upmix-depth <0-200>    Upmix rear reflection depth in percent
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -753,7 +758,7 @@ fn main() {
                     set.insert("enabled".into(), json!(false));
                 }
                 Some("mode") => {
-                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d>")?;
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d|binaural|upmix>")?;
                     if SpatialMode::from_key(value).is_none() {
                         emit(json_mode, Err(format!("unknown spatial mode \"{value}\"")));
                     }
@@ -767,10 +772,10 @@ fn main() {
                     set.insert("space".into(), json!(value));
                 }
                 Some("amount") => {
-                    let value = rest.get(1).ok_or("usage: refect-cli spatial amount <0-100>")?;
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial amount <0-200>")?;
                     let amount: f32 = value.parse().map_err(|_| format!("invalid amount \"{value}\""))?;
-                    if !amount.is_finite() || !(0.0..=100.0).contains(&amount) {
-                        return Err("amount must be between 0 and 100".into());
+                    if !amount.is_finite() || !(0.0..=200.0).contains(&amount) {
+                        return Err("amount must be between 0 and 200".into());
                     }
                     set.insert("amount".into(), json!(amount));
                 }
@@ -781,40 +786,55 @@ fn main() {
                     } else {
                         value.parse().map_err(|_| format!("invalid bass cutoff \"{value}\""))?
                     };
-                    if !cutoff.is_finite() || !(0.0..=400.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 10.0) {
-                        return Err("bass cutoff must be 0 or between 10 and 400 Hz".into());
+                    if !cutoff.is_finite() || !(0.0..=800.0).contains(&cutoff) || (cutoff > 0.0 && cutoff < 10.0) {
+                        return Err("bass cutoff must be 0 or between 10 and 800 Hz".into());
                     }
                     set.insert("bass_cutoff".into(), json!(cutoff));
                 }
                 Some("delay") => {
-                    set.insert("crossfeed_delay_ms".into(), json!(bounded(rest.get(1), "delay", 0.05, 1.0)?));
+                    set.insert("crossfeed_delay_ms".into(), json!(bounded(rest.get(1), "delay", 0.05, 2.0)?));
                 }
                 Some("tone") => {
-                    set.insert("crossfeed_tone_hz".into(), json!(bounded(rest.get(1), "tone", 300.0, 2000.0)?));
+                    set.insert("crossfeed_tone_hz".into(), json!(bounded(rest.get(1), "tone", 200.0, 6000.0)?));
                 }
                 Some("focus") => {
-                    set.insert("wide_focus_hz".into(), json!(bounded(rest.get(1), "focus", 60.0, 1000.0)?));
+                    set.insert("wide_focus_hz".into(), json!(bounded(rest.get(1), "focus", 20.0, 2000.0)?));
                 }
                 Some("center" | "centre") => {
-                    set.insert("wide_center".into(), json!(bounded(rest.get(1), "center", 50.0, 150.0)?));
+                    set.insert("wide_center".into(), json!(bounded(rest.get(1), "center", 0.0, 200.0)?));
                 }
                 Some("decay") => {
-                    set.insert("room_decay".into(), json!(bounded(rest.get(1), "decay", 40.0, 200.0)?));
+                    set.insert("room_decay".into(), json!(bounded(rest.get(1), "decay", 20.0, 400.0)?));
                 }
                 Some("damping") => {
                     set.insert("room_damping".into(), json!(bounded(rest.get(1), "damping", 0.0, 100.0)?));
                 }
                 Some("width") => {
-                    set.insert("room_width".into(), json!(bounded(rest.get(1), "width", 50.0, 150.0)?));
+                    set.insert("room_width".into(), json!(bounded(rest.get(1), "width", 0.0, 200.0)?));
                 }
                 Some("speed" | "rate") => {
-                    set.insert("three_d_rate_hz".into(), json!(bounded(rest.get(1), "speed", 0.02, 0.40)?));
+                    set.insert("three_d_rate_hz".into(), json!(bounded(rest.get(1), "speed", 0.02, 1.5)?));
                 }
                 Some("sway") => {
-                    set.insert("three_d_sway".into(), json!(bounded(rest.get(1), "sway", 0.0, 100.0)?));
+                    set.insert("three_d_sway".into(), json!(bounded(rest.get(1), "sway", 0.0, 200.0)?));
                 }
                 Some("air") => {
-                    set.insert("three_d_air".into(), json!(bounded(rest.get(1), "air", 0.0, 100.0)?));
+                    set.insert("three_d_air".into(), json!(bounded(rest.get(1), "air", 0.0, 200.0)?));
+                }
+                Some("angle") => {
+                    set.insert("binaural_angle".into(), json!(bounded(rest.get(1), "angle", 15.0, 90.0)?));
+                }
+                Some("binaural-depth" | "ear-depth") => {
+                    set.insert("binaural_depth".into(), json!(bounded(rest.get(1), "binaural-depth", 0.0, 200.0)?));
+                }
+                Some("upmix-width") => {
+                    set.insert("upmix_width".into(), json!(bounded(rest.get(1), "upmix-width", 0.0, 200.0)?));
+                }
+                Some("upmix-height") => {
+                    set.insert("upmix_height".into(), json!(bounded(rest.get(1), "upmix-height", 0.0, 200.0)?));
+                }
+                Some("upmix-depth") => {
+                    set.insert("upmix_depth".into(), json!(bounded(rest.get(1), "upmix-depth", 0.0, 200.0)?));
                 }
                 Some(other) => return Err(format!("unknown spatial option \"{other}\"")),
             }

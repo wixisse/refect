@@ -4,7 +4,8 @@ import { FileDialog } from "nsh/desktop";
 import { Button, Dialog, TextField } from "ely/ui";
 import { copy } from "./copy";
 import { signed } from "./format";
-import { ActionItem, Dropdown, OptionsMenu } from "./menu";
+import { Dropdown, OptionsMenu } from "./menu";
+import type { DropdownItem } from "./menu";
 import { Search } from "./search";
 import { DotButton, DotIcon, DotIconButton, GhostIconButton } from "./icons";
 import { css, tint } from "./look";
@@ -334,11 +335,12 @@ export function PresetActions(props: { status: Status; narrow: boolean }) {
             align="end"
             onOpenChange={(open) => menuOpen.set(open)}
             trigger={<GhostIconButton glyph="more" label={copy.presetOptions} accent={props.status.appearance.colors.accent} lit={menuOpen()} />}
-          >
-            {props.status.preset.modified && <ActionItem label={copy.revert} glyph="undo" onSelect={() => actOnOpen("revert")} />}
-            <ActionItem label={copy.saveCopy} glyph="copy" onSelect={saveCopy} />
-            <ActionItem label={copy.exportFile} glyph="download" onSelect={exportOpen} />
-          </Dropdown>
+            items={(): DropdownItem[] => [
+              ...(props.status.preset.modified ? [{ label: copy.revert, glyph: "undo" as const, onSelect: () => actOnOpen("revert") }] : []),
+              { label: copy.saveCopy, glyph: "copy", onSelect: saveCopy },
+              { label: copy.exportFile, glyph: "download", onSelect: exportOpen },
+            ]}
+          />
         </View>
       ) : (
         <View class="h-8 flex-row items-center gap-6">

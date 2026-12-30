@@ -1,5 +1,5 @@
-import { computed, cleanup, effect, keymap, List, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
-import type { ViewProps } from "nsh";
+import { computed, cleanup, effect, keymap, List, platform, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
+import type { MouseEvent as NshMouseEvent, ViewProps, ViewRef } from "nsh";
 import { BypassToggle } from "ely/audio";
 import { AbControl, LevelMeter, OutputMenu } from "./controls";
 import { Button, DropdownMenu, Fader, Knob, SegmentedControl, Switch, VolumeControl } from "ely/ui";
@@ -7,6 +7,8 @@ import { copy, KINDS } from "./copy";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { DotIconButton } from "./icons";
+import { Dropdown } from "./menu";
+import type { DropdownItem } from "./menu";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
@@ -21,6 +23,10 @@ import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
 /** The least room, in points, that the faders and the dials fit in side by side, and the curve and the apps. */
 const ONE_ROW = 880;
 const BESIDE = 640;
+/** Hovering the hidden sidebar's left edge for this long reveals it, then leaving hides it again. */
+const HOVER_EDGE = 16;
+const HOVER_OPEN = 450;
+const HOVER_CLOSE = 350;
 const GAIN = 24;
 const LOG_LOW = Math.log10(20);
 const LOG_HIGH = Math.log10(20000);
@@ -226,11 +232,35 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
     const next = snap(raw);
     if (Math.abs(next - props.value) > 1e-9) props.onChange(next);
   };
-  const fromX = (x: number) => {
+  /**
+   * A press can land on the moving thumb, so `locationX` is measured against
+   * that thumb and turns into a feedback loop while dragging. Read the
+   * pointer in window coordinates instead and measure the rail once per press.
+   */
+  let rail: ViewRef | undefined;
+  let origin: number | null = null;
+  let gesture = 0;
+  let page = 0;
+  let startPage = 0;
+  let startValue = 0;
+  let moved = false;
+  const fromPage = (x: number) => {
+    const w = width();
+    if (origin === null || w <= 12) return;
+    const share = Math.min(1, Math.max(0, (x - origin - 6) / (w - 12)));
+    change(props.min + (props.max - props.min) * share);
+  };
+  const fromDelta = (x: number) => {
     const w = width();
     if (w <= 12) return;
-    const share = Math.min(1, Math.max(0, (x - 6) / (w - 12)));
-    change(props.min + (props.max - props.min) * share);
+    change(startValue + ((x - startPage) / (w - 12)) * (props.max - props.min));
+  };
+  const locate = (id: number) => {
+    void rail?.measure().then((placed) => {
+      if (!placed || gesture !== id) return;
+      origin = placed.pagePosition.x;
+      if (!moved) fromPage(page);
+    });
   };
   const ticks = Array.from({ length: 21 }, (_, i) => i);
   const scales = [0, 1, 2, 3, 4].map((q) => (props.min + ((props.max - props.min) * q) / 4).toFixed(decimals));
@@ -247,14 +277,25 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
           ))}
         </View>
         <View
+          ref={(view) => (rail = view)}
           class="relative h-6 justify-center"
           onLayout={(e) => width.set(e.bounds.size.width)}
           onStartShouldSetResponder={() => true}
           onResponderGrant={(e) => {
+            const id = ++gesture;
             dragging.set(true);
-            fromX(e.locationX);
+            moved = false;
+            startPage = page = e.pageX;
+            startValue = props.value;
+            locate(id);
+            if (origin !== null) fromPage(page);
           }}
-          onResponderMove={(e) => fromX(e.locationX)}
+          onResponderMove={(e) => {
+            page = e.pageX;
+            moved = true;
+            if (origin !== null) fromPage(page);
+            else fromDelta(page);
+          }}
           onResponderRelease={() => dragging.set(false)}
           onResponderTerminate={() => dragging.set(false)}
           onWheel={(e) => change(props.value - wheelTurns(e) * props.step)}
@@ -280,7 +321,7 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
   );
 }
 
-const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d"];
+const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
 /** Spatial audio row in the main equalizer: one toggle, expanding into mode, space and tone controls. */
@@ -300,7 +341,12 @@ function SpatialBar(props: { status: Status }) {
   const threeRate = computed(() => props.status.spatial.three_d_rate_hz);
   const threeSway = computed(() => props.status.spatial.three_d_sway);
   const threeAir = computed(() => props.status.spatial.three_d_air);
-  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D]);
+  const binauralAngle = computed(() => props.status.spatial.binaural_angle);
+  const binauralDepth = computed(() => props.status.spatial.binaural_depth);
+  const upmixWidth = computed(() => props.status.spatial.upmix_width);
+  const upmixHeight = computed(() => props.status.spatial.upmix_height);
+  const upmixDepth = computed(() => props.status.spatial.upmix_depth);
+  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D, copy.spatialBinaural, copy.spatialUpmix]);
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
   const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));
@@ -314,40 +360,54 @@ function SpatialBar(props: { status: Status }) {
           <>
             <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
               <SegmentedControl label={copy.spatialMode} items={modeItems()} value={modeIndex()} onChange={(e) => setSpatial({ mode: SPATIAL_MODES[e.index] })} />
-              {mode() === "room" && (
+              {(mode() === "room" || mode() === "3d" || mode() === "upmix") && (
                 <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => setSpatial({ space: SPATIAL_SPACES[e.index] })} />
               )}
             </View>
             <View class="gap-4">
               <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-                <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={1} onChange={(amount) => setSpatial({ amount })} />
-                <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={400} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
+                <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={200} step={1} onChange={(amount) => setSpatial({ amount })} />
+                <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={800} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
               </View>
               <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
               {mode() === "crossfeed" && (
                 <>
-                  <SpatialSlider label={copy.spatialDelay} readout={crossDelay().toFixed(2) + " ms"} value={crossDelay()} min={0.05} max={1} step={0.05} onChange={(crossfeed_delay_ms) => setSpatial({ crossfeed_delay_ms })} />
-                  <SpatialSlider label={copy.spatialTone} readout={Math.round(crossTone()) + " Hz"} value={crossTone()} min={300} max={2000} step={50} onChange={(crossfeed_tone_hz) => setSpatial({ crossfeed_tone_hz })} />
+                  <SpatialSlider label={copy.spatialDelay} readout={crossDelay().toFixed(2) + " ms"} value={crossDelay()} min={0.05} max={2} step={0.05} onChange={(crossfeed_delay_ms) => setSpatial({ crossfeed_delay_ms })} />
+                  <SpatialSlider label={copy.spatialTone} readout={Math.round(crossTone()) + " Hz"} value={crossTone()} min={200} max={6000} step={50} onChange={(crossfeed_tone_hz) => setSpatial({ crossfeed_tone_hz })} />
                 </>
               )}
               {mode() === "wide" && (
                 <>
-                  <SpatialSlider label={copy.spatialFocus} readout={Math.round(wideFocus()) + " Hz"} value={wideFocus()} min={60} max={1000} step={10} onChange={(wide_focus_hz) => setSpatial({ wide_focus_hz })} />
-                  <SpatialSlider label={copy.spatialCenter} readout={Math.round(wideCenter()) + "%"} value={wideCenter()} min={50} max={150} step={1} onChange={(wide_center) => setSpatial({ wide_center })} />
+                  <SpatialSlider label={copy.spatialFocus} readout={Math.round(wideFocus()) + " Hz"} value={wideFocus()} min={20} max={2000} step={10} onChange={(wide_focus_hz) => setSpatial({ wide_focus_hz })} />
+                  <SpatialSlider label={copy.spatialCenter} readout={Math.round(wideCenter()) + "%"} value={wideCenter()} min={0} max={200} step={1} onChange={(wide_center) => setSpatial({ wide_center })} />
                 </>
               )}
               {mode() === "room" && (
                 <>
-                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={40} max={200} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
+                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
                   <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
-                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={50} max={150} step={5} onChange={(room_width) => setSpatial({ room_width })} />
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={0} max={200} step={5} onChange={(room_width) => setSpatial({ room_width })} />
                 </>
               )}
               {mode() === "3d" && (
                 <>
-                  <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={0.4} step={0.01} onChange={(three_d_rate_hz) => setSpatial({ three_d_rate_hz })} />
-                  <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={100} step={5} onChange={(three_d_sway) => setSpatial({ three_d_sway })} />
-                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={100} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                  <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={1.5} step={0.01} onChange={(three_d_rate_hz) => setSpatial({ three_d_rate_hz })} />
+                  <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={200} step={5} onChange={(three_d_sway) => setSpatial({ three_d_sway })} />
+                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                </>
+              )}
+              {mode() === "binaural" && (
+                <>
+                  <SpatialSlider label={copy.spatialAngle} readout={Math.round(binauralAngle()) + "°"} value={binauralAngle()} min={15} max={90} step={1} onChange={(binaural_angle) => setSpatial({ binaural_angle })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(binauralDepth()) + "%"} value={binauralDepth()} min={0} max={200} step={5} onChange={(binaural_depth) => setSpatial({ binaural_depth })} />
+                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                </>
+              )}
+              {mode() === "upmix" && (
+                <>
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(upmixWidth()) + "%"} value={upmixWidth()} min={0} max={200} step={5} onChange={(upmix_width) => setSpatial({ upmix_width })} />
+                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(upmixHeight()) + "%"} value={upmixHeight()} min={0} max={200} step={5} onChange={(upmix_height) => setSpatial({ upmix_height })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(upmixDepth()) + "%"} value={upmixDepth()} min={0} max={200} step={5} onChange={(upmix_depth) => setSpatial({ upmix_depth })} />
                 </>
               )}
               </View>
@@ -376,15 +436,35 @@ function Controls(props: { status: Status; oneRow: boolean; selected: number; on
       </View>
       <View class="gap-6">
         <View class="flex-row items-center gap-3">
-          <DropdownMenu
-            label={copy.kind}
-            trigger={KINDS.find((kind) => kind.key === band().kind_key)?.name}
-            variant="quiet"
-            size="small"
-            items={KINDS.map((kind) => kind.name)}
-            value={KINDS.findIndex((kind) => kind.key === band().kind_key)}
-            onChange={(e) => editBand(props.selected, { kind: KINDS[e.index].key })}
-          />
+          {platform.os === "windows" || platform.os === "macos" ? (
+            <Dropdown
+              trigger={
+                <Button
+                  label={KINDS.find((kind) => kind.key === band().kind_key)?.name ?? copy.kind}
+                  accessibilityLabel={copy.kind}
+                  variant="quiet"
+                  size="small"
+                />
+              }
+              items={(): DropdownItem[] => KINDS.map((kind) => ({
+                key: kind.key,
+                role: "menuitemradio" as const,
+                label: kind.name,
+                checked: band().kind_key === kind.key,
+                onSelect: () => editBand(props.selected, { kind: kind.key }),
+              }))}
+            />
+          ) : (
+            <DropdownMenu
+              label={copy.kind}
+              trigger={KINDS.find((kind) => kind.key === band().kind_key)?.name}
+              variant="quiet"
+              size="small"
+              items={KINDS.map((kind) => kind.name)}
+              value={KINDS.findIndex((kind) => kind.key === band().kind_key)}
+              onChange={(e) => editBand(props.selected, { kind: KINDS[e.index].key })}
+            />
+          )}
           <Button label={copy.resetGain} variant="link" size="small" onPress={() => resetBandGain(props.selected)} />
           {canUndo() && <DotIconButton glyph="undo" label={copy.undo} onPress={() => undoEdit()} />}
           {canRedo() && <DotIconButton glyph="redo" label={copy.redo} onPress={() => redoEdit()} />}
@@ -417,11 +497,99 @@ export function EqualizerScreen() {
     slideNext();
     setLook({ sidebar_pinned });
   };
-  effect(() => {
-    if (!narrow()) queueMicrotask(() => drawer.set(false));
+  /** The hidden sidebar, shown temporarily after hovering the left edge (it never changes the pin). */
+  const peeking = signal(false);
+  let openTimer: number | undefined;
+  let closeTimer: number | undefined;
+  const cancelOpen = () => {
+    if (openTimer !== undefined) clearTimeout(openTimer);
+    openTimer = undefined;
+  };
+  const cancelClose = () => {
+    if (closeTimer !== undefined) clearTimeout(closeTimer);
+    closeTimer = undefined;
+  };
+  const closePeek = () => {
+    cancelOpen();
+    cancelClose();
+    peeking.set(false);
+  };
+  const soonClose = () => {
+    if (!untracked(peeking) || untracked(docked)) return;
+    cancelClose();
+    closeTimer = setTimeout(() => {
+      closeTimer = undefined;
+      if (untracked(peeking) && !untracked(docked)) peeking.set(false);
+    }, HOVER_CLOSE);
+  };
+  const hoverSide = (e: NshMouseEvent) => {
+    if (untracked(docked)) {
+      cancelOpen();
+      cancelClose();
+      if (untracked(peeking)) peeking.set(false);
+      return;
+    }
+    const x = e.pagePosition.x;
+    if (x <= HOVER_EDGE) {
+      cancelClose();
+      if (!untracked(peeking) && openTimer === undefined) {
+        openTimer = setTimeout(() => {
+          openTimer = undefined;
+          if (!untracked(docked)) peeking.set(true);
+        }, HOVER_OPEN);
+      }
+    } else {
+      cancelOpen();
+      if (untracked(peeking) && x > SIDEBAR + 12) soonClose();
+      else if (untracked(peeking)) cancelClose();
+    }
+  };
+  const leaveWindow = () => {
+    cancelOpen();
+    if (untracked(peeking)) soonClose();
+  };
+  const holdPeek = () => cancelClose();
+  const leaveSidebar = () => {
+    if (untracked(peeking)) soonClose();
+  };
+  cleanup(() => {
+    cancelOpen();
+    cancelClose();
   });
+  effect(() => {
+    const isNarrow = narrow();
+    cancelOpen();
+    cancelClose();
+    if (untracked(peeking)) peeking.set(false);
+    if (!isNarrow) queueMicrotask(() => drawer.set(false));
+  });
+  effect(() => {
+    if (docked()) peeking.set(false);
+  });
+  const hideSidebar = (drawn: boolean) => {
+    closePeek();
+    if (drawn) drawer.set(false);
+    else pin(false);
+  };
   const sidebar = (drawn: boolean) => (
-    <Sidebar status={now()} drawn={drawn} onBrowse={() => show("library")} onSettings={() => show("settings")} onOpen={home} onHide={() => (drawn ? drawer.set(false) : pin(false))} onEscape={goBack} />
+    <Sidebar
+      status={now()}
+      drawn={drawn}
+      onBrowse={() => {
+        closePeek();
+        show("library");
+      }}
+      onSettings={() => {
+        closePeek();
+        show("settings");
+      }}
+      onOpen={() => {
+        closePeek();
+        home();
+      }}
+      onHide={() => hideSidebar(drawn)}
+      onEscape={goBack}
+    />
   );
   const creating = computed(() => status()?.creating === true);
   effect(() => {
@@ -434,8 +602,10 @@ export function EqualizerScreen() {
   const goBack = () => {
     if (untracked(paletteOpen) || untracked(shortcutsOpen)) return;
     if (untracked(deleting) !== null || untracked(creating)) return;
-    if (untracked(drawer)) drawer.set(false);
-    else if (untracked(page) !== "equalizer") show("equalizer");
+    if (untracked(drawer) || untracked(peeking)) {
+      closePeek();
+      drawer.set(false);
+    } else if (untracked(page) !== "equalizer") show("equalizer");
   };
   effect(() => cleanup(keymap.bind("escape", goBack, { when: "always" })));
   effect(() => {
@@ -478,13 +648,31 @@ export function EqualizerScreen() {
     cleanup(() => remove.forEach((unbind) => unbind()));
   });
   return (
-    <View class="flex-1">
+    <View class="flex-1" onMouseMove={hoverSide} onMouseLeave={leaveWindow}>
       {ready() ? (
         <View class="flex-1 flex-row">
           {narrow() ? (
-            <Drawer open={drawer()} onClose={() => drawer.set(false)}>{() => sidebar(true)}</Drawer>
+            <Drawer
+              open={drawer() || peeking()}
+              onClose={() => {
+                closePeek();
+                drawer.set(false);
+              }}
+            >
+              {() => (
+                <View class="h-full" onMouseEnter={holdPeek} onMouseLeave={leaveSidebar}>
+                  {sidebar(true)}
+                </View>
+              )}
+            </Drawer>
           ) : (
-            <Docked open={docked()}>{() => sidebar(false)}</Docked>
+            <Docked open={docked() || peeking()}>
+              {() => (
+                <View class="h-full" onMouseEnter={holdPeek} onMouseLeave={leaveSidebar}>
+                  {sidebar(false)}
+                </View>
+              )}
+            </Docked>
           )}
           <View class={narrow() ? "flex-1 p-8 gap-9" : `flex-1 p-12 gap-12 ${docked() ? "ml-72" : ""}`}>
             {page() === "library" ? (

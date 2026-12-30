@@ -276,7 +276,12 @@
     "spatialCrossfeed": "ক্রসফিড",
     "spatialWide": "প্রশস্ত",
     "spatialRoom": "রুম",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "পরিমাণ",
     "spatialBassMono": "বেস মোনো",
     "spatialDelay": "Delay",

@@ -130,18 +130,48 @@ function SuggestionRow(props: { item: Suggestion; output: string; outputLabel: s
     return [...new Set(parts)].join(" · ");
   };
   const action = () => (item().kind === "setting" ? copy.suggestEnable : item().installed ? copy.suggestUse : copy.suggestInstallUse);
+  const detail = () => {
+    if (item().kind === "setting") return reason();
+    return meta();
+  };
   return (
-    <View class={`flex-row items-center gap-4 py-3 ${props.first ? "" : "border-t border-border"}`}>
-      <View class="min-w-0 flex-1 gap-0.5">
-        <Text class="truncate text-sm font-semibold text-foreground">{title()}</Text>
-        <Text class="truncate text-xs text-muted-foreground">{[reason(), meta()].filter(Boolean).join(" · ")}</Text>
+    <View class={`group flex-row items-center gap-4 px-4 py-3 transition duration-100 ease-out hover:bg-muted ${props.first ? "" : "border-t border-border"}`}>
+      <View class="min-w-0 flex-1 gap-1">
+        <View class="flex-row items-center gap-2 min-w-0">
+          <Text class="truncate text-base font-semibold leading-5 text-foreground">{title()}</Text>
+          {item().kind === "device" && (
+            <View class="shrink-0 rounded-full border border-border px-2 py-0.5">
+              <Text class="text-[10px] font-medium uppercase tracking-wide text-accent">{copy.suggestReasonMatches}</Text>
+            </View>
+          )}
+          {item().kind === "taste" && (
+            <View class="shrink-0 rounded-full border border-border px-2 py-0.5">
+              <Text class="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{copy.suggestReasonTaste}</Text>
+            </View>
+          )}
+        </View>
+        <Text class="truncate text-xs leading-4 text-muted-foreground">{detail()}</Text>
       </View>
       {busy() ? (
-        <View class="w-20 items-center"><DottedLoader count={3} class="text-accent" /></View>
+        <View class="w-24 items-center"><DottedLoader count={3} class="text-accent" /></View>
       ) : (
         <View class="shrink-0 flex-row items-center gap-2">
-          <Button label={action()} accessibilityLabel={item().kind === "setting" ? copy.autoPreamp : `${action()} ${item().name}`} variant="link" size="small" onPress={() => void useSuggestion(item(), props.output)} />
-          {item().kind !== "setting" && props.output !== "" && <Button label={copy.suggestAlways} accessibilityLabel={copy.suggestAlwaysLabel(props.outputLabel)} variant="link" size="small" onPress={() => void useSuggestion(item(), props.output, true)} />}
+          <Button
+            label={action()}
+            accessibilityLabel={item().kind === "setting" ? copy.autoPreamp : `${action()} ${item().name}`}
+            variant={item().kind === "setting" ? "outline" : "accent"}
+            size="small"
+            onPress={() => void useSuggestion(item(), props.output)}
+          />
+          {item().kind !== "setting" && props.output !== "" && (
+            <Button
+              label={copy.suggestAlways}
+              accessibilityLabel={copy.suggestAlwaysLabel(props.outputLabel)}
+              variant="outline"
+              size="small"
+              onPress={() => void useSuggestion(item(), props.output, true)}
+            />
+          )}
           <DotIconButton glyph="close" label={copy.suggestDismiss} small onPress={() => void dismissSuggestion(item().id)} />
         </View>
       )}
@@ -160,13 +190,15 @@ function SuggestionPanel(props: { status: Status; query: string }) {
     <View>
       {[items()].map((list) => (
         list.length === 0 ? null : (
-          <View class="gap-1 rounded-md border border-border bg-card px-5 pb-2 pt-4">
-            <View class="flex-row items-center justify-between gap-4 pb-1">
-              <View class="flex-row items-center gap-2">
-                <View class="size-1.5 rounded-[1px] bg-accent" />
-                <Text class="font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{copy.suggestedTitle}</Text>
+          <View class="overflow-hidden rounded-md border border-border bg-card">
+            <View class="flex-row items-center gap-3 border-b border-border bg-muted px-4 py-3">
+              <View class="size-2 shrink-0 rounded-full bg-accent" />
+              <View class="min-w-0 flex-1 flex-row items-center gap-2">
+                <Text class="text-sm font-semibold leading-5 text-foreground">{copy.suggestedTitle}</Text>
               </View>
-              <Text class="min-w-0 truncate font-mono text-[10px] text-muted-foreground">{label()}</Text>
+              <View class="shrink-0 max-w-[240px] rounded-full border border-border bg-card px-2.5 py-0.5">
+                <Text class="truncate text-[11px] font-medium text-muted-foreground">{label()}</Text>
+              </View>
             </View>
             <View class="gap-0">
               {list.map((item, index) => (

@@ -276,7 +276,12 @@
     "spatialCrossfeed": "کراسفید",
     "spatialWide": "گسترده",
     "spatialRoom": "اتاق",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "میزان",
     "spatialBassMono": "باس مونو",
     "spatialDelay": "Delay",

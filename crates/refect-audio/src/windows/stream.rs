@@ -58,6 +58,8 @@ pub(super) struct Source {
     capture: IAudioCaptureClient,
     volume: IAudioEndpointVolume,
     was_muted: bool,
+    last_volume: f32,
+    user_muted: bool,
     l: Vec<f32>,
     r: Vec<f32>,
 }
@@ -77,8 +79,10 @@ impl Source {
                 let capture = client.GetService()?;
                 client.Start()?;
                 let was_muted = volume.GetMute()?.as_bool() && !left_muted;
+                let last_volume = volume.GetMasterVolumeLevelScalar()?.clamp(0.0, 1.0);
+                let user_muted = was_muted;
                 let buffer = || Vec::with_capacity(BLOCK);
-                Ok(Some(Source { id: id.to_string(), client, capture, volume, was_muted, l: buffer(), r: buffer() }))
+                Ok(Some(Source { id: id.to_string(), client, capture, volume, was_muted, last_volume, user_muted, l: buffer(), r: buffer() }))
             }
         };
         let Some(source) = source().map_err(|e| failed("capture", e))? else {
@@ -101,6 +105,28 @@ impl Source {
         unsafe {
             if self.volume.GetMute()?.as_bool() { Ok(()) } else { self.volume.SetMute(true, std::ptr::null()) }
         }
+    }
+
+    /// The master level and mute the playback output follows.
+    pub(super) fn controls(&self) -> (f32, bool) {
+        (self.last_volume, self.user_muted)
+    }
+
+    /// Follows the user's system volume keys while Refect holds the default output muted for
+    /// capture. Level changes apply directly; lifting the held mute is a mute-key press, so the
+    /// logical mute toggles and the capture output is held muted again.
+    pub(super) fn sync_controls(&mut self) -> WinResult<()> {
+        unsafe {
+            let level = self.volume.GetMasterVolumeLevelScalar()?;
+            if level.is_finite() {
+                self.last_volume = level.clamp(0.0, 1.0);
+            }
+            if !self.volume.GetMute()?.as_bool() {
+                self.volume.SetMute(true, std::ptr::null())?;
+                self.user_muted = !self.user_muted;
+            }
+        }
+        Ok(())
     }
 
     /// Queues everything captured since the last call; true when Windows lost some of a sound, which may be `flowing` already. Each loss is counted at once.
@@ -160,6 +186,10 @@ pub(super) struct Playback {
     /// Frames to keep in the output's buffer.
     depth: usize,
     queue: Queue,
+    endpoint: IAudioEndpointVolume,
+    /// The output's own level and mute, restored when Refect leaves it.
+    saved: Option<(f32, bool)>,
+    followed: Option<(f32, bool)>,
 }
 
 impl Playback {
@@ -174,10 +204,38 @@ impl Playback {
             let two_periods = 2 * (period as usize * SAMPLE_RATE as usize).div_ceil(10_000_000);
             let depth = DEPTH.max(two_periods).min(client.GetBufferSize()? as usize);
             let (render, clock) = (client.GetService()?, client.GetService()?);
-            let playback = Playback { client, render, clock, ready, depth, queue: Queue::default() };
+            let endpoint: IAudioEndpointVolume = system::device(id)?.Activate(CLSCTX_ALL, None)?;
+            let playback = Playback { client, render, clock, ready, depth, queue: Queue::default(), endpoint, saved: None, followed: None };
             playback.client.Start()?;
             Ok(playback)
         }
+    }
+
+    /// Remembers the output's own level and mute so they come back when Refect leaves it.
+    pub(super) fn remember(&mut self) -> WinResult<()> {
+        unsafe {
+            let level = self.endpoint.GetMasterVolumeLevelScalar()?.clamp(0.0, 1.0);
+            let muted = self.endpoint.GetMute()?.as_bool();
+            self.saved = Some((level, muted));
+            Ok(())
+        }
+    }
+
+    /// Applies the system default output's level and logical mute to the playback output.
+    pub(super) fn follow(&mut self, (level, muted): (f32, bool)) -> WinResult<()> {
+        if self.saved.is_none() {
+            return Ok(());
+        }
+        let level = level.clamp(0.0, 1.0);
+        let changed = self.followed.map_or(true, |(before, was)| (before - level).abs() > 1e-4 || was != muted);
+        if changed {
+            unsafe {
+                self.endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null())?;
+                self.endpoint.SetMute(muted, std::ptr::null())?;
+            }
+            self.followed = Some((level, muted));
+        }
+        Ok(())
     }
 
     /// Whether captured audio plays now, rather than waiting for the queue to fill.
@@ -228,6 +286,14 @@ impl Drop for Playback {
     fn drop(&mut self) {
         if let Err(e) = unsafe { self.client.Stop() } {
             eprintln!("refect: playback did not stop: {e}");
+        }
+        if let Some((level, muted)) = self.saved {
+            let restored = unsafe {
+                self.endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null()).and_then(|()| self.endpoint.SetMute(muted, std::ptr::null()))
+            };
+            if let Err(e) = restored {
+                eprintln!("refect: the playback output's volume was not restored: {e}");
+            }
         }
     }
 }

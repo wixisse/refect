@@ -276,7 +276,12 @@
     "spatialCrossfeed": "クロスフィード",
     "spatialWide": "ワイド",
     "spatialRoom": "ルーム",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "量",
     "spatialBassMono": "低域モノラル",
     "spatialDelay": "Delay",

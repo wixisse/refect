@@ -276,7 +276,12 @@
     "spatialCrossfeed": "交叉馈送",
     "spatialWide": "宽",
     "spatialRoom": "房间",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "强度",
     "spatialBassMono": "低音单声道",
     "spatialDelay": "Delay",

@@ -279,8 +279,82 @@ pub fn sync_snapshot() -> Result<Snapshot, String> {
             }
         }
     });
+    if let Some(playback) = snap.playback_sink.clone() {
+        let _ = sync_volume(&playback);
+    }
     snap.route_error = default.and(moved).err().map(unrouted);
     Ok(snap)
+}
+
+fn find_sink<'a>(sinks: &'a Value, name: &str) -> Option<&'a Value> {
+    sinks.as_array()?.iter().find(|sink| sink["name"].as_str() == Some(name))
+}
+
+/// The average channel volume as a raw PulseAudio value (0..65536), if the sink reports one.
+fn sink_volume_raw(sink: &Value) -> Option<f64> {
+    let channels = sink["volume"].as_object()?;
+    let mut sum = 0.0;
+    let mut count = 0usize;
+    for channel in channels.values() {
+        if let Some(value) = channel["value"].as_f64() {
+            sum += value;
+            count += 1;
+        }
+    }
+    (count > 0).then_some(sum / count as f64)
+}
+
+fn set_sink_volume_raw(sink: &str, raw: f64) -> Result<(), String> {
+    let value = raw.round().clamp(0.0, 65_536.0) as i64;
+    pactl(&["set-sink-volume", sink, &value.to_string()]).map(|_| ())
+}
+
+fn set_sink_mute_state(sink: &str, mute: bool) -> Result<(), String> {
+    pactl(&["set-sink-mute", sink, if mute { "1" } else { "0" }]).map(|_| ())
+}
+
+/// Mirrors the system's default volume and mute from Refect's virtual sink to the real
+/// output it plays into. The virtual sink is the default, so volume keys and the desktop
+/// mixer change it while app streams keep their own per-app levels on the input side.
+pub fn sync_volume(target: &str) -> Result<(), String> {
+    if target.is_empty() || target == SINK_NAME {
+        return Ok(());
+    }
+    let sinks = pactl_json(&["list", "sinks"])?;
+    let (Some(source), Some(destination)) = (find_sink(&sinks, SINK_NAME), find_sink(&sinks, target)) else {
+        return Ok(());
+    };
+    if let (Some(wanted), Some(current)) = (sink_volume_raw(source), sink_volume_raw(destination)) {
+        if wanted.round() as i64 != current.round() as i64 {
+            set_sink_volume_raw(target, wanted)?;
+        }
+    }
+    let wanted_mute = source["mute"].as_bool().unwrap_or(false);
+    let current_mute = destination["mute"].as_bool().unwrap_or(false);
+    if wanted_mute != current_mute {
+        set_sink_mute_state(target, wanted_mute)?;
+    }
+    Ok(())
+}
+
+/// Starts the virtual sink at the volume and mute the real output already had, so taking over
+/// as the default sink does not jump the system volume.
+pub fn adopt_refect_volume(device: &str) -> Result<(), String> {
+    let sinks = pactl_json(&["list", "sinks"])?;
+    let (Some(source), Some(refect)) = (find_sink(&sinks, device), find_sink(&sinks, SINK_NAME)) else {
+        return Ok(());
+    };
+    if let (Some(wanted), Some(current)) = (sink_volume_raw(source), sink_volume_raw(refect)) {
+        if wanted.round() as i64 != current.round() as i64 {
+            set_sink_volume_raw(SINK_NAME, wanted)?;
+        }
+    }
+    let wanted_mute = source["mute"].as_bool().unwrap_or(false);
+    let current_mute = refect["mute"].as_bool().unwrap_or(false);
+    if wanted_mute != current_mute {
+        set_sink_mute_state(SINK_NAME, wanted_mute)?;
+    }
+    Ok(())
 }
 
 fn volume_of(volume: &Value) -> f32 {
@@ -368,5 +442,20 @@ mod tests {
     fn alsa_app_names_are_simplified() {
         assert_eq!(clean_app_name("PipeWire ALSA [cliamp]"), "cliamp");
         assert_eq!(clean_app_name("Firefox"), "Firefox");
+    }
+
+    #[test]
+    fn sink_levels_average_channels_and_keep_mute() {
+        let sink = serde_json::json!({
+            "name": "refect",
+            "volume": {
+                "front-left": { "value": 32000 },
+                "front-right": { "value": 64000 }
+            },
+            "mute": true
+        });
+        assert_eq!(sink_volume_raw(&sink), Some(48000.0));
+        assert_eq!(sink["mute"].as_bool(), Some(true));
+        assert_eq!(sink_volume_raw(&serde_json::json!({})), None);
     }
 }

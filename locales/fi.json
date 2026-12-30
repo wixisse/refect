@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Ristisyöttö",
     "spatialWide": "Leveä",
     "spatialRoom": "Huone",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Määrä",
     "spatialBassMono": "Bassomono",
     "spatialDelay": "Delay",

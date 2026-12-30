@@ -276,7 +276,12 @@
     "spatialCrossfeed": "크로스피드",
     "spatialWide": "와이드",
     "spatialRoom": "룸",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "강도",
     "spatialBassMono": "저음 모노",
     "spatialDelay": "Delay",

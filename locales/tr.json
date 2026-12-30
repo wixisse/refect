@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Çapraz besleme",
     "spatialWide": "Geniş",
     "spatialRoom": "Oda",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Miktar",
     "spatialBassMono": "Bas mono",
     "spatialDelay": "Delay",

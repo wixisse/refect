@@ -276,7 +276,12 @@
     "spatialCrossfeed": "Trộn chéo",
     "spatialWide": "Mở rộng",
     "spatialRoom": "Phòng",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "Mức",
     "spatialBassMono": "Bass đơn kênh",
     "spatialDelay": "Delay",

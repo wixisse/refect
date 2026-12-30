@@ -276,7 +276,12 @@
     "spatialCrossfeed": "הזנה צולבת",
     "spatialWide": "רחב",
     "spatialRoom": "חלל",
-    "spatial3D": "3D",
+    "spatial3D": "3D",    "spatialBinaural": "Binaural",
+    "spatialUpmix": "Upmix",
+    "spatialAngle": "Angle",
+    "spatialDepth": "Depth",
+    "spatialHeight": "Height",
+
     "spatialAmount": "כמות",
     "spatialBassMono": "מונו לבס",
     "spatialDelay": "Delay",

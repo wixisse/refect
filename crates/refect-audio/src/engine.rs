@@ -129,6 +129,11 @@ pub struct Shared {
     pub(crate) spatial_three_rate: AtomicU32,
     pub(crate) spatial_three_sway: AtomicU32,
     pub(crate) spatial_three_air: AtomicU32,
+    pub(crate) spatial_binaural_angle: AtomicU32,
+    pub(crate) spatial_binaural_depth: AtomicU32,
+    pub(crate) spatial_upmix_width: AtomicU32,
+    pub(crate) spatial_upmix_height: AtomicU32,
+    pub(crate) spatial_upmix_depth: AtomicU32,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -171,6 +176,11 @@ impl Shared {
             spatial_three_rate: AtomicU32::new(spatial.three_d_rate_hz.to_bits()),
             spatial_three_sway: AtomicU32::new(spatial.three_d_sway.to_bits()),
             spatial_three_air: AtomicU32::new(spatial.three_d_air.to_bits()),
+            spatial_binaural_angle: AtomicU32::new(spatial.binaural_angle.to_bits()),
+            spatial_binaural_depth: AtomicU32::new(spatial.binaural_depth.to_bits()),
+            spatial_upmix_width: AtomicU32::new(spatial.upmix_width.to_bits()),
+            spatial_upmix_height: AtomicU32::new(spatial.upmix_height.to_bits()),
+            spatial_upmix_depth: AtomicU32::new(spatial.upmix_depth.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -286,6 +296,11 @@ impl Shared {
         self.spatial_three_rate.store(spatial.three_d_rate_hz.to_bits(), Relaxed);
         self.spatial_three_sway.store(spatial.three_d_sway.to_bits(), Relaxed);
         self.spatial_three_air.store(spatial.three_d_air.to_bits(), Relaxed);
+        self.spatial_binaural_angle.store(spatial.binaural_angle.to_bits(), Relaxed);
+        self.spatial_binaural_depth.store(spatial.binaural_depth.to_bits(), Relaxed);
+        self.spatial_upmix_width.store(spatial.upmix_width.to_bits(), Relaxed);
+        self.spatial_upmix_height.store(spatial.upmix_height.to_bits(), Relaxed);
+        self.spatial_upmix_depth.store(spatial.upmix_depth.to_bits(), Relaxed);
         self.version.fetch_add(1, Release);
     }
 
@@ -306,6 +321,11 @@ impl Shared {
             three_d_rate_hz: f32::from_bits(self.spatial_three_rate.load(Relaxed)),
             three_d_sway: f32::from_bits(self.spatial_three_sway.load(Relaxed)),
             three_d_air: f32::from_bits(self.spatial_three_air.load(Relaxed)),
+            binaural_angle: f32::from_bits(self.spatial_binaural_angle.load(Relaxed)),
+            binaural_depth: f32::from_bits(self.spatial_binaural_depth.load(Relaxed)),
+            upmix_width: f32::from_bits(self.spatial_upmix_width.load(Relaxed)),
+            upmix_height: f32::from_bits(self.spatial_upmix_height.load(Relaxed)),
+            upmix_depth: f32::from_bits(self.spatial_upmix_depth.load(Relaxed)),
         };
         spatial.sanitize();
         spatial
@@ -553,9 +573,14 @@ impl Analyzer {
             .expect("the buffers were made by this FFT");
         for (bar, slot) in bars.iter().enumerate() {
             let bin = |edge: f32| (bar_hz(edge) * SPECTRUM_WINDOW as f32 / self.rate).round() as usize;
+            let first = bin(bar as f32 - 0.5);
             let last = bin(bar as f32 + 0.5).min(SPECTRUM_WINDOW / 2);
-            // A bar above half the sample rate has no bins and stays dark.
-            let loudest = self.bins.get(bin(bar as f32 - 0.5)..=last).unwrap_or_default().iter().map(|c| c.norm()).fold(0.0, f32::max);
+            // A bar entirely above half the sample rate has no bins and stays dark.
+            let loudest = if first > SPECTRUM_WINDOW / 2 {
+                0.0
+            } else {
+                self.bins[first..=last].iter().map(|c| c.norm()).fold(0.0, f32::max)
+            };
             let db = 20.0 * (loudest * 4.0 / SPECTRUM_WINDOW as f32).max(1e-5).log10();
             let level = ((db + 54.0) / 54.0).clamp(0.0, 1.0);
             let before = f32::from_bits(slot.load(Relaxed));
@@ -564,9 +589,11 @@ impl Analyzer {
     }
 }
 
-/// The frequency at a position along the bars, from 40 Hz at the first to 14 kHz at the last.
+/// The centre frequency of a spectrum bar. The bars divide the chart's 20 Hz to
+/// 20 kHz logarithmic axis into equal bands, so the first spans 20-27 Hz and the
+/// last 15-20 kHz.
 fn bar_hz(position: f32) -> f32 {
-    40.0 * 350f32.powf(position / (SPECTRUM_BARS - 1) as f32)
+    20.0 * 1000f32.powf((position + 0.5) / SPECTRUM_BARS as f32)
 }
 
 #[cfg(test)]
@@ -668,6 +695,11 @@ mod tests {
             three_d_rate_hz: 0.24,
             three_d_sway: 62.0,
             three_d_air: 71.0,
+            binaural_angle: 42.0,
+            binaural_depth: 136.0,
+            upmix_width: 144.0,
+            upmix_height: 77.0,
+            upmix_depth: 121.0,
         };
         shared.set_spatial(&want);
         let got = shared.spatial_config();
@@ -687,6 +719,11 @@ mod tests {
             (got.three_d_rate_hz, want.three_d_rate_hz, "speed"),
             (got.three_d_sway, want.three_d_sway, "sway"),
             (got.three_d_air, want.three_d_air, "air"),
+            (got.binaural_angle, want.binaural_angle, "binaural angle"),
+            (got.binaural_depth, want.binaural_depth, "binaural depth"),
+            (got.upmix_width, want.upmix_width, "upmix width"),
+            (got.upmix_height, want.upmix_height, "upmix height"),
+            (got.upmix_depth, want.upmix_depth, "upmix depth"),
         ] {
             assert!((a - b).abs() < 1e-4, "{name}: {a} vs {b}");
         }
@@ -696,7 +733,7 @@ mod tests {
     fn every_tone_lights_its_own_bar_at_any_block_size() {
         for frames in [256, 1024, 2048] {
             for step in 0..60 {
-                let hz = 50.0 * 200f32.powf(step as f32 / 59.0);
+                let hz = 20.0 * 1000f32.powf(step as f32 / 59.0);
                 let shared = Arc::new(Shared::new());
                 let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
                 let tone: Vec<f32> = (0..2048 * 4)
@@ -709,7 +746,7 @@ mod tests {
                 let bars = shared.spectrum();
                 let brightest = (0..SPECTRUM_BARS).max_by(|&a, &b| bars[a].total_cmp(&bars[b])).unwrap();
                 assert!(bars[brightest] > 0.7, "{hz} Hz in blocks of {frames}: {bars:?}");
-                let position = (hz / 40.0).ln() / 350f32.ln() * (SPECTRUM_BARS - 1) as f32;
+                let position = (hz / 20.0).ln() / 1000f32.ln() * SPECTRUM_BARS as f32 - 0.5;
                 assert!((brightest as f32 - position).abs() < 2.0, "{hz} Hz lit bar {brightest}, not {position}");
             }
         }

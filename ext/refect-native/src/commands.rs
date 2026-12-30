@@ -64,11 +64,13 @@ fn change_look(s: &mut Session, set: &Value) -> Result<(), String> {
 /// Changes the spatial stage settings together, or none of them.
 fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
     let set = set.as_object().ok_or("spatial changes are required")?;
-    const KEYS: [&str; 15] = [
+    const KEYS: [&str; 20] = [
         "enabled", "mode", "amount", "bass_cutoff", "space",
         "crossfeed_delay_ms", "crossfeed_tone_hz", "wide_focus_hz", "wide_center",
         "room_decay", "room_damping", "room_width",
         "three_d_rate_hz", "three_d_sway", "three_d_air",
+        "binaural_angle", "binaural_depth",
+        "upmix_width", "upmix_height", "upmix_depth",
     ];
     for key in set.keys() {
         if !KEYS.contains(&key.as_str()) {
@@ -80,8 +82,9 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
     }
     if let Some(value) = set.get("mode") {
-        let key = value.as_str().ok_or("mode must be crossfeed, wide, room or 3d")?;
-        next.mode = SpatialMode::from_key(key).ok_or("mode must be crossfeed, wide, room or 3d")?;
+        let message = "mode must be crossfeed, wide, room, 3d, binaural or upmix";
+        let key = value.as_str().ok_or(message)?;
+        next.mode = SpatialMode::from_key(key).ok_or(message)?;
     }
     if let Some(value) = set.get("space") {
         let key = value.as_str().ok_or("space must be studio, small-room, big-hall or cathedral")?;
@@ -99,27 +102,32 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
             }
         }
     };
-    if let Some(value) = ranged("amount", 0.0, 100.0)? {
+    if let Some(value) = ranged("amount", 0.0, 200.0)? {
         next.amount = value;
     }
     if let Some(value) = set.get("bass_cutoff") {
         let cutoff = value.as_f64().filter(|number| number.is_finite()).ok_or("bass_cutoff must be a finite number")? as f32;
-        if cutoff != 0.0 && !(10.0..=400.0).contains(&cutoff) {
-            return Err("bass_cutoff must be 0 or between 10 and 400 Hz".into());
+        if cutoff != 0.0 && !(10.0..=800.0).contains(&cutoff) {
+            return Err("bass_cutoff must be 0 or between 10 and 800 Hz".into());
         }
         next.bass_cutoff = cutoff;
     }
     for (key, low, high, field) in [
-        ("crossfeed_delay_ms", 0.05_f32, 1.00_f32, 0usize),
-        ("crossfeed_tone_hz", 300.0, 2000.0, 1),
-        ("wide_focus_hz", 60.0, 1000.0, 2),
-        ("wide_center", 50.0, 150.0, 3),
-        ("room_decay", 40.0, 200.0, 4),
+        ("crossfeed_delay_ms", 0.05_f32, 2.00_f32, 0usize),
+        ("crossfeed_tone_hz", 200.0, 6000.0, 1),
+        ("wide_focus_hz", 20.0, 2000.0, 2),
+        ("wide_center", 0.0, 200.0, 3),
+        ("room_decay", 20.0, 400.0, 4),
         ("room_damping", 0.0, 100.0, 5),
-        ("room_width", 50.0, 150.0, 6),
-        ("three_d_rate_hz", 0.02, 0.40, 7),
-        ("three_d_sway", 0.0, 100.0, 8),
-        ("three_d_air", 0.0, 100.0, 9),
+        ("room_width", 0.0, 200.0, 6),
+        ("three_d_rate_hz", 0.02, 1.50, 7),
+        ("three_d_sway", 0.0, 200.0, 8),
+        ("three_d_air", 0.0, 200.0, 9),
+        ("binaural_angle", 15.0, 90.0, 10),
+        ("binaural_depth", 0.0, 200.0, 11),
+        ("upmix_width", 0.0, 200.0, 12),
+        ("upmix_height", 0.0, 200.0, 13),
+        ("upmix_depth", 0.0, 200.0, 14),
     ] {
         if let Some(value) = ranged(key, low, high)? {
             match field {
@@ -132,7 +140,12 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
                 6 => next.room_width = value,
                 7 => next.three_d_rate_hz = value,
                 8 => next.three_d_sway = value,
-                _ => next.three_d_air = value,
+                9 => next.three_d_air = value,
+                10 => next.binaural_angle = value,
+                11 => next.binaural_depth = value,
+                12 => next.upmix_width = value,
+                13 => next.upmix_height = value,
+                _ => next.upmix_depth = value,
             }
         }
     }

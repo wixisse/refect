@@ -20,6 +20,8 @@ use windows::core::{Result as WinResult, w};
 
 /// How often the default output and its mute are checked.
 const CHECK: Duration = Duration::from_millis(200);
+/// How often the system volume keys' level and mute are followed.
+const CONTROLS: Duration = Duration::from_millis(25);
 
 /// An output to switch to, and where to send the result.
 type Switch = (String, Sender<Result<(), String>>);
@@ -125,8 +127,9 @@ fn connect(device: &Mutex<String>) -> Result<Route, String> {
     }
     let current = device.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let output = next_output(&snapshot, &current, false).ok_or("Connect a second audio output device to use Refect.")?;
-    let playback = open_playback(output)?;
+    let mut playback = open_playback(output)?;
     let source = Source::open(&snapshot.default_sink)?;
+    playback.follow(source.controls()).map_err(|e| failed("playback", e))?;
     eprintln!("refect: capturing {}, playing into {output}", snapshot.default_sink);
     *device.lock().unwrap_or_else(|e| e.into_inner()) = output.to_string();
     Ok(Route { source, playback })
@@ -137,14 +140,17 @@ fn open_chosen(output: &str, source: &Source) -> Result<Playback, String> {
         let output = system::label(output).map_err(|e| failed("playback", e))?;
         return Err(format!("Cannot use system default {output} as the Refect output."));
     }
-    open_playback(output)
+    let mut playback = open_playback(output)?;
+    playback.follow(source.controls()).map_err(|e| failed("playback", e))?;
+    Ok(playback)
 }
 
 /// Plays into an output, which Refect may have left muted.
 fn open_playback(output: &str) -> Result<Playback, String> {
     // An open output is connected, so its mute can be seen and undone.
-    let playback = Playback::open(output).map_err(|e| failed("playback", e))?;
+    let mut playback = Playback::open(output).map_err(|e| failed("playback", e))?;
     silenced::release(output).map_err(|e| failed("playback", e))?;
+    playback.remember().map_err(|e| failed("playback", e))?;
     Ok(playback)
 }
 
@@ -154,6 +160,8 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
     let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
     let mut route = connect(device)?;
     let mut checked = Instant::now();
+    let mut controls_at = Instant::now();
+    let mut controls_warned = false;
     shared.state.store(1, Release);
     loop {
         match switches.try_recv() {
@@ -180,6 +188,21 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => return Ok(()),
+        }
+        if controls_at.elapsed() >= CONTROLS {
+            controls_at = Instant::now();
+            let synced = match route.source.sync_controls() {
+                Ok(()) => route.playback.follow(route.source.controls()),
+                Err(e) => Err(e),
+            };
+            match synced {
+                Ok(()) => controls_warned = false,
+                Err(e) if !controls_warned => {
+                    controls_warned = true;
+                    eprintln!("refect: the system volume controls could not be followed: {e}");
+                }
+                Err(_) => {}
+            }
         }
         let played = route.source.capture(shared, route.playback.flowing()).and_then(|lost| route.playback.play(&mut processor, shared, lost));
         let current = played.and_then(|()| {

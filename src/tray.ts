@@ -38,7 +38,7 @@ export function stayInTray() {
       onClick: openWindow,
       menu: [
         { label: copy.trayOpen, onSelect: openWindow },
-        { label: copy.miniMode, checked: mini(), onSelect: () => setMini(!mini()) },
+        { label: copy.miniMode, checked: mini(), onSelect: () => { setMini(!mini()); openWindow(); } },
         name !== undefined && { label: copy.trayBypass, checked: bypass(), onSelect: () => setBypass(!bypass()) },
         found && { label: copy.trayUpdate(found.version), onSelect: openAbout },
         { type: "separator" },

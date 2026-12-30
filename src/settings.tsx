@@ -7,7 +7,8 @@ import { Session } from "refect-native";
 import { copy } from "./copy";
 import { DotButton, DotIcon, DotIconButton } from "./icons";
 import { css } from "./look";
-import { CheckItem, Dropdown } from "./menu";
+import { Dropdown } from "./menu";
+import type { DropdownItem } from "./menu";
 import { Search } from "./search";
 import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook, setSuggestions } from "./session";
 import type { Look, Status } from "./session";
@@ -33,7 +34,7 @@ const fontChoices = (): Choice[] => [["sans", copy.fontSans], ["mono", copy.font
 /** Fonts Refect does not ship, which older settings may name. */
 const otherFontChoices = (): Choice[] => [["poppins", copy.fontPoppins], ["noto", copy.fontNoto]];
 const sizeChoices = (): Choice[] => [["small", copy.sizeSmall], ["default", copy.sizeDefault], ["large", copy.sizeLarge]];
-const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots]];
+const styleChoices = (): Choice[] => [["bars", copy.vizBars], ["line", copy.vizLine], ["mirror", copy.vizMirror], ["dots", copy.vizDots], ["blocks", copy.vizBlocks], ["peaks", copy.vizPeaks], ["ribbon", copy.vizRibbon]];
 
 /** Each language named in its own script, so it is easy to find whichever language the app is showing. */
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -123,14 +124,21 @@ function LanguageSelect(props: { value: string }) {
             <DotIcon glyph="chevronDown" class="text-muted-foreground" />
           </View>
         }
-      >
-        <Scroll class="max-h-[360px] w-64" contentClass="gap-0">
-          <CheckItem role="menuitemradio" label={copy.languageSystem} checked={value() === "system"} onSelect={() => setLook({ language: "system" })} />
-          {[languages()].map((list) => list.map((code) => (
-            <CheckItem role="menuitemradio" label={languageName(code)} checked={value() === code} onSelect={() => setLook({ language: code })} />
-          )))}
-        </Scroll>
-      </Dropdown>
+        scroll
+        items={(): DropdownItem[] => {
+          const current = value();
+          return [
+            { key: "system", role: "menuitemradio", label: copy.languageSystem, checked: current === "system", onSelect: () => setLook({ language: "system" }) },
+            ...languages().map((code) => ({
+              key: code,
+              role: "menuitemradio" as const,
+              label: languageName(code),
+              checked: current === code,
+              onSelect: () => setLook({ language: code }),
+            })),
+          ];
+        }}
+      ></Dropdown>
     </View>
   );
 }

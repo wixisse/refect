@@ -34,11 +34,17 @@ function flow(value: AnimatedValue, to: number, share: number) {
 
 const fade = (value: AnimatedValue, to: number) => (reduceMotion() ? value.set(to) : void value.timing(to, { duration: FADE }));
 
-/** Where a spectrum bar sits; the engine's bars run from 40 Hz to 14 kHz. */
-const barAt = (bar: number) => shareOf(40 * 350 ** (bar / (BARS - 1)));
 const shareOf = (freq: number) => Math.log(freq / 20) / Math.log(1000);
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const barNear = (freq: number) => Math.round(clamp((Math.log(freq / 40) / Math.log(350)) * (BARS - 1), 0, BARS - 1));
+/** The engine's bars divide the chart's 20 Hz to 20 kHz log axis into equal bands. */
+const barNear = (freq: number) => clamp(Math.floor(shareOf(freq) * BARS), 0, BARS - 1);
+/** A theme colour at another alpha, as canvas writes it. */
+function withAlpha(color: string, alpha: number) {
+  const hex = color.replace("#", "");
+  if (!/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) return color;
+  const [r, g, b] = [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)].map((part) => parseInt(part, 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 /** Where a gain sits, from 0 at the top to 1 at the bottom. */
 const depthOf = (db: number) => (1 - clamp(db, -RANGE, RANGE) / RANGE) / 2;
 
@@ -50,6 +56,8 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
   /** Nothing sounds above half the sample rate, so the curve ends there. */
   const end = () => Math.min(1, shareOf(rate() / 2));
   const bars = Array.from({ length: BARS }, () => createAnimatedValue(0));
+  const peaks = Array.from({ length: BARS }, () => createAnimatedValue(0));
+  const peakHeld = bars.map(() => 0);
   const size = signal({ width: 1, height: 1 });
   const look = () => status()?.look;
   const bands = () => (status()?.preset.bands ?? []).filter((band) => band.kind_key !== "off");
@@ -118,12 +126,22 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
     if (!metered() || !windowShown()) return;
     const meter = setInterval(() => {
       const levels = Session.spectrum();
+      const trackPeaks = untracked(() => look()?.viz) === "peaks";
       bars.forEach((bar, i) => {
         const level = levels[i] ?? 0;
-        if (level === shown[i]) return;
-        shown[i] = level;
-        if (untracked(reduceMotion)) bar.set(level);
-        else bar.timing(level, { duration: FRAME });
+        if (level !== shown[i]) {
+          shown[i] = level;
+          if (untracked(reduceMotion)) bar.set(level);
+          else bar.timing(level, { duration: FRAME });
+        }
+        if (trackPeaks) {
+          const held = peakHeld[i];
+          const next = level >= held ? level : Math.max(0, held - 0.02);
+          if (next !== held) {
+            peakHeld[i] = next;
+            peaks[i].set(next);
+          }
+        }
       });
     }, FRAME);
     cleanup(() => clearInterval(meter));
@@ -194,44 +212,117 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
         <Canvas
           class="absolute inset-0"
           draw={(cx, { width, height }) => {
-            const step = (barAt(1) - barAt(0)) * width;
+            const step = width / BARS;
+            /** Each bar measures one equal log-frequency band; its centre sits half a band in. */
+            const bandX = (i: number) => (i + 0.5) * step;
+            const edge = 3;
+            const barLeft = (i: number) => i * step + edge;
+            const barWidth = Math.max(1, step - edge * 2);
+            const accent = token("accent");
             const viz = look()?.viz;
             if (metered() && viz === "dots") {
-              const rows = 14;
+              const rows = 12;
               const pitchY = height / rows;
-              const dot = Math.max(2, Math.min(4, Math.min(step * 0.34, pitchY * 0.48)));
+              const dot = Math.max(2, Math.min(3.4, Math.min(step * 0.3, pitchY * 0.42)));
               cx.fillStyle = token("muted-foreground");
-              cx.globalAlpha = 0.22;
-              bars.forEach((bar, i) => {
-                const x = barAt(i) * width;
+              cx.globalAlpha = 0.11;
+              for (let i = 0; i < BARS; i++) {
+                const x = bandX(i);
                 for (let row = 0; row < rows; row++) {
                   const y = height - (row + 0.5) * pitchY;
                   cx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
                 }
-              });
-              cx.globalAlpha = 1;
+              }
+              cx.fillStyle = accent;
               bars.forEach((bar, i) => {
-                const x = barAt(i) * width;
-                cx.fillStyle = token("accent");
+                const x = bandX(i);
                 for (let row = 0; row < rows; row++) {
                   const y = height - (row + 0.5) * pitchY;
-                  cx.globalAlpha = bar.interpolate({ inputRange: [row / rows, (row + 1) / rows], outputRange: [0, 1], extrapolate: "clamp" });
+                  cx.globalAlpha = bar.interpolate({ inputRange: [row / rows, (row + 1) / rows], outputRange: [0, 0.56], extrapolate: "clamp" });
                   cx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
                 }
               });
               cx.globalAlpha = 1;
             } else if (metered() && viz === "line") {
-              cx.strokeStyle = token("chart-4");
-              cx.lineWidth = 2;
+              cx.strokeStyle = withAlpha(accent, 0.62);
+              cx.lineWidth = 1.5;
+              cx.lineJoin = "round";
               cx.beginPath();
-              bars.forEach((bar, i) => cx.lineTo(barAt(i) * width, bar.mul(-height).add(height)));
+              cx.moveTo(0, bars[0].mul(-height).add(height));
+              bars.forEach((bar, i) => cx.lineTo(bandX(i), bar.mul(-height).add(height)));
+              cx.lineTo(width, bars[BARS - 1].mul(-height).add(height));
               cx.stroke();
-            } else if (metered()) {
-              const [foot, share] = viz === "mirror" ? [height / 2, height / 2] : [height, height];
-              cx.fillStyle = token("foreground");
-              cx.globalAlpha = 0.25;
-              bars.forEach((bar, i) => cx.fillRect(barAt(i) * width - step / 2 + 3, bar.mul(-share).add(foot), step - 6, bar.mul(height)));
+            } else if (metered() && viz === "blocks") {
+              const rows = 8;
+              const gap = 2;
+              const blockW = Math.max(3, step - 5);
+              const blockH = Math.max(2, height / rows - gap);
+              const blockX = (i: number) => i * step + (step - blockW) / 2;
+              cx.fillStyle = token("muted-foreground");
+              cx.globalAlpha = 0.065;
+              for (let i = 0; i < BARS; i++) {
+                const x = blockX(i);
+                for (let r = 0; r < rows; r++) cx.fillRect(x, height - (r + 1) * (height / rows) + gap / 2, blockW, blockH);
+              }
+              // One soft vertical gradient, brightest toward the peaks, so the curve stays dominant.
+              const glow = cx.createLinearGradient(0, height, 0, 0);
+              glow.addColorStop(0, withAlpha(accent, 0.12));
+              glow.addColorStop(1, withAlpha(accent, 0.38));
+              cx.fillStyle = glow;
+              for (let i = 0; i < BARS; i++) {
+                const bar = bars[i];
+                const x = blockX(i);
+                for (let r = 0; r < rows; r++) {
+                  cx.globalAlpha = bar.interpolate({ inputRange: [r / rows, (r + 1) / rows], outputRange: [0, 1], extrapolate: "clamp" });
+                  cx.fillRect(x, height - (r + 1) * (height / rows) + gap / 2, blockW, blockH);
+                }
+              }
               cx.globalAlpha = 1;
+            } else if (metered() && viz === "peaks") {
+              cx.fillStyle = token("foreground");
+              cx.globalAlpha = 0.14;
+              bars.forEach((bar, i) => cx.fillRect(barLeft(i), bar.mul(-height).add(height), barWidth, bar.mul(height)));
+              cx.fillStyle = accent;
+              peaks.forEach((peak, i) => {
+                cx.globalAlpha = peak.interpolate({ inputRange: [0.01, 0.05], outputRange: [0, 0.78], extrapolate: "clamp" });
+                cx.fillRect(barLeft(i), peak.mul(-height).add(height - 1), barWidth, 2);
+              });
+              cx.globalAlpha = 1;
+            } else if (metered() && viz === "ribbon") {
+              const half = height * 0.42;
+              cx.beginPath();
+              cx.moveTo(0, bars[0].mul(-half).add(height / 2));
+              bars.forEach((bar, i) => cx.lineTo(bandX(i), bar.mul(-half).add(height / 2)));
+              cx.lineTo(width, bars[BARS - 1].mul(-half).add(height / 2));
+              cx.lineTo(width, bars[BARS - 1].mul(half).add(height / 2));
+              for (let i = BARS - 1; i >= 0; i--) cx.lineTo(bandX(i), bars[i].mul(half).add(height / 2));
+              cx.lineTo(0, bars[0].mul(half).add(height / 2));
+              cx.closePath();
+              cx.fillStyle = accent;
+              cx.globalAlpha = 0.09;
+              cx.fill();
+              cx.globalAlpha = 0.42;
+              cx.strokeStyle = accent;
+              cx.lineWidth = 1.25;
+              cx.lineJoin = "round";
+              cx.stroke();
+              cx.globalAlpha = 1;
+            } else if (metered()) {
+              const mirror = viz === "mirror";
+              if (mirror) {
+                const glow = cx.createLinearGradient(0, 0, 0, height);
+                glow.addColorStop(0, withAlpha(accent, 0.32));
+                glow.addColorStop(0.5, withAlpha(accent, 0.07));
+                glow.addColorStop(1, withAlpha(accent, 0.32));
+                cx.fillStyle = glow;
+              } else {
+                const glow = cx.createLinearGradient(0, height, 0, 0);
+                glow.addColorStop(0, withAlpha(accent, 0.10));
+                glow.addColorStop(1, withAlpha(accent, 0.40));
+                cx.fillStyle = glow;
+              }
+              const [foot, share] = mirror ? [height / 2, height / 2] : [height, height];
+              bars.forEach((bar, i) => cx.fillRect(barLeft(i), bar.mul(-share).add(foot), barWidth, bar.mul(height)));
             }
             cx.fillStyle = token("border");
             cx.fillRect(0, height / 2, width, 1);

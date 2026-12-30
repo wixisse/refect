@@ -77,6 +77,7 @@ impl Handle {
             return Err("not an output device".into());
         }
         system::move_playback_to(sink)?;
+        let _ = system::sync_volume(sink);
         *self.device.lock().unwrap_or_else(|e| e.into_inner()) = sink.to_string();
         Ok(())
     }
@@ -160,6 +161,9 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
         return ended;
     }
 
+    if let Err(error) = system::adopt_refect_volume(&device) {
+        eprintln!("refect: could not carry the output volume over: {error}");
+    }
     system::set_default_sink(SINK_NAME).map_err(unrouted)?;
 
     let pod = format_pod();

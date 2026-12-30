@@ -265,8 +265,13 @@ pub fn sync_snapshot() -> Result<Snapshot, String> {
 
 fn adjust(process: u32, change: impl FnOnce(&mut Adjusted)) -> Result<(), String> {
     // Refect must never capture itself.
-    let object = process_object(process).map_err(app_failed)?.filter(|_| process != std::process::id());
-    let started = started(process).map_err(app_failed)?.filter(|_| object.is_some());
+    if process == std::process::id() {
+        return Err(app_failed(format!("process {process} plays no audio")));
+    }
+    // A listed app that is paused or silent has no audio object right now; its volume and mute
+    // still apply when it plays again, so an ordinary running process is enough.
+    let object = process_object(process).map_err(app_failed)?;
+    let started = started(process).map_err(app_failed)?;
     let started = started.ok_or_else(|| app_failed(format!("process {process} plays no audio")))?;
     let mut mix = mix();
     mix.prune();
@@ -275,11 +280,12 @@ fn adjust(process: u32, change: impl FnOnce(&mut Adjusted)) -> Result<(), String
     }
     let known = mix.adjusted.iter().position(|a| a.process == process);
     let at = known.unwrap_or_else(|| {
-        mix.adjusted.push(Adjusted { process, started, volume: 1.0, mute: false, object, unfound: Vec::new(), sure: false, unread: Vec::new(), gain: Arc::new(AtomicU32::new(1f32.to_bits())) });
+        mix.adjusted.push(Adjusted { process, started, volume: 1.0, mute: false, object, unfound: Vec::new(), sure: object.is_some(), unread: Vec::new(), gain: Arc::new(AtomicU32::new(1f32.to_bits())) });
         mix.adjusted.len() - 1
     });
     let app = &mut mix.adjusted[at];
     (app.object, app.unfound) = (object, Vec::new());
+    app.sure = object.is_some();
     change(app);
     app.gain.store(if app.mute { 0f32 } else { app.volume }.to_bits(), Relaxed);
     Ok(())

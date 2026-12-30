@@ -5,7 +5,8 @@ import { copy } from "./copy";
 import { signed } from "./format";
 import { DotIcon, DotIconButton, GhostIconButton } from "./icons";
 import { tint } from "./look";
-import { CheckItem, Dropdown } from "./menu";
+import { Dropdown } from "./menu";
+import type { DropdownItem } from "./menu";
 import { setAb, setAutoOutput, setOutput, status } from "./session";
 import { shown } from "./window";
 import type { Output, Status } from "./session";
@@ -46,10 +47,8 @@ export function OutputMenu(props: { status: Status }) {
   // The dropdown's children outlive a single render; read the live status so
   // the follow switch flips both ways while the menu stays open.
   const current = () => status() ?? props.status;
-  const names = computed(() => JSON.stringify(current().outputs.map((output) => output.name)));
   const none = computed(() => current().outputs.length === 0);
   const many = computed(() => current().outputs.length > 1);
-  const named = (name: string) => current().outputs.find((output) => output.name === name);
   const chosen = () => current().outputs.find((output) => output.selected)?.label ?? (current().outputs.length ? copy.output : copy.outputsEmpty);
   const hovered = signal(false);
   const focused = signal(false);
@@ -83,24 +82,33 @@ export function OutputMenu(props: { status: Status }) {
           </View>
         </View>
       }
-    >
-      {none() ? (
-        <Text class="px-3 py-2 text-[13px] text-muted-foreground">{copy.outputsEmpty}</Text>
-      ) : many() ? (
-        (JSON.parse(names()) as string[]).map((name) => {
-          const output = computed<Output>((last) => named(name) ?? last ?? untracked(() => named(name)!));
-          return <CheckItem role="menuitemradio" label={output().label} detail={output().detail} checked={output().selected} onSelect={() => choose(name)} />;
-        })
-      ) : null}
-      <CheckItem
-        class={many() ? "mt-1" : ""}
-        closeOnSelect={false}
-        label={copy.followOutput}
-        detail={copy.followOutputHint}
-        checked={current().auto_output}
-        onSelect={() => setAutoOutput(!untracked(() => current().auto_output))}
-      />
-    </Dropdown>
+      empty={none() ? copy.outputsEmpty : undefined}
+      items={() => {
+        const now = current();
+        const list: DropdownItem[] = [];
+        if (many()) {
+          for (const output of now.outputs) {
+            list.push({
+              key: output.name,
+              role: "menuitemradio",
+              label: output.label,
+              detail: output.detail,
+              checked: output.selected,
+              onSelect: () => choose(output.name),
+            });
+          }
+        }
+        list.push({
+          key: "auto-switch",
+          label: copy.followOutput,
+          detail: copy.followOutputHint,
+          checked: now.auto_output,
+          closeOnSelect: false,
+          onSelect: () => setAutoOutput(!untracked(() => current().auto_output)),
+        });
+        return list;
+      }}
+    />
   );
 }
 

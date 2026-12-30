@@ -5,6 +5,8 @@ pub mod commands;
 mod folder;
 pub mod session;
 mod suggest;
+#[cfg(target_os = "linux")]
+mod mini_window;
 
 use nsh_core::element::blocking;
 use nsh_core::prelude::*;
@@ -165,6 +167,19 @@ impl Session {
     /// Whether the desktop asks for backdrop blur behind translucent windows.
     pub fn system_blur() -> bool {
         system_blur_enabled()
+    }
+
+    /// Floats and restores the compact window under Hyprland; false when plain attributes should do it.
+    pub fn mini_window(on: bool, width: f64, height: f64) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            mini_window::mini(on, width, height)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (on, width, height);
+            false
+        }
     }
 
     /// Gives the system its sound back. Not `async`: a quitting app waits only 200 ms for promises.

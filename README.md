@@ -118,7 +118,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-To pin a release, run `... | sh -s -- --version 0.3.1` on Linux or macOS, or set `$env:REFECT_VERSION = '0.3.1'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
+To pin a release, run `... | sh -s -- --version 0.4.0` on Linux or macOS, or set `$env:REFECT_VERSION = '0.4.0'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
 
 Release downloads include `tar.gz` and AppImage builds for Linux (x86_64 and arm64), `.zip` archives with `Refect.exe` for Windows (x64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 

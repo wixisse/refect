@@ -20,8 +20,8 @@ Releases ship native packages for Linux (x86_64 and aarch64 `.tar.gz` and AppIma
 Ensure the version in `nsh.json` matches `Cargo.toml`, then push a `v<version>` tag:
 
 ```sh
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The release workflow fails if the tag does not match `nsh.json`. It packages Linux (x86_64 and aarch64 `.tar.gz` plus AppImage), Windows (x86_64 and ARM64 `.zip`), and macOS (Apple Silicon and Intel `.tar.gz` plus DMG), writes `latest.json`, and creates the GitHub Release.

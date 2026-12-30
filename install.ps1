@@ -6,7 +6,7 @@
 # application/octet-stream, which Windows PowerShell 5.1 cannot pipe to iex.)
 #
 # Optional environment variables:
-#   REFECT_VERSION        Install a specific release (for example 0.3.1 or v0.3.1)
+#   REFECT_VERSION        Install a specific release (for example 0.4.0 or v0.4.0)
 #   REFECT_MANIFEST_URL   Use another latest.json manifest (mirrors, testing)
 #   REFECT_INSTALL_DIR    Install folder (default: %LOCALAPPDATA%\Programs\Refect)
 #

@@ -40,11 +40,11 @@ Refect installer for Linux and macOS
 
 Usage:
   curl -fsSL $SITE_URL/install.sh | sh
-  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.3.1
+  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.4.0
   ./install.sh          from a Refect git checkout on Linux (builds from source)
 
 Options:
-  --version VERSION     Install a specific release (for example 0.3.1 or v0.3.1)
+  --version VERSION     Install a specific release (for example 0.4.0 or v0.4.0)
   -h, --help            Show this help
 
 Environment:

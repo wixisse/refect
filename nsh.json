@@ -4,34 +4,14 @@
   "version": "0.3.1",
   "build": 5,
   "singleInstance": true,
-  "updater": {
-    "github": "wixisse/refect"
-  },
-  "macos": {
-    "infoPlist": {
-      "NSAudioCaptureUsageDescription": "Refect captures system audio to apply your equalizer settings before playback."
-    }
-  },
+  "updater": { "github": "wixisse/refect" },
+  "macos": { "infoPlist": { "NSAudioCaptureUsageDescription": "Refect captures system audio to apply your equalizer settings before playback." } },
   "icon": {
     "macos": "assets/refect-512.png",
     "windows": "assets/refect-256.png",
     "linux": "assets/refect-512.png"
   },
-  "window": {
-    "title": "Refect",
-    "defaultSize": {
-      "width": 1360,
-      "height": 820
-    },
-    "minSize": {
-      "width": 480,
-      "height": 560
-    }
-  },
-  "rust": [
-    "ext/refect-native",
-    "vendor/ely/crates/ely-ui",
-    "vendor/ely/crates/ely-audio"
-  ],
+  "window": { "title": "Refect", "defaultSize": { "width": 1360, "height": 820 }, "minSize": { "width": 480, "height": 560 } },
+  "rust": ["ext/refect-native", "vendor/ely/crates/ely-ui", "vendor/ely/crates/ely-audio"],
   "theme": "themes/refect.json"
 }

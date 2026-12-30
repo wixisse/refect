@@ -32,7 +32,7 @@ Refect is a cross-platform 10-band parametric equalizer for Windows, macOS 14.4+
 
 ## Audio backends
 
-- **Linux**: PipeWire virtual output `Refect` captures system audio, equalizes it, and sends it to the selected output, requesting a 256-frame (5.3 ms) graph quantum so audio stays in sync with video in browsers and players.
+- **Linux**: PipeWire virtual output `Refect` captures system audio, equalizes it, and sends it to the selected output, requesting a 256-frame (5.3 ms) graph quantum so audio stays in sync with video in browsers and players. System volume and mute keys on the default `Refect` sink are mirrored to the current playback hardware sink.
 - **Windows**: mutes the system default output, captures it, and sends equalized audio to another output. At least two outputs are required, and the default output cannot be selected as the target. Normal exit restores mute state. After a crash or forced termination, the default output stays muted; Refect records muted outputs in `%LOCALAPPDATA%\refect\silenced.txt`. On the next launch, it clears leftover mutes first and then mutes the default output again while running (audio plays through the other output), so quitting Refect normally restores sound on the default output. An output unplugged while muted is restored after reconnecting when Refect next launches, the system default output changes, or you select it as Refect's output. You can also unmute it manually in Windows volume settings.
 - **macOS**: Core Audio process tap captures audio on macOS 14.4+ using a single output. First launch requires system audio recording permission; packages are not notarized and require manual approval. App volume resets to 100% after restart.
 
@@ -75,7 +75,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 ## Responsive layout and motion
 
 - Wide windows show the collapsible preset sidebar with color-coded groups, counts, an active-preset marker, and hover curve preview; secondary controls appear on hover or focus.
-- **Mini mode** switches the main window to a compact 420×240 floating layout with preset switching, bypass, A/B, output, preamp, output level meter, and a Full mode control.
+- **Mini mode** switches the main window to a compact floating layout starting at 420×240 with preset switching, bypass, A/B, output, preamp, output level meter, and a Full mode control. The window is resizable and the controls fill it; maximizing it or resizing it to its largest compact size switches to the full equalizer, and on Linux/Hyprland the previous full size and place are restored when leaving mini mode.
 - A **command palette** (`Ctrl/Cmd+K`) and keyboard shortcut sheet (`?`) expose navigation, preset, output, theme, and EQ actions; band/preamp edits have undo/redo.
 - Below 1100 px width, the sidebar becomes a floating drawer and preset actions (revert, save as copy, export) move into an overflow menu. When the docked sidebar leaves less room for the header, the preset title stacks above the output, bypass and A/B controls so long preset names never collide with them. Minimum window width is 480 px.
 - Switching presets morphs the curve continuously; hovering a preset splits a preview curve from the active curve and folds it back on leave; a halo around each band point grows and shrinks with its band level; bypass flattens the curve. Dotted spectrum columns, sidebar group collapse, active-preset breathing marker, palette fade, toast rise, and menu transitions use the NSH animation system and respect reduced motion.

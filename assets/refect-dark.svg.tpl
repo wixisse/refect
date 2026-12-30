@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="14 17 228 228">
   <title>Refect Dark</title>
   <desc>Refect&#39;s four dotted equalizer columns in persimmon-to-amber on a dark espresso macOS-style squircle tile with a warm rim and soft shadow.</desc>
   <defs>

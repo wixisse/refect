@@ -35,39 +35,6 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('is-on'), 2200);
   }
 
-  /* ── Dotted Refect mark ────────────────────────────────── */
-  /* Refect's mark: four dotted equalizer columns, bottom aligned (3, 5, 4, 6 dots). */
-  const MARK_COLS = [3, 5, 4, 6];
-  function drawMark(canvas, color) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const w = canvas.width, h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    const gapRatio = 0.7;
-    const pad = Math.min(w, h) * 0.055;
-    const cell = Math.min((w - pad * 2) / (4 + gapRatio * 3), (h - pad * 2) / (6 + gapRatio * 5));
-    const gap = cell * gapRatio;
-    const totalW = cell * 4 + gap * 3, totalH = cell * 6 + gap * 5;
-    const x0 = (w - totalW) / 2, y0 = (h - totalH) / 2;
-    ctx.fillStyle = color || getComputedStyle(canvas).color || '#121214';
-    for (let c = 0; c < 4; c++) {
-      for (let r = 0; r < MARK_COLS[c]; r++) {
-        const x = x0 + c * (cell + gap);
-        const y = y0 + (6 - 1 - r) * (cell + gap);
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x, y, cell, cell, cell * 0.29); else ctx.rect(x, y, cell, cell);
-        ctx.fill();
-      }
-    }
-  }
-  function refreshMarks() {
-    const fg = cssVar('--fg') || '#121214';
-    drawMark($('#brand-mark'), fg);
-    drawMark($('#eq-appmark'), fg);
-    drawMark($('#auto-refect-mark'), '#ff9f0a');
-  }
-
   /* ── Theme toggle ──────────────────────────────────────── */
   const themeToggle = $('#theme-toggle');
   function readStoredTheme() {
@@ -87,14 +54,12 @@
     root.dataset.theme = theme;
     if (persist) { try { localStorage.setItem('refect-theme', theme); } catch (_) { /* private mode */ } }
     syncThemeUi(theme);
-    refreshMarks();
     syncDotColors();
   }
   const initialTheme = readStoredTheme() === 'ink' ? 'ink' : 'paper';
   if (initialTheme === 'ink') root.dataset.theme = 'ink';
   syncThemeUi(initialTheme);
   themeToggle?.addEventListener('click', () => setTheme(root.dataset.theme === 'ink' ? 'paper' : 'ink', true));
-  refreshMarks();
 
   /* ── Header, menu, scroll progress ─────────────────────── */
   const header = $('#site-header');

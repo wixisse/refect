@@ -10,6 +10,7 @@
   <meta property="og:description" content="A native 10-band parametric equalizer for Linux, Windows and macOS. 12,594 measured headphone profiles, loudness-matched A/B and 46 named themes.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/refect-icon.svg">
   <link rel="icon" type="image/png" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" href="assets/icon-256.png">
   <link rel="preload" href="assets/fonts/Doto.ttf" as="font" type="font/ttf" crossorigin>
@@ -23,7 +24,8 @@
 
   <header class="site-header" id="site-header">
     <a class="brand" href="#top" aria-label="Refect home">
-      <canvas class="brand-mark" id="brand-mark" width="96" height="144" aria-hidden="true"></canvas>
+      <img class="brand-mark brand-mark-paper" src="assets/refect-icon.svg" alt="" width="38" height="38">
+      <img class="brand-mark brand-mark-ink" src="assets/refect-icon-dark.svg" alt="" width="38" height="38">
       <span class="brand-word">Refect</span>
     </a>
     <nav class="nav-desktop" aria-label="Primary">
@@ -80,7 +82,8 @@
           <div class="eq-lab" id="eq-lab" aria-label="Interactive equalizer demo">
             <header class="eq-lab-head">
               <div class="eq-name">
-                <canvas class="eq-appmark" id="eq-appmark" width="96" height="144" aria-hidden="true"></canvas>
+                <img class="eq-appmark eq-appmark-paper" src="assets/refect-icon.svg" alt="" width="30" height="30">
+                <img class="eq-appmark eq-appmark-ink" src="assets/refect-icon-dark.svg" alt="" width="30" height="30">
                 <span id="eq-preset-name">Late Night</span>
               </div>
               <div class="eq-head-right">
@@ -160,7 +163,7 @@
               </div>
               <div class="route-line"><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <div class="route-node route-core" role="img" aria-label="Refect">
-                <canvas id="auto-refect-mark" width="96" height="144"></canvas>
+                <img src="assets/refect-icon-dark.svg" alt="" width="36" height="36">
               </div>
               <div class="route-line"><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <div class="route-node" id="route-headphones">

@@ -10,6 +10,10 @@ export const shown = signal(true);
 export const mini = signal(false);
 const MINI_WIDTH = 420;
 const MINI_HEIGHT = 240;
+const MINI_MIN_WIDTH = 360;
+const MINI_MIN_HEIGHT = 220;
+const MINI_MAX_WIDTH = 860;
+const MINI_MAX_HEIGHT = 640;
 const FULL_MIN_WIDTH = 480;
 const FULL_MIN_HEIGHT = 560;
 const FULL_WIDTH = 1360;
@@ -17,65 +21,80 @@ const FULL_HEIGHT = 820;
 
 type Placement = { mode?: "normal" | "maximized" | "fullScreen"; bounds: { origin: { x: number; y: number }; size: { width: number; height: number } } };
 let beforeMini: Placement | null = null;
+
+/** Whether a compact window has been resized to its largest size, so it should become the full equalizer. */
+export function miniMaxed(size: { width: number; height: number }) {
+  return size.width >= MINI_MAX_WIDTH || size.height >= MINI_MAX_HEIGHT;
+}
+
+function fittedFull(placement: Placement): Placement {
+  const { origin, size } = placement.bounds;
+  return {
+    ...placement,
+    bounds: {
+      origin,
+      size: {
+        width: Math.max(FULL_MIN_WIDTH, size.width),
+        height: Math.max(FULL_MIN_HEIGHT, size.height),
+      },
+    },
+  };
+}
 /** The window and mode its attributes were last applied to, so a re-render never resets a full window. */
 let applied: { win: WindowRef; mini: boolean } | null = null;
 
 const linux = platform.os === "linux";
 
-function miniAttributes(win: WindowRef) {
-  if (linux) {
-    win.set({
-      minSize: { width: MINI_WIDTH, height: MINI_HEIGHT },
-      maxSize: null,
-      sizeToContent: true,
-      resizable: false,
-      level: "floating",
-      titleBar: { style: "hidden", height: 40, controls: "system" },
-    });
-    return;
-  }
+function miniSizeAttributes(win: WindowRef) {
   win.set({
-    minSize: { width: MINI_WIDTH, height: MINI_HEIGHT },
+    minSize: { width: MINI_MIN_WIDTH, height: MINI_MIN_HEIGHT },
     maxSize: null,
-    sizeToContent: true,
-    resizable: false,
+    sizeToContent: false,
+    resizable: true,
     movable: true,
     minimizable: true,
-    maximizable: false,
+    maximizable: true,
+    closable: true,
+  });
+}
+
+function miniAttributes(win: WindowRef) {
+  win.set({
+    minSize: { width: MINI_MIN_WIDTH, height: MINI_MIN_HEIGHT },
+    maxSize: null,
+    sizeToContent: false,
+    resizable: true,
+    movable: true,
+    minimizable: true,
+    maximizable: true,
     closable: true,
     level: "floating",
     titleBar: { style: "hidden", height: 40, controls: "system" },
   });
 }
 
-function fullAttributes(win: WindowRef) {
-  if (linux) {
-    win.set({
-      minSize: { width: FULL_MIN_WIDTH, height: FULL_MIN_HEIGHT },
-      maxSize: null,
-      sizeToContent: false,
-      resizable: true,
-      level: "normal",
-      titleBar: { style: "default", controls: "system", height: null },
-    });
-  } else {
-    win.set({
-      minSize: { width: FULL_MIN_WIDTH, height: FULL_MIN_HEIGHT },
-      maxSize: null,
-      sizeToContent: false,
-      resizable: true,
-      movable: true,
-      minimizable: true,
-      maximizable: true,
-      closable: true,
-      level: "normal",
-      titleBar: { style: "default", controls: "system", height: null },
-    });
-  }
-  if (beforeMini) {
-    const placement = beforeMini;
+/** Undefined placement restores the full window, null leaves placement as the desktop restored it. */
+function fullAttributes(win: WindowRef, placement?: Placement | null) {
+  win.set({
+    minSize: { width: FULL_MIN_WIDTH, height: FULL_MIN_HEIGHT },
+    maxSize: null,
+    sizeToContent: false,
+    resizable: true,
+    movable: true,
+    minimizable: true,
+    maximizable: true,
+    closable: true,
+    level: "normal",
+    titleBar: { style: "default", controls: "system", height: null },
+  });
+  if (placement === null) {
     beforeMini = null;
-    win.setPlacement(placement);
+    return;
+  }
+  const restore = placement ?? beforeMini;
+  beforeMini = null;
+  if (restore) {
+    win.setPlacement(fittedFull(restore));
   } else {
     win.setBounds({ size: { width: FULL_WIDTH, height: FULL_HEIGHT }, animated: false });
   }
@@ -97,7 +116,7 @@ function hyprMini(win: WindowRef, on: boolean): boolean {
 }
 
 /** Applies the current mini/full state to the open window, whether it was open or just reopened. */
-export function syncMiniWindow() {
+export function syncMiniWindow(preserve?: Placement | null) {
   const win = untracked(() => Window.get("main"));
   const want = untracked(mini);
   if (!win) {
@@ -107,40 +126,46 @@ export function syncMiniWindow() {
   if (applied && applied.win === win && applied.mini === want) return;
   const transition = applied?.win === win || applied?.mini === true;
   if (want) {
-    if (linux && hyprMini(win, true)) {
-      applied = { win, mini: true };
-      return;
-    }
-    if (applied?.win === win || beforeMini === null) {
-      const state = win.state();
-      if (state) beforeMini = state.placement;
-      if (applied?.win === win && state && state.mode !== "normal") win.setMode("normal");
+    const state = win.state();
+    if (!linux && transition && state) beforeMini = state.placement;
+    if (state && state.mode !== "normal") win.setMode("normal");
+    if (linux) {
+      miniSizeAttributes(win);
+      if (hyprMini(win, true)) {
+        applied = { win, mini: true };
+        // Let the host apply the smaller minimum before asking Hyprland for the compact size once more.
+        setTimeout(() => {
+          if (untracked(mini) && Window.get("main") === win) hyprMini(win, true);
+        }, 100);
+        return;
+      }
     }
     miniAttributes(win);
-  } else {
-    if (linux && transition && hyprMini(win, false)) {
-      beforeMini = null;
-      applied = { win, mini: false };
-      return;
+    if (!beforeMini && state) beforeMini = state.placement;
+    win.setBounds({ size: { width: MINI_WIDTH, height: MINI_HEIGHT }, animated: false });
+  } else if (transition) {
+    if (linux) {
+      const restored = hyprMini(win, false);
+      fullAttributes(win, preserve ?? (restored ? null : undefined));
+    } else {
+      fullAttributes(win, preserve ?? undefined);
     }
-    // A normal window that merely opened already has the full attributes from Main; only a
-    // window leaving mini mode (or one that was hidden while mini) needs them applied again.
-    if (transition) fullAttributes(win);
   }
   applied = { win, mini: want };
 }
 
 /** Switches the window between the full equalizer and the compact controls, keeping the full size to return to. */
-export function setMini(on: boolean) {
+export function setMini(on: boolean, options?: { keepPlacement?: boolean }) {
   if (on === untracked(mini)) return;
   const win = untracked(() => Window.get("main"));
+  const preserve = !on && options?.keepPlacement ? win?.state()?.placement ?? null : null;
   mini.set(on);
   if (!win && on) {
     // Choosing mini mode from the tray opens the compact window once it mounts.
     openWindow();
     return;
   }
-  syncMiniWindow();
+  syncMiniWindow(preserve);
 }
 type Page = "equalizer" | "library" | "settings" | "checkup";
 export const page = signal<Page>("equalizer");

@@ -69,10 +69,10 @@ export function MiniScreen() {
   });
   const now = () => status();
   return (
-    <View class="w-[420px] h-[240px] px-4 pb-4 gap-2">
+    <View class="flex-1 w-full h-full min-w-0 min-h-0 px-4 pb-4 gap-2">
       {now() ? (
         <>
-          <TitleBar class="h-12">
+          <TitleBar class="h-12 shrink-0">
             <View class="flex-1 min-w-0 h-full flex-row items-center gap-2 px-4">
               <DotIconButton small glyph="arrowLeft" label={copy.previousPreset} onPress={() => stepPreset(-1)} />
               <DotIconButton small glyph="arrowRight" label={copy.nextPreset} onPress={() => stepPreset(1)} />
@@ -80,18 +80,18 @@ export function MiniScreen() {
               <DotButton label={copy.fullMode} variant="quiet" size="small" onPress={() => setMini(false)} />
             </View>
           </TitleBar>
-          <View class="h-12 flex-row items-center gap-3">
+          <View class="h-12 shrink-0 flex-row items-center gap-3">
             <BypassToggle name="Refect" checked={!now()!.bypass} onChange={(e) => setBypass(!e.active)} />
             <MiniAb />
             <Text class="flex-1 min-w-0 text-right font-mono text-[10px] text-muted-foreground truncate">{now()!.output_label || copy.outputsEmpty}</Text>
           </View>
-          <View class="h-8 flex-row items-center gap-2">
+          <View class="h-8 shrink-0 flex-row items-center gap-2">
             <Text class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{copy.preamp}</Text>
             <DotIconButton small glyph="minus" label={copy.preampDown} onPress={() => stepPreamp(-0.5)} />
             <Text class="w-16 text-center text-sm font-semibold text-foreground tabular-nums">{signed(now()!.preset.preamp)} dB</Text>
             <DotIconButton small glyph="plus" label={copy.preampUp} onPress={() => stepPreamp(0.5)} />
           </View>
-          <View class="flex-1 justify-center">
+          <View class="flex-1 min-h-0 justify-center">
             <LevelMeter />
           </View>
         </>

@@ -855,17 +855,17 @@
 
   /* ── Screenshot gallery ────────────────────────────────── */
   const shots = [
-    { src: 'assets/shots/spatial-dark.png', title: 'Spatial audio', desc: 'Spatial audio sits at the bottom of the main equalizer page: Room with an 8-line diffused tail in Studio, Small room, Big hall or Cathedral, plus Amount and Bass mono.' },
-    { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: 'The enlarged 10-band curve and controls stay up front while Room, Studio and the rest of spatial audio sit in the Orng light palette.' },
+    { src: 'assets/shots/spatial-dark.png', title: 'Spatial audio', desc: 'Spatial audio sits at the bottom of the main equalizer page: seven modes including Concert, with 3D Elevation and Depth, Room Diffusion, space sizes, Amount up to 200% and Bass mono.' },
+    { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: '3D spatial audio with its Elevation and Depth controls in the Orng light palette, alongside the seven-mode selector and the rest of the equalizer.' },
     { src: 'assets/shots/new-preset.png', title: 'New preset, full editor', desc: 'Naming a new preset opens the curve, faders, filter knobs and spatial row straight away. Start flat, copy the current preset, or import a file.' },
     { src: 'assets/shots/orng-light.png', title: 'Orng, light', desc: 'The full equalizer in the Orng light palette: paper surfaces, sharp corners, Doto headings, the 10-band curve, faders and knobs.' },
     { src: 'assets/shots/orng-dark.png', title: 'Orng, dark', desc: 'The same editor in ink and amber. Every surface, line and control follows the active palette.' },
     { src: 'assets/shots/osaka-jade.png', title: 'Osaka Jade', desc: 'One of 46 named themes, each with light and dark variants and its own accent. Here the jade palette takes over the whole window.' },
     { src: 'assets/shots/auto-switch.png', title: 'Auto-switch headphones', desc: 'Sennheiser HD 650 takes over the output the moment it connects. Unplug it and Refect returns to the speaker or interface you were using before.' },
     { src: 'assets/shots/ab-dark.png', title: 'Loudness-matched A/B', desc: 'A/B mode splits the preset toggle in the top bar so you can flip between A and B instantly. B is trimmed to match the loudness of A, so you hear tone, not volume.' },
-    { src: 'assets/shots/library.png', title: 'OPRA library', desc: 'Search 12,594 measured profiles across 6,230 products, install in a click, and keep bundled AutoEQ and Listening packs close at hand.' },
+    { src: 'assets/shots/library.png', title: 'OPRA library', desc: 'Search 12,594 measured profiles across 6,230 products, see suggestions for the connected output, install in a click, and keep bundled AutoEQ and Listening packs close at hand.' },
     { src: 'assets/shots/settings-light.png', title: 'Appearance settings', desc: 'Pick a color scheme, accent, font, text size and any of 46 named themes from a searchable gallery with live preview strips.' },
-    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'A 420 × 240 floating window with the active preset, bypass, A/B, preamp and level meter. Captured at 2× so the controls stay crisp.', mini: true, width: 840, height: 480 }
+    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'The resizable compact window from 420 × 240 with the active preset, bypass, A/B, preamp and level meter. Captured at 2× so the controls stay crisp.', mini: true, width: 840, height: 480 }
   ];
   const shotImage = $('#shot-image'), shotTitle = $('#shot-title'), shotDesc = $('#shot-desc'), shotIndex = $('#shot-index'), shotTotal = $('#shot-total');
   const shotThumbs = $('#shot-thumbs'), shotMain = $('#shot-main'), lightbox = $('#lightbox'), lightboxImage = $('#lightbox-image'), lightboxClose = $('#lightbox-close');

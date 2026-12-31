@@ -940,7 +940,7 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.5</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.6</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
       note: '<span>Linux x86_64 / arm64 · tar.gz + AppImage</span><span>SHA-256 verified · no sudo</span>'
@@ -951,7 +951,7 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.5</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.6</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
       note: '<span>macOS 14.4+ · Intel / Apple Silicon · tar.gz + DMG</span><span>SHA-256 verified · no sudo</span>'
@@ -962,7 +962,7 @@
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.4.5\'',
+        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.4.6\'',
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>'
       ].join('\n'),
       raw: 'irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex',

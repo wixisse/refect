@@ -1,6 +1,6 @@
 # Refect icons
 
-Icons for Refect and its system tray indicator. The beta app icons use the Cream & Persimmon palette — a macOS-style squircle with a soft shadow and persimmon-to-amber dotted equalizer columns. The light icon has a warm cream tile; the dark icon has an espresso tile with a warm rim. The tray mark stays a transparent four-column glyph.
+Icons for Refect and its system tray indicator. The app icon is a persimmon-vermilion ink seal with a subtle red-orange wash, fine cream rim and stamped hairline border, and four dotted equalizer columns in warm cream. One orange ink design is used for both light and dark app icons. The tray mark stays a transparent four-column glyph.
 
 ## Files
 

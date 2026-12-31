@@ -71,10 +71,11 @@ export function MiniScreen() {
   const now = () => status();
   const os = chromeOS();
   const middle = os === "macos" ? "pl-1 pr-4" : os === "windows" ? "pl-4 pr-2" : "px-4";
+  const bar = os === null ? "h-12" : "h-11";
   return (
     <View class="flex-1 w-full h-full min-w-0 min-h-0 pb-4 gap-2">
       {(now() || customChrome) && (
-        <TitleBar class="h-11 w-full shrink-0">
+        <TitleBar class={`${bar} w-full shrink-0`}>
           {os === "macos" && <WindowBarControls />}
           <View class={`flex-1 min-w-0 h-full flex-row items-center gap-2 ${middle}`}>
             {now() && (

@@ -73,8 +73,9 @@ pub(super) struct Route {
     /// The adjusted processes, and what was captured of each.
     adjusted: Vec<(u32, Option<AudioObjectID>)>,
     rate: f64,
-    /// The last system-default level and mute mirrored to the playback output.
-    controls: Option<(f32, bool)>,
+    /// The last system-default level and mute mirrored to the playback output; either may be
+    /// missing on a device without that control.
+    controls: Option<(Option<f32>, Option<bool>)>,
 }
 
 fn number(value: u32) -> Retained<NSNumber> {
@@ -198,20 +199,30 @@ impl Route {
     /// Mirrors the system default output's level and mute to the hardware device Refect plays
     /// into. When Refect uses a different output than the system default, the volume keys and
     /// mute key still control Refect's sound; when it uses the default itself, the hardware
-    /// already handles them directly.
+    /// already handles them directly. Volume and mute are followed independently because some
+    /// USB and Bluetooth outputs expose one but not the other.
     pub(super) fn follow_system_controls(&mut self) {
         let Ok(Some(default)) = system::default_output_device() else { return };
-        let Some(level) = system::output_volume(default) else { return };
-        let Some(muted) = system::output_mute(default) else { return };
+        let level = system::output_volume(default);
+        let muted = system::output_mute(default);
+        if level.is_none() && muted.is_none() {
+            return;
+        }
+        let controls = (level, muted);
         if default == self.output {
-            self.controls = Some((level, muted));
+            self.controls = Some(controls);
             return;
         }
-        if self.controls == Some((level, muted)) {
+        if self.controls == Some(controls) {
             return;
         }
-        let _ = system::set_output_volume(self.output, level).and_then(|()| system::set_output_mute(self.output, muted));
-        self.controls = Some((level, muted));
+        if let Some(level) = level {
+            let _ = system::set_output_volume(self.output, level);
+        }
+        if let Some(muted) = muted {
+            let _ = system::set_output_mute(self.output, muted);
+        }
+        self.controls = Some(controls);
     }
 
     /// False once the output is gone or its rate changed.

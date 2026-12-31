@@ -205,29 +205,50 @@ fn read_outputs() -> Result<Vec<OutputDevice>, HalError> {
     let mut outputs = Vec::new();
     for device in hal::list(SYSTEM, kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal)? {
         let output = || -> Result<Option<OutputDevice>, HalError> {
-            let name = hal::string(device, kAudioDevicePropertyDeviceUID)?;
-            let alive = hal::get::<u32>(device, kAudioDevicePropertyDeviceIsAlive)? != 0;
-            if !alive || name.starts_with(OWN_DEVICE) || hal::list(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)?.is_empty() {
+            let Some(name) = present(hal::string(device, kAudioDevicePropertyDeviceUID))? else { return Ok(None) };
+            let Some(alive) = present(hal::get::<u32>(device, kAudioDevicePropertyDeviceIsAlive))? else { return Ok(None) };
+            if name.is_empty() || alive == 0 || name.starts_with(OWN_DEVICE) {
                 return Ok(None);
             }
-            let label = hal::string(device, kAudioObjectPropertyName)?;
-            let running = hal::get::<u32>(device, kAudioDevicePropertyDeviceIsRunningSomewhere)? != 0;
+            let Some(streams) = present(hal::list(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput))? else { return Ok(None) };
+            if streams.is_empty() {
+                return Ok(None);
+            }
+            // One unusual device (a half-removed Bluetooth endpoint, a third-party aggregate)
+            // must not make every output disappear from the list.
+            let label = present(hal::string(device, kAudioObjectPropertyName))?.unwrap_or_else(|| name.clone());
+            let running = present(hal::get::<u32>(device, kAudioDevicePropertyDeviceIsRunningSomewhere))?.is_some_and(|value| value != 0);
             Ok(Some(OutputDevice { name, label, detail: String::new(), running, form_factor: String::new(), icon: String::new() }))
         };
-        outputs.extend(present(output())?.flatten());
+        match output() {
+            Ok(Some(output)) => outputs.push(output),
+            Ok(None) => {}
+            Err(e) => eprintln!("refect: an output device was not listed: {e}"),
+        }
     }
     Ok(outputs)
 }
 
 /// The outputs alone, so that no app can hold up the choice of one.
 pub(super) fn outputs() -> Result<Snapshot, String> {
-    let default: AudioObjectID = hal::get(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice)?;
-    let default_sink = if default == kAudioObjectUnknown { String::new() } else { hal::string(default, kAudioDevicePropertyDeviceUID)? };
+    let default_sink = match hal::get::<AudioObjectID>(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice) {
+        Ok(default) if default != kAudioObjectUnknown => hal::string(default, kAudioDevicePropertyDeviceUID).unwrap_or_default(),
+        _ => String::new(),
+    };
     Ok(Snapshot { outputs: read_outputs()?, apps: Vec::new(), playback_sink: None, default_sink, route_error: None })
 }
 
 fn read_snapshot() -> Result<Snapshot, String> {
-    let (outputs, mut processes) = (outputs()?, playing()?);
+    let outputs = outputs()?;
+    // The output list and controls are still useful even when process objects cannot be read
+    // (for example before audio permission is granted).
+    let mut processes = match playing() {
+        Ok(processes) => processes,
+        Err(e) => {
+            eprintln!("refect: playing apps could not be listed: {e}");
+            Vec::new()
+        }
+    };
     let mut mix = mix();
     mix.prune();
     processes.extend(mix.adjusted.iter().map(|a| a.process));
@@ -255,13 +276,14 @@ pub(super) fn default_output_device() -> Result<Option<AudioObjectID>, HalError>
     Ok((device != kAudioObjectUnknown).then_some(device))
 }
 
-/// The channel elements that carry a device's volume or mute property: the main element when
-/// the device has one, otherwise stereo channels 1 and 2.
+/// The channel elements that carry a device's volume or mute property, in preference order:
+/// the main element, then stereo channels 1 and 2. Some USB and Bluetooth devices advertise
+/// the main property but only read or write the channel elements, so all are checked.
 fn control_elements(device: AudioObjectID, selector: AudioObjectPropertySelector) -> Vec<u32> {
-    if hal::has(device, selector, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain) {
-        return vec![kAudioObjectPropertyElementMain];
-    }
-    [1u32, 2].into_iter().filter(|&element| hal::has(device, selector, kAudioObjectPropertyScopeOutput, element)).collect()
+    [kAudioObjectPropertyElementMain, 1, 2]
+        .into_iter()
+        .filter(|&element| hal::has(device, selector, kAudioObjectPropertyScopeOutput, element))
+        .collect()
 }
 
 /// The output device's current volume, 0..1, from its main element or stereo channels.
@@ -270,8 +292,15 @@ pub(super) fn output_volume(device: AudioObjectID) -> Option<f32> {
     if elements.is_empty() {
         return None;
     }
+    if elements.contains(&kAudioObjectPropertyElementMain) {
+        if let Ok(level) = hal::get_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain) {
+            if level.is_finite() {
+                return Some(level.clamp(0.0, 1.0));
+            }
+        }
+    }
     let (mut sum, mut count) = (0.0f32, 0usize);
-    for element in elements {
+    for element in elements.into_iter().filter(|&element| element != kAudioObjectPropertyElementMain) {
         if let Ok(level) = hal::get_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, element) {
             if level.is_finite() {
                 sum += level.clamp(0.0, 1.0);
@@ -293,14 +322,48 @@ pub(super) fn output_mute(device: AudioObjectID) -> Option<bool> {
 
 pub(super) fn set_output_volume(device: AudioObjectID, level: f32) -> Result<(), HalError> {
     let level = if level.is_finite() { level.clamp(0.0, 1.0) } else { return Ok(()) };
-    for element in control_elements(device, kAudioDevicePropertyVolumeScalar) {
+    let elements = control_elements(device, kAudioDevicePropertyVolumeScalar);
+    if elements.is_empty() {
+        return Ok(());
+    }
+    let main = elements.contains(&kAudioObjectPropertyElementMain);
+    let first = if main {
+        match hal::set_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain, level) {
+            Ok(()) => return Ok(()),
+            Err(e) => Some(e),
+        }
+    } else {
+        None
+    };
+    let mut channels = elements.into_iter().filter(|&element| element != kAudioObjectPropertyElementMain).peekable();
+    if channels.peek().is_none() {
+        return first.map_or(Ok(()), Err);
+    }
+    for element in channels {
         hal::set_at::<f32>(device, kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, element, level)?;
     }
     Ok(())
 }
 
 pub(super) fn set_output_mute(device: AudioObjectID, muted: bool) -> Result<(), HalError> {
-    for element in control_elements(device, kAudioDevicePropertyMute) {
+    let elements = control_elements(device, kAudioDevicePropertyMute);
+    if elements.is_empty() {
+        return Ok(());
+    }
+    let main = elements.contains(&kAudioObjectPropertyElementMain);
+    let first = if main {
+        match hal::set_at::<u32>(device, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain, u32::from(muted)) {
+            Ok(()) => return Ok(()),
+            Err(e) => Some(e),
+        }
+    } else {
+        None
+    };
+    let mut channels = elements.into_iter().filter(|&element| element != kAudioObjectPropertyElementMain).peekable();
+    if channels.peek().is_none() {
+        return first.map_or(Ok(()), Err);
+    }
+    for element in channels {
         hal::set_at::<u32>(device, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, element, u32::from(muted))?;
     }
     Ok(())

@@ -4,10 +4,11 @@ mod silenced;
 mod stream;
 pub mod system;
 
-use crate::devices::{NO_OUTPUT, next_output, settle};
+use crate::devices::{DeviceRole, NO_OUTPUT, device_role, next_output, settle};
 use crate::engine::{Processor, Running, Shared, failed};
 use refect_dsp::SAMPLE_RATE;
-use std::sync::atomic::Ordering::Release;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::{Relaxed, Release};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -118,9 +119,82 @@ struct Route {
     playback: Playback,
 }
 
-/// Captures the default output and plays into `device`, or another output when that one cannot be used.
-fn connect(device: &Mutex<String>) -> Result<Route, String> {
-    silenced::recover().map_err(|e| failed("capture", e))?;
+/// Rank of a capture candidate when Refect has to swap endpoints.
+fn capture_rank(role: DeviceRole) -> u8 {
+    match role {
+        DeviceRole::Internal => 0,
+        DeviceRole::External => 1,
+        DeviceRole::Unknown => 2,
+        DeviceRole::Display => 3,
+        DeviceRole::Personal => 4,
+    }
+}
+
+/// Windows mutes the system default output to capture it and plays into another output. If the
+/// default is a headset, USB DAC, Bluetooth speaker or display, it belongs on the playback side:
+/// make a built-in or other non-personal output the default and capture that instead, so the
+/// headset stays visible as Refect's output. A default that cannot mute in hardware is moved to
+/// playback as well when another output can capture.
+fn arrange_default(device: &Mutex<String>, restore: &mut Option<String>) {
+    let Ok(default) = system::default_output() else { return };
+    if default.is_empty() {
+        return;
+    }
+    let Ok(endpoints) = system::endpoints() else { return };
+    if endpoints.len() < 2 {
+        return;
+    }
+    let Some(current) = endpoints.iter().find(|endpoint| endpoint.id == default) else { return };
+    let current_role = device_role(&current.output);
+    let has_internal = endpoints.iter().any(|endpoint| {
+        endpoint.id != default && endpoint.can_capture && device_role(&endpoint.output) == DeviceRole::Internal
+    });
+    let should_swap = match current_role {
+        DeviceRole::Personal => true,
+        DeviceRole::Internal => false,
+        DeviceRole::External | DeviceRole::Display | DeviceRole::Unknown => has_internal,
+    } || !current.can_capture;
+    if !should_swap {
+        return;
+    }
+    let mut candidates: Vec<&system::Endpoint> = endpoints
+        .iter()
+        .filter(|endpoint| endpoint.id != default && endpoint.can_capture && device_role(&endpoint.output) != DeviceRole::Personal)
+        .collect();
+    candidates.sort_by_key(|endpoint| capture_rank(device_role(&endpoint.output)));
+    let Some(capture) = candidates.first() else { return };
+    match system::set_default_output(&capture.id) {
+        Ok(()) => {
+            if restore.is_none() {
+                *restore = Some(default.clone());
+                if let Err(e) = system::remember_original_default(&default) {
+                    eprintln!("refect: could not remember the original Windows output: {e}");
+                }
+            }
+            // Carry the user's level and mute from the old default to its replacement, so the
+            // swap itself does not make the sound jump.
+            system::copy_controls(&default, &capture.id);
+            let mut preferred = device.lock().unwrap_or_else(|e| e.into_inner());
+            if preferred.is_empty() || *preferred == capture.id || *preferred == default {
+                *preferred = default.clone();
+            }
+            eprintln!("refect: using {} to capture and {} to play", capture.output.label, current.output.label);
+        }
+        Err(e) => {
+            static WARNED: AtomicBool = AtomicBool::new(false);
+            if !WARNED.swap(true, Relaxed) {
+                eprintln!("refect: could not change the Windows default output automatically: {e}");
+            }
+        }
+    }
+}
+
+/// Captures the default output and plays into the preferred output, or another output when it cannot be used.
+fn connect(device: &Mutex<String>, restore: &mut Option<String>) -> Result<Route, String> {
+    if let Err(e) = silenced::recover() {
+        eprintln!("refect: {e}");
+    }
+    arrange_default(device, restore);
     let snapshot = system::snapshot()?;
     if snapshot.default_sink.is_empty() {
         return Err(NO_OUTPUT.into());
@@ -129,7 +203,7 @@ fn connect(device: &Mutex<String>) -> Result<Route, String> {
     let output = next_output(&snapshot, &current, false).ok_or("Connect a second audio output device to use Refect.")?;
     let mut playback = open_playback(output)?;
     let source = Source::open(&snapshot.default_sink)?;
-    playback.follow(source.controls()).map_err(|e| failed("playback", e))?;
+    playback.follow(source.controls());
     eprintln!("refect: capturing {}, playing into {output}", snapshot.default_sink);
     *device.lock().unwrap_or_else(|e| e.into_inner()) = output.to_string();
     Ok(Route { source, playback })
@@ -141,7 +215,7 @@ fn open_chosen(output: &str, source: &Source) -> Result<Playback, String> {
         return Err(format!("Cannot use system default {output} as the Refect output."));
     }
     let mut playback = open_playback(output)?;
-    playback.follow(source.controls()).map_err(|e| failed("playback", e))?;
+    playback.follow(source.controls());
     Ok(playback)
 }
 
@@ -150,15 +224,31 @@ fn open_playback(output: &str) -> Result<Playback, String> {
     // An open output is connected, so its mute can be seen and undone.
     let mut playback = Playback::open(output).map_err(|e| failed("playback", e))?;
     silenced::release(output).map_err(|e| failed("playback", e))?;
-    playback.remember().map_err(|e| failed("playback", e))?;
+    playback.remember();
     Ok(playback)
 }
 
 fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>) -> Result<(), String> {
+    let mut restore = system::saved_original_default();
+    let result = run_route(shared, device, switches, &mut restore);
+    if let Some(original) = restore {
+        if system::is_active_output(&original) {
+            match system::set_default_output(&original) {
+                Ok(()) => system::forget_original_default(),
+                Err(e) => eprintln!("refect: the original Windows default output was not restored: {e}"),
+            }
+        } else {
+            system::forget_original_default();
+        }
+    }
+    result
+}
+
+fn run_route(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>, restore: &mut Option<String>) -> Result<(), String> {
     let _com = system::Com::enter().map_err(|e| failed("thread", e))?;
     let _priority = Priority::raise().map_err(|e| failed("priority", e))?;
     let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
-    let mut route = connect(device)?;
+    let mut route = connect(device, restore)?;
     let mut checked = Instant::now();
     let mut controls_at = Instant::now();
     let mut controls_warned = false;
@@ -169,7 +259,7 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
                 // The choice is checked against the default output of this moment.
                 let synced = match system::default_output() {
                     Ok(id) if id == route.source.id => Ok(route),
-                    Ok(_) => reconnect(route, device, &mut processor, shared),
+                    Ok(_) => reconnect(route, device, &mut processor, shared, restore),
                     Err(e) => Err(failed("stream", e)),
                 };
                 route = match synced {
@@ -192,7 +282,10 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
         if controls_at.elapsed() >= CONTROLS {
             controls_at = Instant::now();
             let synced = match route.source.sync_controls() {
-                Ok(()) => route.playback.follow(route.source.controls()),
+                Ok(()) => {
+                    route.playback.follow(route.source.controls());
+                    Ok(())
+                }
                 Err(e) => Err(e),
             };
             match synced {
@@ -214,18 +307,24 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
         });
         match current {
             Ok(true) => {}
-            Ok(false) => route = reconnect(route, device, &mut processor, shared)?,
-            Err(e) if e.code() == AUDCLNT_E_DEVICE_INVALIDATED => route = reconnect(route, device, &mut processor, shared)?,
+            Ok(false) => route = reconnect(route, device, &mut processor, shared, restore)?,
+            Err(e) if e.code() == AUDCLNT_E_DEVICE_INVALIDATED => route = reconnect(route, device, &mut processor, shared, restore)?,
             Err(e) => return Err(failed("stream", e)),
         }
     }
 }
 
 /// Restores the old source before the new one reads its mute; a changed device may need a moment.
-fn reconnect(old: Route, device: &Mutex<String>, processor: &mut Processor, shared: &Arc<Shared>) -> Result<Route, String> {
+fn reconnect(
+    old: Route,
+    device: &Mutex<String>,
+    processor: &mut Processor,
+    shared: &Arc<Shared>,
+    restore: &mut Option<String>,
+) -> Result<Route, String> {
     drop(old);
     // Nothing of the old source may play from the new route.
     shared.trim(0);
     *processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
-    settle(40, || connect(device))
+    settle(40, || connect(device, restore))
 }

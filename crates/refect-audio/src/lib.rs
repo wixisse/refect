@@ -9,7 +9,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-pub use devices::{AppStream, OutputDevice, Snapshot, next_output};
+pub use devices::{AppStream, DeviceRole, OutputDevice, Snapshot, device_role, next_output};
 pub use engine::{CHANNELS, Levels, SPECTRUM_BARS, Shared, Status};
 #[cfg(target_os = "linux")]
 pub use linux::{Handle, SINK_NAME, system};

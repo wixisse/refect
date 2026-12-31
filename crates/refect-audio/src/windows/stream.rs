@@ -67,7 +67,7 @@ impl Source {
     pub(super) fn open(id: &str) -> Result<Source, String> {
         // Its mute may be one that Refect left while the output was not connected.
         let left_muted = silenced::lists(id).map_err(|e| failed("capture", e))?;
-        let source = || -> WinResult<Option<(Source, bool)>> {
+        let source = || -> WinResult<Option<Source>> {
             unsafe {
                 let volume: IAudioEndpointVolume = system::device(id)?.Activate(CLSCTX_ALL, None)?;
                 // Only a mute in hardware leaves the captured audio intact.
@@ -77,21 +77,19 @@ impl Source {
                 let client = open(id, AUDCLNT_STREAMFLAGS_LOOPBACK)?;
                 let capture = client.GetService()?;
                 client.Start()?;
-                let was_muted = volume.GetMute()?.as_bool() && !left_muted;
+                let user_muted = volume.GetMute()?.as_bool() && !left_muted;
                 let last_volume = volume.GetMasterVolumeLevelScalar()?.clamp(0.0, 1.0);
-                let user_muted = was_muted;
                 let buffer = || Vec::with_capacity(BLOCK);
-                let source = Source { id: id.to_string(), client, capture, volume, last_volume, user_muted, l: buffer(), r: buffer() };
-                Ok(Some((source, was_muted)))
+                Ok(Some(Source { id: id.to_string(), client, capture, volume, last_volume, user_muted, l: buffer(), r: buffer() }))
             }
         };
-        let Some((source, was_muted)) = source().map_err(|e| failed("capture", e))? else {
+        let Some(source) = source().map_err(|e| failed("capture", e))? else {
             let output = system::label(id).map_err(|e| failed("capture", e))?;
             return Err(format!("Refect cannot use {output} because it does not support muting."));
         };
-        if !was_muted {
-            silenced::add(id).map_err(|e| failed("capture", e))?;
-        }
+        // Record it even when it was already muted: Refect is holding it muted now, so a crash
+        // must not leave the output looking like the user muted it on the next launch.
+        silenced::add(id).map_err(|e| failed("capture", e))?;
         let hold_muted = || -> WinResult<()> {
             unsafe {
                 if !source.volume.GetMute()?.as_bool() {
@@ -114,9 +112,9 @@ impl Source {
     }
 
     /// Follows the user's system volume keys while Refect holds the default output muted for
-    /// capture. A pure unmute (unchanged level) is a mute-key press and toggles the logical
-    /// mute. A volume key that unmutes the held output also changes the level, so it must not
-    /// toggle the logical mute.
+    /// capture. Any unmute of the held output releases a logical mute, whether it came from the
+    /// mute key, a volume key or Windows' own volume control. An unmute while already playing
+    /// is simply re-muted: clicking unmute in Windows must not silence Refect's playback.
     pub(super) fn sync_controls(&mut self) -> WinResult<()> {
         unsafe {
             let level = self.volume.GetMasterVolumeLevelScalar()?;
@@ -189,7 +187,7 @@ pub(super) struct Playback {
     /// Frames to keep in the output's buffer.
     depth: usize,
     queue: Queue,
-    endpoint: IAudioEndpointVolume,
+    endpoint: Option<IAudioEndpointVolume>,
     /// The output's own level and mute, restored when Refect leaves it.
     saved: Option<(f32, bool)>,
     followed: Option<(f32, bool)>,
@@ -207,7 +205,9 @@ impl Playback {
             let two_periods = 2 * (period as usize * SAMPLE_RATE as usize).div_ceil(10_000_000);
             let depth = DEPTH.max(two_periods).min(client.GetBufferSize()? as usize);
             let (render, clock) = (client.GetService()?, client.GetService()?);
-            let endpoint: IAudioEndpointVolume = system::device(id)?.Activate(CLSCTX_ALL, None)?;
+            // Some outputs (notably virtual or bit-perfect endpoints) play fine without exposing
+            // Windows' endpoint volume. Playback must not fail just because following its level does.
+            let endpoint: Option<IAudioEndpointVolume> = system::device(id).and_then(|device| device.Activate(CLSCTX_ALL, None)).ok();
             let playback = Playback { client, render, clock, ready, depth, queue: Queue::default(), endpoint, saved: None, followed: None };
             playback.client.Start()?;
             Ok(playback)
@@ -215,30 +215,32 @@ impl Playback {
     }
 
     /// Remembers the output's own level and mute so they come back when Refect leaves it.
-    pub(super) fn remember(&mut self) -> WinResult<()> {
+    pub(super) fn remember(&mut self) {
+        let Some(endpoint) = &self.endpoint else { return };
         unsafe {
-            let level = self.endpoint.GetMasterVolumeLevelScalar()?.clamp(0.0, 1.0);
-            let muted = self.endpoint.GetMute()?.as_bool();
-            self.saved = Some((level, muted));
-            Ok(())
+            let level = endpoint.GetMasterVolumeLevelScalar().ok().map(|level| level.clamp(0.0, 1.0));
+            let muted = endpoint.GetMute().ok().map(|muted| muted.as_bool());
+            if let (Some(level), Some(muted)) = (level, muted) {
+                self.saved = Some((level, muted));
+            }
         }
     }
 
     /// Applies the system default output's level and logical mute to the playback output.
-    pub(super) fn follow(&mut self, (level, muted): (f32, bool)) -> WinResult<()> {
+    pub(super) fn follow(&mut self, (level, muted): (f32, bool)) {
+        let Some(endpoint) = &self.endpoint else { return };
         if self.saved.is_none() {
-            return Ok(());
+            return;
         }
         let level = level.clamp(0.0, 1.0);
         let changed = self.followed.map_or(true, |(before, was)| (before - level).abs() > 1e-4 || was != muted);
         if changed {
             unsafe {
-                self.endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null())?;
-                self.endpoint.SetMute(muted, std::ptr::null())?;
+                let _ = endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null());
+                let _ = endpoint.SetMute(muted, std::ptr::null());
             }
             self.followed = Some((level, muted));
         }
-        Ok(())
     }
 
     /// Whether captured audio plays now, rather than waiting for the queue to fill.
@@ -290,9 +292,9 @@ impl Drop for Playback {
         if let Err(e) = unsafe { self.client.Stop() } {
             eprintln!("refect: playback did not stop: {e}");
         }
-        if let Some((level, muted)) = self.saved {
+        if let (Some(endpoint), Some((level, muted))) = (&self.endpoint, self.saved) {
             let restored = unsafe {
-                self.endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null()).and_then(|()| self.endpoint.SetMute(muted, std::ptr::null()))
+                endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null()).and_then(|()| endpoint.SetMute(muted, std::ptr::null()))
             };
             if let Err(e) = restored {
                 eprintln!("refect: the playback output's volume was not restored: {e}");
@@ -303,16 +305,15 @@ impl Drop for Playback {
 
 /// Folds one observation of the default output's volume and held mute into the user's logical
 /// level and mute. Returns `(level, user_muted, remute)`; `remute` says the capture output has
-/// to be held muted again. A level change and an unmute in the same observation is a volume
-/// key side effect, while an unmute with the same level is a mute-key press.
+/// to be held muted again. The held mute is Refect's, not the user's: an unmute can only release
+/// a logical mute, never create one, because Windows shows that held mute and users click it to
+/// try to unmute. A volume key that also changes the level behaves the same way.
 fn observed_controls(last_level: f32, level: f32, source_unmuted: bool, user_muted: bool) -> (f32, bool, bool) {
     let level = if level.is_finite() { level.clamp(0.0, 1.0) } else { last_level };
-    let level_changed = (level - last_level).abs() > 1e-4;
     if !source_unmuted {
         return (level, user_muted, false);
     }
-    let muted = if level_changed { user_muted } else { !user_muted };
-    (level, muted, true)
+    (level, false, true)
 }
 
 /// Decides when captured audio starts to play, and how fast.
@@ -430,18 +431,20 @@ mod tests {
     }
 
     #[test]
-    fn volume_keys_do_not_toggle_the_logical_mute() {
-        // A volume key can unmute the held output on Windows while changing the level: keep
-        // playback unmuted and just follow the new level.
+    fn unmuting_windows_never_mutes_playback() {
+        // Clicking unmute in Windows while Refect already plays must only re-hold the capture
+        // mute; it must not toggle Refect into a muted state the user cannot find.
+        assert_eq!(observed_controls(0.50, 0.50, true, false), (0.50, false, true));
         assert_eq!(observed_controls(0.50, 0.52, true, false), (0.52, false, true));
-        assert_eq!(observed_controls(0.50, 0.48, true, true), (0.48, true, true));
-        // A pure unmute is the mute key and toggles the logical mute.
-        assert_eq!(observed_controls(0.50, 0.50, true, false), (0.50, true, true));
+        // A logical mute (for example inherited from an output muted before startup) is released
+        // by an unmute or volume key, just as Windows unmutes on a volume change.
         assert_eq!(observed_controls(0.50, 0.50, true, true), (0.50, false, true));
+        assert_eq!(observed_controls(0.50, 0.48, true, true), (0.48, false, true));
         // The output staying held muted only updates the remembered level.
         assert_eq!(observed_controls(0.50, 0.45, false, false), (0.45, false, false));
         assert_eq!(observed_controls(0.50, 0.55, false, true), (0.55, true, false));
         // A broken reading does not move anything.
         assert_eq!(observed_controls(0.50, f32::NAN, false, false), (0.50, false, false));
+        assert_eq!(observed_controls(0.50, f32::NAN, false, true), (0.50, true, false));
     }
 }

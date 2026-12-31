@@ -68,6 +68,62 @@ pub(crate) fn settle<T>(tries: u32, mut change: impl FnMut() -> Result<T, String
     result
 }
 
+/// What kind of listening a device is mainly for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceRole {
+    /// Headphones, headsets, earbuds and Bluetooth headsets.
+    Personal,
+    /// USB audio interfaces, DACs and Bluetooth speakers or headphones with no clearer hint.
+    External,
+    /// Built-in or clearly speaker-only outputs.
+    Internal,
+    /// HDMI, DisplayPort and other video outputs.
+    Display,
+    Unknown,
+}
+
+/// Lower-case text from every hint an output gives, for matching without caring about case.
+fn device_text(output: &OutputDevice) -> String {
+    format!("{} {} {} {} {}", output.name, output.label, output.detail, output.form_factor, output.icon).to_ascii_lowercase()
+}
+
+/// Classifies an output from the system hints first, then its names. A dock's video port and a
+/// speaker re-enumerating on resume must not look like a fresh pair of headphones.
+pub fn device_role(output: &OutputDevice) -> DeviceRole {
+    let text = device_text(output);
+    let form = output.form_factor.trim().to_ascii_lowercase();
+    let icon = output.icon.trim().to_ascii_lowercase();
+    let has = |keys: &[&str]| keys.iter().any(|key| text.contains(key));
+    if icon.contains("video-display") || form == "display" || form == "monitor" || has(&["hdmi", "displayport"]) {
+        return DeviceRole::Display;
+    }
+    if form == "headset"
+        || form == "headphones"
+        || form == "hands-free"
+        || form == "handset"
+        || icon.contains("headset")
+        || icon.contains("headphone")
+        || icon.contains("hands-free")
+        || has(&["headphone", "headset", "earbud", "earphone", "airpod", "buds", "in-ear", "iem", "wh-1000", "wf-1000", "quietcomfort", "freebuds"])
+    {
+        return DeviceRole::Personal;
+    }
+    let wireless = has(&["bluez", "bluetooth"]);
+    let usb = has(&["usb"]);
+    let speaker = form == "speaker" || icon == "audio-speakers" || has(&["speaker", "soundbar", "stereo system", "home theater"]);
+    let internal = has(&["built-in", "builtin", "platform-", "pci-", "internal", "onboard", "sof-", "hda"]);
+    if speaker && !usb && !wireless {
+        return DeviceRole::Internal;
+    }
+    if usb || wireless {
+        return DeviceRole::External;
+    }
+    if internal {
+        return DeviceRole::Internal;
+    }
+    DeviceRole::Unknown
+}
+
 /// The output to play into: the system's choice while `follow` is on, else `current` while it exists.
 pub fn next_output<'a>(snapshot: &'a Snapshot, current: &str, follow: bool) -> Option<&'a str> {
     let known = |name: &str| snapshot.outputs.iter().find(|o| o.name == name).map(|o| o.name.as_str());
@@ -94,6 +150,23 @@ mod tests {
             default_sink: default.into(),
             route_error: None,
         }
+    }
+
+    #[test]
+    fn device_roles_recognize_heads_and_windows_hints() {
+        let output = |label: &str, detail: &str, form: &str, icon: &str| OutputDevice {
+            name: "endpoint".into(),
+            label: label.into(),
+            detail: detail.into(),
+            running: false,
+            form_factor: form.into(),
+            icon: icon.into(),
+        };
+        assert_eq!(device_role(&output("Headphones (WH-1000XM5 Stereo)", "Bluetooth", "headphones", "audio-headphones")), DeviceRole::Personal);
+        assert_eq!(device_role(&output("Speakers (AB13X USB Audio)", "USB", "speaker", "audio-speakers")), DeviceRole::External);
+        assert_eq!(device_role(&output("Speakers (JBL Flip 6)", "Bluetooth", "speaker", "audio-speakers")), DeviceRole::External);
+        assert_eq!(device_role(&output("Speakers (Realtek(R) Audio)", "", "speaker", "audio-speakers")), DeviceRole::Internal);
+        assert_eq!(device_role(&output("HDMI 2", "", "display", "video-display")), DeviceRole::Display);
     }
 
     #[test]

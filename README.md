@@ -32,7 +32,7 @@ Refect 0.3 is the NSH + ELY rewrite.
 - **Setup check**: a plain-language diagnostic page for engine state, output, preset, apps, theme, sample rate and platform-specific next steps, opened from the command palette
 - **Languages**: 31 languages with a native-name picker, automatic system-language following (including regional tags), and right-to-left layout for Arabic, Hebrew and Persian
 - **Preset workflow**: New preset opens the full editor straight away with flat, copy or import starting points; per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
-- **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink (system volume/mute keys mirrored to the output, including above 100%), Windows loopback (volume keys followed without toggling mute), macOS 14.4+ Core Audio process tap (system volume/mute mirrored to the selected output)
+- **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink (system volume/mute keys mirrored to the output, including above 100%), Windows loopback (headset/DAC default kept as the output by moving capture to another endpoint, volume keys followed without toggling mute), macOS 14.4+ Core Audio process tap (system volume/mute mirrored to the selected output)
 - **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, language, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, suggestion controls, About/updates, and system blur with translucent surfaces when the desktop enables blur
 - **Omarchy integration**: live theme following on Linux, including themes with inline comments such as Rose Meridian
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators
@@ -72,7 +72,7 @@ More screenshots are in [docs/images](docs/images/).
 Release installs need no build tools:
 
 - Linux: PipeWire, `pipewire-pulse`, `pactl` (`pulseaudio-utils` on Debian/Ubuntu, `libpulse` on Arch), GTK 4, and the PipeWire runtime library
-- Windows: Windows 10 or 11 (x64 or ARM64) with at least two audio outputs (Refect mutes the system default output and routes to another output; if the default stays muted after a crash, reopen and quit Refect to restore it)
+- Windows: Windows 10 or 11 (x64 or ARM64) with at least two audio outputs (Refect captures through one output and plays into the other; when the Windows default is a headset, USB DAC or Bluetooth speaker, Refect keeps it as the audio output by moving capture to a second output and restores the original default on exit; a crash-left mute or switch is recovered on the next launch)
 - macOS: macOS 14.4+ (Apple Silicon or Intel) and system audio recording permission on first launch
 
 Building from source additionally needs Rust stable 1.97+, NSH CLI 0.11.0, the `vendor/ely` submodule (`git submodule update --init --depth 1`), and on Linux the build packages `clang`, `libclang-dev`, `libpipewire-0.3-dev`, `pkg-config`, `libgtk-4-dev`, `libxkbcommon-dev`.
@@ -118,7 +118,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-To pin a release, run `... | sh -s -- --version 0.4.3` on Linux or macOS, or set `$env:REFECT_VERSION = '0.4.3'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can otherwise leave the system default output muted.
+To pin a release, run `... | sh -s -- --version 0.4.4` on Linux or macOS, or set `$env:REFECT_VERSION = '0.4.4'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can leave the system default output muted or swapped until Refect starts again.
 
 Release downloads include `tar.gz` and AppImage builds for Linux (x86_64 and arm64), `.zip` archives with `Refect.exe` for Windows (x64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 

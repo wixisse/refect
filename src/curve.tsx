@@ -194,7 +194,7 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
   }
 
   return (
-    <View class="flex-1 gap-3">
+    <View class="flex-1 min-w-0 gap-3 rounded-xl border border-border bg-card p-4">
       <View
         testID="curve"
         class="flex-1"

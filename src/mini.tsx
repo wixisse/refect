@@ -2,6 +2,7 @@ import { cleanup, effect, keymap, Text, untracked, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { BypassToggle } from "ely/audio";
 import { Button, SegmentedControl } from "ely/ui";
+import { WindowBarControls, chromeOS, customChrome } from "./chrome";
 import { copy } from "./copy";
 import { LevelMeter } from "./controls";
 import { signed } from "./format";
@@ -68,30 +69,40 @@ export function MiniScreen() {
     cleanup(() => remove.forEach((unbind) => unbind()));
   });
   const now = () => status();
+  const os = chromeOS();
+  const middle = os === "macos" ? "pl-1 pr-4" : os === "windows" ? "pl-4 pr-2" : "px-4";
   return (
-    <View class="flex-1 w-full h-full min-w-0 min-h-0 px-4 pb-4 gap-2">
+    <View class="flex-1 w-full h-full min-w-0 min-h-0 pb-4 gap-2">
+      {(now() || customChrome) && (
+        <TitleBar class="h-11 w-full shrink-0">
+          {os === "macos" && <WindowBarControls />}
+          <View class={`flex-1 min-w-0 h-full flex-row items-center gap-2 ${middle}`}>
+            {now() && (
+              <>
+                <DotIconButton small glyph="arrowLeft" label={copy.previousPreset} onPress={() => stepPreset(-1)} />
+                <DotIconButton small glyph="arrowRight" label={copy.nextPreset} onPress={() => stepPreset(1)} />
+                <Text class="flex-1 min-w-0 font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate">{now()!.preset.name}</Text>
+                <DotButton label={copy.fullMode} variant="quiet" size="small" onPress={() => setMini(false)} />
+              </>
+            )}
+          </View>
+          {os === "windows" && <WindowBarControls />}
+        </TitleBar>
+      )}
       {now() ? (
         <>
-          <TitleBar class="h-12 shrink-0">
-            <View class="flex-1 min-w-0 h-full flex-row items-center gap-2 px-4">
-              <DotIconButton small glyph="arrowLeft" label={copy.previousPreset} onPress={() => stepPreset(-1)} />
-              <DotIconButton small glyph="arrowRight" label={copy.nextPreset} onPress={() => stepPreset(1)} />
-              <Text class="flex-1 min-w-0 font-dot text-2xl leading-8 font-black tracking-[0.02em] text-foreground truncate">{now()!.preset.name}</Text>
-              <DotButton label={copy.fullMode} variant="quiet" size="small" onPress={() => setMini(false)} />
-            </View>
-          </TitleBar>
-          <View class="h-12 shrink-0 flex-row items-center gap-3">
+          <View class="px-4 h-12 shrink-0 flex-row items-center gap-3">
             <BypassToggle name="Refect" checked={!now()!.bypass} onChange={(e) => setBypass(!e.active)} />
             <MiniAb />
             <Text class="flex-1 min-w-0 text-right font-mono text-[10px] text-muted-foreground truncate">{now()!.output_label || copy.outputsEmpty}</Text>
           </View>
-          <View class="h-8 shrink-0 flex-row items-center gap-2">
+          <View class="px-4 h-8 shrink-0 flex-row items-center gap-2">
             <Text class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{copy.preamp}</Text>
             <DotIconButton small glyph="minus" label={copy.preampDown} onPress={() => stepPreamp(-0.5)} />
             <Text class="w-16 text-center text-sm font-semibold text-foreground tabular-nums">{signed(now()!.preset.preamp)} dB</Text>
             <DotIconButton small glyph="plus" label={copy.preampUp} onPress={() => stepPreamp(0.5)} />
           </View>
-          <View class="flex-1 min-h-0 justify-center">
+          <View class="flex-1 min-h-0 px-4 justify-center">
             <LevelMeter />
           </View>
         </>

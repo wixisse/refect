@@ -3,6 +3,7 @@ import { Window } from "nsh/desktop";
 import "./assets/fonts/Doto.ttf";
 import "./assets/fonts/InterVariable.ttf";
 import "./assets/fonts/InterVariable-Italic.ttf";
+import { AppTitleBar, TITLE_BAR_HEIGHT, customChrome } from "./src/chrome";
 import { EqualizerScreen } from "./src/equalizer";
 import { followLook } from "./src/look";
 import { MiniScreen } from "./src/mini";
@@ -10,12 +11,13 @@ import { mini, miniMaxed, setMini, shown, syncMiniWindow } from "./src/window";
 
 followLook();
 
-// Windows and macOS get the system's title bar, border and buttons (Snap, drag and double-click zoom).
-// A transparent window is frameless on Windows, so only Linux and macOS keep the glass backdrop.
+// Windows and macOS keep the native frame (shadow, resize edges, Snap and Stage Manager) while
+// the app draws its own title bar and window controls inside it. A transparent window is
+// frameless on Windows, so only Linux and macOS keep the glass backdrop.
 const windows = platform.os === "windows";
-const nativeFrame = windows || platform.os === "macos";
-const titleBar: { style: "default"; controls: "system"; height: null } | undefined =
-  nativeFrame ? { style: "default", controls: "system", height: null } : undefined;
+const nativeFrame = customChrome;
+const titleBar: { style: "hidden"; controls: "app"; height: number } | undefined =
+  customChrome ? { style: "hidden", controls: "app", height: TITLE_BAR_HEIGHT } : undefined;
 
 effect(() => {
   shown();
@@ -49,7 +51,16 @@ mount(() => (
     }}
   >
     <View class="flex-1 min-w-0 min-h-0 bg-background text-foreground">
-      {mini() ? <MiniScreen /> : <EqualizerScreen />}
+      {customChrome ? (
+        <>
+          {!mini() && <AppTitleBar />}
+          <View class="flex-1 min-w-0 min-h-0">{mini() ? <MiniScreen /> : <EqualizerScreen />}</View>
+        </>
+      ) : mini() ? (
+        <MiniScreen />
+      ) : (
+        <EqualizerScreen />
+      )}
     </View>
   </Window>
 ));

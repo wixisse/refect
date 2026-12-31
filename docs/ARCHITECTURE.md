@@ -71,6 +71,7 @@ Beyond core fields (`engine`, `preset`, `bypass`, `auto_preamp`, `auto_output`, 
 - A searchable ribbon gallery lists `Default` and 46 named themes (`Vercel` on first run). When a named theme is active, the accent row shows its color and `From <theme>`.
 - Interface fonts are `Sans` and `Mono`; headings use Doto and controls use the dotted icon set. `Omarchy` color scheme appears only on Linux and follows the active Omarchy theme live.
 - Window surfaces use flat theme colors without glow or gradients. See [THEMES.html](THEMES.html).
+- Windows and macOS keep the native window frame (shadow, resize edges and window-manager integration) with a hidden title bar whose controls Refect draws itself: app-styled caption keys on Windows and three lights on macOS, present in both the full and mini windows. Title rows use NSH's `windowDrag` for moving and double-click maximize/zoom, and every control carries `windowControl` + `windowDrag: false` so the platform hit-tests it as the real system button (including Windows 11 Snap Layouts and assistive activation). Linux keeps its desktop/GTK decorations.
 
 ## Responsive layout and motion
 

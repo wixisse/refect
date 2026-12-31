@@ -2,6 +2,7 @@ import { platform, signal, untracked } from "nsh";
 import { Session } from "refect-native";
 import { Window } from "nsh/desktop";
 import type { WindowRef } from "nsh/desktop";
+import { TITLE_BAR_HEIGHT, customChrome } from "./chrome";
 import type { Listed } from "./session";
 
 /** Whether the window is open; the equalizer works on without it. */
@@ -69,7 +70,11 @@ function miniAttributes(win: WindowRef) {
     maximizable: true,
     closable: true,
     level: "floating",
-    titleBar: { style: "hidden", height: 40, controls: "system" },
+    titleBar: {
+      style: "hidden",
+      height: customChrome ? TITLE_BAR_HEIGHT : 40,
+      controls: customChrome ? "app" : "system",
+    },
   });
 }
 
@@ -85,7 +90,9 @@ function fullAttributes(win: WindowRef, placement?: Placement | null) {
     maximizable: true,
     closable: true,
     level: "normal",
-    titleBar: { style: "default", controls: "system", height: null },
+    titleBar: customChrome
+      ? { style: "hidden", controls: "app", height: TITLE_BAR_HEIGHT }
+      : { style: "default", controls: "system", height: null },
   });
   if (placement === null) {
     beforeMini = null;

@@ -2,7 +2,7 @@ import { signal, Text, View } from "nsh";
 import { tint } from "./look";
 
 /** A glyph drawn as a dot matrix, in the dot style of the Doto headings. */
-export type DotGlyph = "plus" | "library" | "settings" | "arrowLeft" | "arrowRight" | "chevronDown" | "chevronRight" | "menu" | "close" | "more" | "search" | "check" | "edit" | "undo" | "redo" | "trash" | "minus" | "copy" | "download" | "mini";
+export type DotGlyph = "plus" | "library" | "settings" | "arrowLeft" | "arrowRight" | "chevronDown" | "chevronRight" | "menu" | "close" | "more" | "search" | "check" | "edit" | "undo" | "redo" | "trash" | "minus" | "maximize" | "restore" | "copy" | "download" | "mini";
 
 const PATTERNS: Record<DotGlyph, string[]> = {
   plus: ["...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."],
@@ -22,6 +22,8 @@ const PATTERNS: Record<DotGlyph, string[]> = {
   redo: ["...#...", "....#..", ".....#.", "#######", ".....#.", "....#..", "...#..."],
   trash: ["..###..", "#######", ".#...#.", ".#...#.", ".#...#.", ".#...#.", "..###.."],
   minus: [".......", ".......", ".......", "#######", ".......", ".......", "......."],
+  maximize: ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
+  restore: ["..#####", "..#...#", "#####.#", "#...#.#", "#...#.#", "#...###", "#####.."],
   copy: ["####...", "#..#...", "#..#...", "#######", "...#..#", "...#..#", "...####"],
   download: ["...#...", "...#...", "...#...", ".#...#.", "..#.#..", "...#...", "#######"],
   mini: ["#######", "#.....#", "#.....#", "#..###.", "#..#.#.", "#..###.", "#######"],

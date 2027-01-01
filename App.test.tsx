@@ -945,6 +945,10 @@ test("mini mode shows a mini visualiser and output picker", async () => {
   await app.waitUntil(() => sent.some((command) => command.cmd === "output" && command.name === "b"));
   await app.setViewport(320, 200);
   await app.waitFor("label:Output");
+  expect(app.shows("label:Full mode")).toBe(true);
+  await app.setViewport(1120, 740);
+  await app.press("label:Full mode");
+  await app.waitFor("Apps");
 });
 
 test("the selected band gain resets and undoes", async () => {

@@ -6,7 +6,7 @@ exclude = ["vendor"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-version = "0.4.9"
+version = "0.4.10"
 
 [workspace.dependencies]
 pipewire = { version = "0.10", features = ["v0_3_49"] }

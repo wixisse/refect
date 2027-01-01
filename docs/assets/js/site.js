@@ -867,7 +867,7 @@
     { src: 'assets/shots/ab-dark.png', title: 'Loudness-matched A/B', desc: 'A/B mode splits the preset toggle in the top bar so you can flip between A and B instantly. B is trimmed to match the loudness of A, so you hear tone, not volume.' },
     { src: 'assets/shots/library.png', title: 'OPRA library', desc: 'Search 12,594 measured profiles across 6,230 products, see suggestions for the connected output, install in a click, and keep bundled AutoEQ and Listening packs close at hand.' },
     { src: 'assets/shots/settings-light.png', title: 'Appearance settings', desc: 'Pick a color scheme, accent, font, text size and any of 46 named themes from a searchable gallery with live preview strips.' },
-    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'The resizable compact window from 420 × 240 with the active preset, bypass, A/B, preamp and level meter. Captured at 2× so the controls stay crisp.', mini: true, width: 840, height: 480 }
+    { src: 'assets/shots/mini.png', title: 'Mini mode', desc: 'The same Refect equalizer in a freely resizable floating window starting at 420 × 240. The layout adapts as the window changes size.', mini: true, width: 840, height: 480 }
   ];
   const shotImage = $('#shot-image'), shotTitle = $('#shot-title'), shotDesc = $('#shot-desc'), shotIndex = $('#shot-index'), shotTotal = $('#shot-total');
   const shotThumbs = $('#shot-thumbs'), shotMain = $('#shot-main'), lightbox = $('#lightbox'), lightboxImage = $('#lightbox-image'), lightboxClose = $('#lightbox-close');

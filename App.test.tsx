@@ -931,30 +931,35 @@ test("hiding a sidebar that is on its way out asks for nothing", async () => {
   expect(sent).toEqual([{ cmd: "settings", set: { sidebar_pinned: false } }]);
 });
 
-test("mini mode shows a compact set of controls and returns to the full view", async () => {
+test("mini mode keeps the same equalizer layout and fits small windows", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("Late Night");
   await app.press("label:Mini mode");
   await app.waitFor("label:Full mode");
   expect(app.shows("label:Keep on top")).toBe(true);
-  expect(app.shows("Apps")).toBe(false);
-  await app.press("label:Increase preamp");
-  await app.waitUntil(() => sent.some((command) => command.cmd === "preamp"));
-  await app.setViewport(620, 320);
-  await app.waitFor("LIVE CURVE");
-  expect(app.shows("label:Dynamics")).toBe(true);
+  expect(app.shows("Apps")).toBe(true);
+  expect(app.shows("Preamp")).toBe(true);
+  await app.press("label:Keep on top");
   await app.press("label:Full mode");
-  await app.waitFor("Apps");
+  await app.waitFor("label:Mini mode");
+  await app.press("label:Mini mode");
+  await app.waitFor("label:Full mode");
+  await app.setViewport(360, 220);
+  await app.waitFor("Late Night");
+  expect(app.shows("Apps")).toBe(true);
+  await app.setViewport(1120, 740);
+  await app.press("label:Full mode");
+  await app.waitFor("label:Mini mode");
 });
 
-test("mini mode shows headset noise control only when the headset supports it", async () => {
+test("mini mode keeps headset noise control when the headset supports it", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Noise.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("Late Night");
   await app.press("label:Mini mode");
   await app.waitFor("label:Full mode");
-  await app.press("label:Noise control: Noise cancelling");
+  await app.press("label:Transparency");
   await app.waitUntil(() => sent.some((command) => command.cmd === "noise-mode" && command.mode === "transparency"));
 });
 

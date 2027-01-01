@@ -51,7 +51,7 @@ function MacControls() {
             class={`size-4 items-center justify-center rounded-full border border-border ${focused() ? "" : "bg-muted"}`}
             style={{ backgroundColor: focused() ? light.color : undefined }}
           >
-            <View class={focused() ? "opacity-0 group-hover:opacity-100" : "opacity-0"} style={{ color: "#00000099" }}>
+            <View class={`${focused() ? "opacity-0 group-hover:opacity-100" : "opacity-0"} text-[#00000099]`}>
               <DotIcon glyph={light.glyph} small />
             </View>
           </View>

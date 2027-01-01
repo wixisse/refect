@@ -18,7 +18,12 @@ use std::thread;
 pub const SINK_NAME: &str = "refect";
 /// The graph quantum requested from PipeWire, in frames at 48 kHz (~5.3 ms).
 /// Keeps browser video and other low-latency audio in sync after equalizing.
+const QUANTUM: usize = 256;
 const LATENCY: &str = "256/48000";
+/// The bridge's queue is kept under this many frames (~21 ms); anything older is
+/// dropped so independent PipeWire graph clocks cannot build up audible delay.
+const QUEUE_LIMIT: usize = 4 * QUANTUM;
+const QUEUE_TARGET: usize = 2 * QUANTUM;
 
 /// The app's handle on the audio engine. Dropping it restores the previous default sink.
 pub struct Handle {
@@ -154,6 +159,7 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
                 "audio.position" => "[ FL FR ]",
                 "monitor.channel-volumes" => "false",
                 "node.latency" => LATENCY,
+                "node.force-quantum" => "256",
             },
         )
         .map_err(|e| failed("create sink", e))?;
@@ -243,10 +249,14 @@ fn run(shared: &Arc<Shared>, device: String, stopped: pw::channel::Receiver<()>)
                 return;
             }
             let room = datas[0].data().map_or(0, |b| b.len() / 4).min(BLOCK);
-            // Zero means the server has no preference.
-            let frames = if requested == 0 { room } else { requested.min(room) };
+            // Zero means the server has no preference; keep the buffer short rather than
+            // filling the whole allocation, which would add a large constant delay.
+            let frames = if requested == 0 { room.min(QUANTUM) } else { requested.min(room) };
             if frames == 0 {
                 return;
+            }
+            if data.shared.queued() > QUEUE_LIMIT.max(frames) {
+                data.shared.trim(QUEUE_TARGET.max(frames));
             }
             if !data.play(frames) {
                 data.shared.underrun();

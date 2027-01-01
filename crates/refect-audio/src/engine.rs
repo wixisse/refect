@@ -217,13 +217,13 @@ impl Shared {
     }
 
     /// Captured frames that wait for playback.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub(crate) fn queued(&self) -> usize {
         self.ring().len
     }
 
     /// Drops the oldest captured frames until `frames` are left.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub(crate) fn trim(&self, frames: usize) {
         let mut ring = self.ring();
         let extra = ring.len.saturating_sub(frames);
@@ -658,6 +658,19 @@ mod tests {
         let (mut l, mut r) = (vec![0.0; 8], vec![0.0; 8]);
         assert_eq!(ring.pop(&mut l, &mut r), 4);
         assert_eq!(l, vec![2.0, 3.0, 4.0, 5.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn trim_drops_the_oldest_backlog_and_keeps_the_newest_audio() {
+        let shared = Shared::new();
+        shared.capture(&[1.0; 8], &[10.0; 8]);
+        assert_eq!(shared.queued(), 8);
+        shared.trim(3);
+        assert_eq!(shared.queued(), 3);
+        let (mut l, mut r) = (vec![0.0; 3], vec![0.0; 3]);
+        assert_eq!(shared.ring().pop(&mut l, &mut r), 3);
+        assert_eq!(l, vec![1.0; 3]);
+        assert_eq!(r, vec![10.0; 3]);
     }
 
     #[test]

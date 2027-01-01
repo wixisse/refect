@@ -85,7 +85,7 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
     }
     if let Some(value) = set.get("mode") {
-        let message = "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert or 8d";
+        let message = "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert, 8d or quad";
         let key = value.as_str().ok_or(message)?;
         next.mode = SpatialMode::from_key(key).ok_or(message)?;
     }

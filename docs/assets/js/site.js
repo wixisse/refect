@@ -855,7 +855,7 @@
 
   /* ── Screenshot gallery ────────────────────────────────── */
   const shots = [
-    { src: 'assets/shots/spatial-dark.png', title: '8D spatial audio', desc: 'Spatial audio on the main equalizer page: eight modes including 8D with Circle, Figure 8 and Spiral orbits, a live orbit plot for 8D and a small flat visualization for every other mode, live stereo width, Rate, Depth, Room mix and the Output stage.' },
+    { src: 'assets/shots/spatial-dark.png', title: '8D spatial audio', desc: 'Spatial audio on the main equalizer page: nine modes including 8D with Circle, Figure 8 and Spiral orbits and Quad with four descending orbiting points, a live orbit plot for 8D and Quad and a small flat visualization for every other mode, live stereo width, Rate, Depth, Room mix and the Output stage.' },
     { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: 'The same 8D spatial stage and Output headroom meter in the Orng light palette, with live stereo width and the orbit plot driven by the audio engine.' },
     { src: 'assets/shots/stages-dark.png', title: 'Dynamics, Bass & Output', desc: 'Flat processing stages with live meters: Dynamics gain-reduction history, Bass eight-band low-frequency spectrum, Spatial mode plot and stereo width, and Output segmented headroom.' },
     { src: 'assets/shots/stages-light.png', title: 'Processing stages, light', desc: 'Dynamics, Bass, Spatial audio and Output in the Orng light palette, with live gain reduction, bass energy, spatial visualization and output headroom.' },

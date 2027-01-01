@@ -339,6 +339,7 @@ export const copy = {
   get spatialBigHall() { return t("copy.spatialBigHall"); },
   get spatialCathedral() { return t("copy.spatialCathedral"); },
   get spatial8D() { return t("copy.spatial8D"); },
+  get spatialQuad() { return t("copy.spatialQuad"); },
   get spatialPattern() { return t("copy.spatialPattern"); },
   get spatialOrbitCircle() { return t("copy.spatialOrbitCircle"); },
   get spatialOrbitFigure8() { return t("copy.spatialOrbitFigure8"); },

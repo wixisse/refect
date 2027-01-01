@@ -179,7 +179,7 @@ impl Session {
         running().as_ref().map_or(0.0, |running| f64::from(running.view().pan_balance()))
     }
 
-    /// Current 8D orbit position as (horizontal, front) in -1..1; empty outside the 8D mode.
+    /// Current 8D or Quad orbit position as (horizontal, front) in -1..1; empty outside those modes.
     pub fn orbit() -> Vec<f64> {
         running()
             .as_ref()

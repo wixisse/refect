@@ -17,7 +17,7 @@ export interface StageMeters {
   balance: number;
   /** Output headroom in dB; negative means clipping. */
   headroom: number;
-  /** Current 8D orbit position in -1..1, or null outside the 8D mode. */
+  /** Current 8D or Quad orbit position in -1..1, or null outside those modes. */
   orbit: { x: number; z: number } | null;
 }
 

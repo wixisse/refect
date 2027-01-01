@@ -575,8 +575,11 @@ fn spatial_settings_round_trip_and_validate() {
     assert_eq!(eight_d["spatial"]["orbit_pattern"], "figure-8");
     assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::EightD);
     assert_eq!(s.state.settings().spatial.orbit_pattern, refect_dsp::spatial::OrbitPattern::Figure8);
+    let quad = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "quad"}}));
+    assert_eq!(quad["spatial"]["mode"], "quad");
+    assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Quad);
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"orbit_pattern": "line"}})), "orbit_pattern must be circle, figure-8 or spiral");
-    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert or 8d");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert, 8d or quad");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 220}})), "amount must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 5}})), "bass_cutoff must be 0 or between 10 and 800 Hz");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 820}})), "bass_cutoff must be 0 or between 10 and 800 Hz");

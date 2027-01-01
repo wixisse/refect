@@ -326,7 +326,7 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
   );
 }
 
-const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix", "concert", "8d"];
+const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix", "concert", "8d", "quad"];
 const ORBIT_PATTERNS: SpatialSettings["orbit_pattern"][] = ["circle", "figure-8", "spiral"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
@@ -462,6 +462,8 @@ function SpatialPlot(props: { status: Status }) {
   const clamp01 = (value: number) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
   const orbitLeft = () => 50 + (orbit()?.x ?? 0) * 42;
   const orbitTop = () => 50 - (orbit()?.z ?? 0) * 42;
+  const quadX = () => orbit()?.x ?? 0;
+  const quadZ = () => orbit()?.z ?? 0;
   const crossSep = () => 10 + 28 * width();
   const highSep = () => 8 + 34 * width();
   const roomSpread = () => 16 + 20 * width();
@@ -575,6 +577,18 @@ function SpatialPlot(props: { status: Status }) {
           <PlotDot x={orbitLeft()} y={orbitTop()} />
         </>
       )}
+      {mode() === "quad" && (
+        <>
+          <View class="absolute inset-1 rounded-full border border-border" />
+          <View class="absolute left-1/2 top-[4px] bottom-[4px] -ml-px w-px bg-border" />
+          <View class="absolute left-[4px] right-[4px] top-1/2 -mt-px h-px bg-border" />
+          <PlotDot x={50} y={50} size={4} class="bg-muted-foreground" />
+          <PlotDot x={50 - quadZ() * 42} y={50 - quadX() * 42} size={3} opacity={0.34} />
+          <PlotDot x={50 - quadX() * 42} y={50 + quadZ() * 42} size={4} opacity={0.52} />
+          <PlotDot x={50 + quadZ() * 42} y={50 + quadX() * 42} size={5} opacity={0.7} />
+          <PlotDot x={50 + quadX() * 42} y={50 - quadZ() * 42} size={6} />
+        </>
+      )}
     </View>
   );
 }
@@ -621,7 +635,7 @@ function SpatialPanel(props: { status: Status }) {
   const eightRate = computed(() => props.status.spatial.eight_d_rate_hz);
   const eightDepth = computed(() => props.status.spatial.eight_d_depth);
   const eightRoom = computed(() => props.status.spatial.eight_d_room);
-  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D, copy.spatialBinaural, copy.spatialUpmix, copy.spatialConcert, copy.spatial8D]);
+  const modeItems = computed(() => [copy.spatialCrossfeed, copy.spatialWide, copy.spatialRoom, copy.spatial3D, copy.spatialBinaural, copy.spatialUpmix, copy.spatialConcert, copy.spatial8D, copy.spatialQuad]);
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const orbitItems = computed(() => [copy.spatialOrbitCircle, copy.spatialOrbitFigure8, copy.spatialOrbitSpiral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
@@ -707,7 +721,7 @@ function SpatialPanel(props: { status: Status }) {
                   <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => apply({ room_diffusion })} />
                 </>
               )}
-              {mode() === "8d" && (
+              {(mode() === "8d" || mode() === "quad") && (
                 <>
                   <SpatialSlider label={copy.spatialRate} readout={eightRate().toFixed(2) + " Hz"} value={eightRate()} min={0.02} max={1.5} step={0.01} onChange={(eight_d_rate_hz) => apply({ eight_d_rate_hz })} />
                   <SpatialSlider label={copy.spatialDepth} readout={Math.round(eightDepth()) + "%"} value={eightDepth()} min={0} max={200} step={5} onChange={(eight_d_depth) => apply({ eight_d_depth })} />

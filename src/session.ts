@@ -45,7 +45,7 @@ export interface OutputSettings {
   limiter: boolean;
 }
 
-export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert" | "8d";
+export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert" | "8d" | "quad";
 export type OrbitPattern = "circle" | "figure-8" | "spiral";
 export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
 

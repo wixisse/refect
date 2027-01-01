@@ -23,6 +23,7 @@ pub enum SpatialMode {
     Concert,
     #[serde(rename = "8d")]
     EightD,
+    Quad,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,7 +49,7 @@ impl OrbitPattern {
 }
 
 impl SpatialMode {
-    pub const ALL: [SpatialMode; 8] = [
+    pub const ALL: [SpatialMode; 9] = [
         SpatialMode::Crossfeed,
         SpatialMode::Wide,
         SpatialMode::Room,
@@ -57,6 +58,7 @@ impl SpatialMode {
         SpatialMode::Upmix,
         SpatialMode::Concert,
         SpatialMode::EightD,
+        SpatialMode::Quad,
     ];
 
     pub fn key(self) -> &'static str {
@@ -69,6 +71,7 @@ impl SpatialMode {
             SpatialMode::Upmix => "upmix",
             SpatialMode::Concert => "concert",
             SpatialMode::EightD => "8d",
+            SpatialMode::Quad => "quad",
         }
     }
 
@@ -86,6 +89,7 @@ impl SpatialMode {
             SpatialMode::Upmix => 5,
             SpatialMode::Concert => 6,
             SpatialMode::EightD => 7,
+            SpatialMode::Quad => 8,
         }
     }
 
@@ -1179,9 +1183,9 @@ impl UpmixStage {
 }
 
 
-const EIGHT_D_CROSSOVER_HZ: f32 = 110.0;
-const EIGHT_D_MAX_ITD_S: f32 = 0.000_65;
-const EIGHT_D_SHADOW_HZ: f32 = 2_600.0;
+const ORBIT_CROSSOVER_HZ: f32 = 110.0;
+const ORBIT_MAX_ITD_S: f32 = 0.000_65;
+const ORBIT_SHADOW_HZ: f32 = 2_600.0;
 
 /// 8D orbit: moves a stereo image around the listener with equal-power panning,
 /// a fractional interaural delay, head-shadow filtering and a light room, while
@@ -1215,7 +1219,7 @@ struct EightDStage {
 
 impl EightDStage {
     fn new(rate: f32) -> EightDStage {
-        let max_delay = EIGHT_D_MAX_ITD_S * 1.3 * rate;
+        let max_delay = ORBIT_MAX_ITD_S * 1.3 * rate;
         let delay_frames = max_delay.ceil() as usize + 12;
         let q = FRAC_1_SQRT_2;
         let mut stage = EightDStage {
@@ -1232,15 +1236,15 @@ impl EightDStage {
             depth: 1.0,
             depth_smooth: 1.0,
             room: 0.35,
-            lp: [[Biquad::new(BandKind::LowPass, EIGHT_D_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
-            hp: [[Biquad::new(BandKind::HighPass, EIGHT_D_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            lp: [[Biquad::new(BandKind::LowPass, ORBIT_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            hp: [[Biquad::new(BandKind::HighPass, ORBIT_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
             lp_z: [[0.0; 2]; 4],
             hp_z: [[0.0; 2]; 4],
             delay_l: DelayLine::new(delay_frames),
             delay_r: DelayLine::new(delay_frames),
             max_delay,
             shadow_state: [0.0; 2],
-            shadow_alpha: one_pole_alpha(EIGHT_D_SHADOW_HZ, rate),
+            shadow_alpha: one_pole_alpha(ORBIT_SHADOW_HZ, rate),
             orbit_x: 0.0,
             orbit_z: 0.0,
         };
@@ -1293,7 +1297,7 @@ impl EightDStage {
             self.depth_smooth = target_depth;
         }
         let depth = self.depth_smooth * wet;
-        let max_itd = (EIGHT_D_MAX_ITD_S * self.rate * (1.0 + 0.3 * extra)).min(self.max_delay);
+        let max_itd = (ORBIT_MAX_ITD_S * self.rate * (1.0 + 0.3 * extra)).min(self.max_delay);
 
         let lp = self.lp;
         let hp = self.hp;
@@ -1402,6 +1406,210 @@ impl EightDStage {
     }
 }
 
+
+const QUAD_POINTS: usize = 4;
+/// Calibrated so the four spread points keep programme loudness steady.
+/// Each point is 0.7× the previous in amplitude, so point 0 is loudest and
+/// points 1, 2 and 3 step down by about 3 dB each.
+const QUAD_POINT_GAINS: [f32; QUAD_POINTS] = [0.453_167, 0.317_217, 0.222_052, 0.155_436];
+const QUAD_GAIN_SUM: f32 = QUAD_POINT_GAINS[0] + QUAD_POINT_GAINS[1] + QUAD_POINT_GAINS[2] + QUAD_POINT_GAINS[3];
+
+/// Quad orbit: four phantom points spaced 90° apart turn around the listener,
+/// each quieter than the point before it. Like 8D it keeps the low end dry and
+/// centred while the upper band orbits with equal-power panning, per-point
+/// head shadow, a shared front/back interaural delay and a subtle room.
+struct QuadStage {
+    rate: f32,
+    cos_step: f32,
+    sin_step: f32,
+    cx: f32,
+    sx: f32,
+    depth: f32,
+    depth_smooth: f32,
+    room: f32,
+    lp: [[Biquad; 2]; 2],
+    hp: [[Biquad; 2]; 2],
+    lp_z: [[f32; 2]; 4],
+    hp_z: [[f32; 2]; 4],
+    max_delay: f32,
+    delay_l: DelayLine,
+    delay_r: DelayLine,
+    shadow_state: [[f32; 2]; QUAD_POINTS],
+    shadow_alpha: f32,
+    orbit_x: f32,
+    orbit_z: f32,
+}
+
+impl QuadStage {
+    fn new(rate: f32) -> QuadStage {
+        let max_delay = ORBIT_MAX_ITD_S * 1.3 * rate;
+        let delay_frames = max_delay.ceil() as usize + 12;
+        let q = FRAC_1_SQRT_2;
+        let mut stage = QuadStage {
+            rate,
+            cos_step: 1.0,
+            sin_step: 0.0,
+            cx: 1.0,
+            sx: 0.0,
+            depth: 1.0,
+            depth_smooth: 1.0,
+            room: 0.35,
+            lp: [[Biquad::new(BandKind::LowPass, ORBIT_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            hp: [[Biquad::new(BandKind::HighPass, ORBIT_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            lp_z: [[0.0; 2]; 4],
+            hp_z: [[0.0; 2]; 4],
+            max_delay,
+            delay_l: DelayLine::new(delay_frames),
+            delay_r: DelayLine::new(delay_frames),
+            shadow_state: [[0.0; 2]; QUAD_POINTS],
+            shadow_alpha: one_pole_alpha(ORBIT_SHADOW_HZ, rate),
+            orbit_x: 0.0,
+            orbit_z: 0.0,
+        };
+        stage.configure(&Spatial::default());
+        stage
+    }
+
+    fn configure(&mut self, config: &Spatial) {
+        let step = TAU * config.eight_d_rate_hz / self.rate;
+        self.cos_step = step.cos();
+        self.sin_step = step.sin();
+        self.depth = (config.eight_d_depth / 100.0).clamp(0.0, 2.0);
+        self.room = (config.eight_d_room / 100.0).clamp(0.0, 1.0);
+    }
+
+    fn clear(&mut self) {
+        self.cx = 1.0;
+        self.sx = 0.0;
+        self.depth_smooth = self.depth;
+        self.lp_z = [[0.0; 2]; 4];
+        self.hp_z = [[0.0; 2]; 4];
+        self.delay_l.clear();
+        self.delay_r.clear();
+        self.shadow_state = [[0.0; 2]; QUAD_POINTS];
+        self.orbit_x = 0.0;
+        self.orbit_z = 0.0;
+    }
+
+    fn orbit(&self) -> (f32, f32) {
+        (self.orbit_x, self.orbit_z)
+    }
+
+    fn room_amount(&self) -> f32 {
+        self.room
+    }
+
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], amount: f32) {
+        let wet = amount.clamp(0.0, 1.0);
+        let extra = (amount - 1.0).clamp(0.0, 1.0);
+        let target_depth = self.depth * (1.0 + 0.25 * extra);
+        let blend = 1.0 - (-(l.len() as f32) / (0.02 * self.rate)).exp();
+        self.depth_smooth += (target_depth - self.depth_smooth) * blend;
+        if (target_depth - self.depth_smooth).abs() < 1e-4 {
+            self.depth_smooth = target_depth;
+        }
+        let depth = self.depth_smooth * wet;
+        let max_itd = (ORBIT_MAX_ITD_S * self.rate * (1.0 + 0.3 * extra)).min(self.max_delay);
+        // Four coincident copies collapse to one dry centre source at depth 0.
+        let folded = 1.0 / QUAD_GAIN_SUM;
+        let coherence = folded + (1.0 - folded) * depth.clamp(0.0, 1.0);
+
+        let lp = self.lp;
+        let hp = self.hp;
+        let mut lp_z = self.lp_z;
+        let mut hp_z = self.hp_z;
+        let mut shadow_state = self.shadow_state;
+        let shadow_alpha = self.shadow_alpha;
+        let [cos_step, sin_step] = [self.cos_step, self.sin_step];
+        let mut cx = self.cx;
+        let mut sx = self.sx;
+        let delay_l = &mut self.delay_l;
+        let delay_r = &mut self.delay_r;
+        let mut orbit_x = self.orbit_x;
+        let mut orbit_z = self.orbit_z;
+
+        for (left, right) in l.iter_mut().zip(r.iter_mut()) {
+            let xl = *left;
+            let xr = *right;
+
+            // Same fourth-order Linkwitz–Riley split as 8D: bass stays dry and
+            // untouched while the upper band becomes four orbiting points.
+            let low_l = lp[0][1].process(lp[0][0].process(xl, &mut lp_z[0]), &mut lp_z[1]);
+            let low_r = lp[1][1].process(lp[1][0].process(xr, &mut lp_z[2]), &mut lp_z[3]);
+            let high_l = hp[0][1].process(hp[0][0].process(xl, &mut hp_z[0]), &mut hp_z[1]);
+            let high_r = hp[1][1].process(hp[1][0].process(xr, &mut hp_z[2]), &mut hp_z[3]);
+            let mid = (high_l + high_r) * 0.5;
+            let side = (high_l - high_r) * 0.5;
+
+            // Four points at 90° offsets, rotating together around the head.
+            let point_x = [sx, cx, -sx, -cx];
+            let point_z = [cx, -sx, -cx, sx];
+            let mut sum_l = 0.0f32;
+            let mut sum_r = 0.0f32;
+            let mut base_pan = 0.0f32;
+            let mut base_front = 0.0f32;
+            for k in 0..QUAD_POINTS {
+                let pan = (point_x[k] * depth).clamp(-1.0, 1.0);
+                let front = (point_z[k] * depth).clamp(-1.0, 1.0);
+                let gain_l = (1.0 - pan).sqrt();
+                let gain_r = (1.0 + pan).sqrt();
+                let side_gain = 1.0 - 0.28 * pan.abs();
+                let base_l = mid * gain_l + side * side_gain;
+                let base_r = mid * gain_r - side * side_gain;
+
+                let shadow = &mut shadow_state[k];
+                shadow[0] += shadow_alpha * (base_l - shadow[0]);
+                shadow[1] += shadow_alpha * (base_r - shadow[1]);
+                let shade_l = pan.max(0.0) * 0.72;
+                let shade_r = (-pan).max(0.0) * 0.72;
+                let left_hi = base_l * (1.0 - shade_l) + shadow[0] * shade_l;
+                let right_hi = base_r * (1.0 - shade_r) + shadow[1] * shade_r;
+                let rear = (-front).clamp(0.0, 1.0);
+                let level = (1.0 + 0.16 * pan.abs()) * (1.0 - 0.10 * rear);
+                let weight = QUAD_POINT_GAINS[k] * coherence * level;
+                sum_l += left_hi * weight;
+                sum_r += right_hi * weight;
+                if k == 0 {
+                    base_pan = pan;
+                    base_front = front;
+                }
+            }
+
+            // One shared fractional delay keeps the 8D-like far-ear timing without
+            // comb-filtering the four points against each other.
+            let delay_l_frames = 2.0 + base_pan.max(0.0) * max_itd;
+            let delay_r_frames = 2.0 + (-base_pan).max(0.0) * max_itd;
+            let delayed_l = delay_l.read_fractional(delay_l_frames);
+            let delayed_r = delay_r.read_fractional(delay_r_frames);
+            delay_l.push(sum_l);
+            delay_r.push(sum_r);
+            *left = low_l + delayed_l;
+            *right = low_r + delayed_r;
+            orbit_x = base_pan;
+            orbit_z = base_front;
+
+            let next_cx = cx * cos_step - sx * sin_step;
+            let next_sx = sx * cos_step + cx * sin_step;
+            cx = next_cx;
+            sx = next_sx;
+        }
+
+        // Keep the phasor exactly on the unit circle over long sessions.
+        let norm = (cx * cx + sx * sx).sqrt();
+        if norm > 0.0 {
+            cx /= norm;
+            sx /= norm;
+        }
+        self.cx = cx;
+        self.sx = sx;
+        self.lp_z = lp_z;
+        self.hp_z = hp_z;
+        self.shadow_state = shadow_state;
+        self.orbit_x = orbit_x;
+        self.orbit_z = orbit_z;
+    }
+}
+
 /// Real-time stereo spatial processor. Parameter changes are smoothed; switching modes or
 /// toggling the stage clears the tails so old audio never leaks into the new setting.
 pub struct SpatialProcessor {
@@ -1423,6 +1631,7 @@ pub struct SpatialProcessor {
     binaural: BinauralStage,
     upmix: UpmixStage,
     eight_d: EightDStage,
+    quad: QuadStage,
 }
 
 impl SpatialProcessor {
@@ -1452,6 +1661,7 @@ impl SpatialProcessor {
             binaural: BinauralStage::new(rate),
             upmix: UpmixStage::new(rate),
             eight_d: EightDStage::new(rate),
+            quad: QuadStage::new(rate),
         }
     }
 
@@ -1472,6 +1682,7 @@ impl SpatialProcessor {
         self.binaural.clear();
         self.upmix.clear();
         self.eight_d.clear();
+        self.quad.clear();
     }
 
     pub fn configure(&mut self, rate: f32, mut config: Spatial) {
@@ -1480,11 +1691,11 @@ impl SpatialProcessor {
             *self = SpatialProcessor::new(rate);
         }
         let previous = self.config;
-        let eight_d_mode = config.mode == SpatialMode::EightD;
+        let orbit_mode = matches!(config.mode, SpatialMode::EightD | SpatialMode::Quad);
         let restart = previous.enabled != config.enabled
             || (config.enabled && previous.mode != config.mode)
             || previous.space != config.space
-            || (config.enabled && eight_d_mode && previous.mode == SpatialMode::EightD && previous.orbit_pattern != config.orbit_pattern);
+            || (config.enabled && config.mode == SpatialMode::EightD && previous.mode == SpatialMode::EightD && previous.orbit_pattern != config.orbit_pattern);
         let bass_changed = (previous.bass_cutoff - config.bass_cutoff).abs() > 1e-4;
         let was_enabled = previous.enabled;
         self.config = config;
@@ -1494,10 +1705,11 @@ impl SpatialProcessor {
         self.crossfeed_delay_target = delay_target;
         // Concert shares the hall engine with Room but uses its own width control,
         // and shares Upmix's height/rear stage with its own width, height and depth.
-        // 8D uses the studio room as a fixed, subtle ambience bed of its own.
+        // 8D and Quad use the studio room as a fixed, subtle ambience bed of their own.
         let room_width = if config.mode == SpatialMode::Concert { config.concert_width } else { config.room_width };
-        let rebuild_room = previous.space != config.space || (previous.mode == SpatialMode::EightD) != eight_d_mode;
-        if eight_d_mode {
+        let was_orbit = matches!(previous.mode, SpatialMode::EightD | SpatialMode::Quad);
+        let rebuild_room = previous.space != config.space || was_orbit != orbit_mode;
+        if orbit_mode {
             let (decay, damping, width, diffusion) = (80.0, 60.0, 135.0, 120.0);
             if rebuild_room {
                 self.room = RoomReverb::new(self.rate, SpatialSpace::Studio, decay, damping, width, diffusion);
@@ -1519,6 +1731,7 @@ impl SpatialProcessor {
         }
         self.upmix.configure(&upmix_config);
         self.eight_d.configure(&config);
+        self.quad.configure(&config);
         if bass_changed {
             self.bass_coeff = (config.bass_cutoff > 0.0).then(|| Biquad::new(BandKind::HighPass, config.bass_cutoff, 0.0, FRAC_1_SQRT_2, self.rate));
             if config.bass_cutoff == 0.0 || restart {
@@ -1548,9 +1761,16 @@ impl SpatialProcessor {
         self.bass_z = z;
     }
 
-    /// Current 8D orbit position as (horizontal, front) in -1..1 while the mode runs.
+    /// Current orbit position as (horizontal, front) in -1..1 while 8D or Quad runs.
     pub fn orbit(&self) -> Option<(f32, f32)> {
-        (self.config.enabled && self.config.mode == SpatialMode::EightD).then_some(self.eight_d.orbit())
+        if !self.config.enabled {
+            return None;
+        }
+        match self.config.mode {
+            SpatialMode::EightD => Some(self.eight_d.orbit()),
+            SpatialMode::Quad => Some(self.quad.orbit()),
+            _ => None,
+        }
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
@@ -1649,6 +1869,13 @@ impl SpatialProcessor {
             SpatialMode::EightD => {
                 self.eight_d.process(l, r, amount);
                 let room_gain = 0.34 * self.eight_d.room_amount() * amount.clamp(0.0, 1.0);
+                if room_gain > 0.0 {
+                    self.room.process(l, r, room_gain);
+                }
+            }
+            SpatialMode::Quad => {
+                self.quad.process(l, r, amount);
+                let room_gain = 0.34 * self.quad.room_amount() * amount.clamp(0.0, 1.0);
                 if room_gain > 0.0 {
                     self.room.process(l, r, room_gain);
                 }
@@ -2785,7 +3012,7 @@ mod tests {
         let window = 24_000..n;
         let input_high = rms(&highpass(&left[window.clone()], 4_000.0)) + rms(&highpass(&right[window.clone()], 4_000.0));
         let input_mid: Vec<f32> = left[window.clone()].iter().zip(&right[window.clone()]).map(|(a, b)| (a + b) * 0.5).collect();
-        for mode in SpatialMode::ALL.into_iter().filter(|mode| *mode != SpatialMode::EightD) {
+        for mode in SpatialMode::ALL.into_iter().filter(|mode| !matches!(mode, SpatialMode::EightD | SpatialMode::Quad)) {
             let mut p = SpatialProcessor::new(rate);
             let mut cfg = config(mode, 85.0, 0.0);
             cfg.space = SpatialSpace::BigHall;
@@ -2972,6 +3199,107 @@ mod tests {
             let db = 20.0 * (out / input).log10();
             println!("amount {amount} room {room}: {db:.2} dB");
             assert!(db > -1.0 && db < 1.0, "8D level moved by {db:.2} dB at amount {amount} room {room}");
+        }
+    }
+    #[test]
+    fn quad_orbit_has_four_descending_points_that_turn_around() {
+        assert_eq!(SpatialMode::from_key("quad"), Some(SpatialMode::Quad));
+        assert_eq!(SpatialMode::from_u8(SpatialMode::Quad.as_u8()), SpatialMode::Quad);
+        for pair in QUAD_POINT_GAINS.windows(2) {
+            assert!(pair[0] > pair[1] * 1.3, "each quad point should be quieter than the one before: {QUAD_POINT_GAINS:?}");
+        }
+
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::Quad, 100.0, 0.0);
+        cfg.eight_d_rate_hz = 1.5;
+        cfg.eight_d_depth = 100.0;
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        assert!(p.orbit().is_some(), "Quad should expose its orbit");
+        let frames = 48_000;
+        let mut l: Vec<f32> = (0..frames).map(|i| 0.12 * (TAU * 440.0 * i as f32 / 48_000.0).sin()).collect();
+        let mut r = l.clone();
+        let mut rights = 0.0f32;
+        let mut lefts = 0.0f32;
+        let mut checked = 0;
+        for offset in (0..frames).step_by(1_024) {
+            let end = (offset + 1_024).min(frames);
+            let (mut bl, mut br) = (l[offset..end].to_vec(), r[offset..end].to_vec());
+            p.process(&mut bl, &mut br);
+            l[offset..end].copy_from_slice(&bl);
+            r[offset..end].copy_from_slice(&br);
+            let (x, z) = p.orbit().unwrap();
+            assert!(x.is_finite() && z.is_finite() && x.abs() <= 1.0 && z.abs() <= 1.0);
+            if x.abs() > 0.6 {
+                let el: f32 = bl.iter().map(|v| v * v).sum();
+                let er: f32 = br.iter().map(|v| v * v).sum();
+                if x > 0.0 {
+                    rights += er - el;
+                } else {
+                    lefts += el - er;
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 10, "quad orbit should visit both sides: {checked}");
+        assert!(rights > 0.0 && lefts > 0.0, "quad pan should favour both sides: right {rights}, left {lefts}");
+        assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+    }
+
+    #[test]
+    fn quad_is_transparent_at_zero_and_keeps_bass_center_dry() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::Quad, 0.0, 0.0);
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        let frames = 8_192;
+        let mut l: Vec<f32> = (0..frames).map(|i| 0.2 * (TAU * 440.0 * i as f32 / 48_000.0).sin()).collect();
+        let mut r: Vec<f32> = (0..frames).map(|i| 0.17 * (TAU * 660.0 * i as f32 / 48_000.0).cos()).collect();
+        let (input_l, input_r) = (rms(&l), rms(&r));
+        p.process(&mut l, &mut r);
+        let ratio = (rms(&l) + rms(&r)) / (input_l + input_r);
+        assert!((ratio - 1.0).abs() < 0.05, "Quad at amount 0 should stay transparent: {ratio}");
+
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::Quad, 100.0, 0.0);
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        let bass: Vec<f32> = (0..48_000).map(|i| 0.2 * (TAU * 40.0 * i as f32 / 48_000.0).sin()).collect();
+        let (mut l, mut r) = (bass.clone(), bass.clone());
+        p.process(&mut l, &mut r);
+        let side: Vec<f32> = l[8_000..].iter().zip(&r[8_000..]).map(|(a, b)| (a - b) * 0.5).collect();
+        assert!(rms(&side) < rms(&bass[8_000..]) * 0.03, "Quad must keep bass anchored: {}", rms(&side));
+        assert!(corr(&l[8_000..], &r[8_000..]) > 0.995);
+    }
+
+    #[test]
+    fn quad_loudness_stays_steady_while_turning() {
+        let rate = 48_000.0f32;
+        let frames = 48_000 * 4;
+        let mut music_l = vec![0.0f32; frames];
+        let mut music_r = vec![0.0f32; frames];
+        let mut seed = 0x2468_ace1u32;
+        for i in 0..frames {
+            let t = i as f32 / rate;
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let side = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.22;
+            let mid = 0.10 * (TAU * 220.0 * t).sin() + 0.07 * (TAU * 440.0 * t).sin() + 0.03 * (TAU * 1_760.0 * t).sin();
+            music_l[i] = mid + side;
+            music_r[i] = mid - side;
+        }
+        let input = rms(&music_l[12_000..]) + rms(&music_r[12_000..]);
+        for (amount, room) in [(100.0, 0.0), (150.0, 0.55), (200.0, 1.0)] {
+            let mut p = SpatialProcessor::new(rate);
+            let mut cfg = config(SpatialMode::Quad, amount, 0.0);
+            cfg.eight_d_rate_hz = 0.5;
+            cfg.eight_d_room = room;
+            p.configure(rate, cfg);
+            let (mut l, mut r) = (music_l.clone(), music_r.clone());
+            p.process(&mut l, &mut r);
+            let out = rms(&l[12_000..]) + rms(&r[12_000..]);
+            let db = 20.0 * (out / input).log10();
+            println!("quad amount {amount} room {room}: {db:.2} dB");
+            assert!(db > -1.5 && db < 1.5, "Quad level moved by {db:.2} dB at amount {amount} room {room}");
         }
     }
 }

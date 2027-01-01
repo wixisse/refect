@@ -6,7 +6,8 @@ import "./assets/fonts/InterVariable-Italic.ttf";
 import { AppTitleBar, TITLE_BAR_HEIGHT, customChrome } from "./src/chrome";
 import { EqualizerScreen } from "./src/equalizer";
 import { followLook } from "./src/look";
-import { shown, syncMiniWindow } from "./src/window";
+import { MiniScreen } from "./src/mini";
+import { mini, shown, syncMiniWindow } from "./src/window";
 
 followLook();
 
@@ -42,7 +43,7 @@ mount(() => (
   >
     <View class="flex-1 min-w-0 min-h-0 bg-background text-foreground">
       {customChrome && <AppTitleBar />}
-      <View class="flex-1 min-w-0 min-h-0"><EqualizerScreen /></View>
+      <View class="flex-1 min-w-0 min-h-0">{mini() ? <MiniScreen /> : <EqualizerScreen />}</View>
     </View>
   </Window>
 ));

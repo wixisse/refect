@@ -27,7 +27,7 @@ Refect 0.3 is the NSH + ELY rewrite.
 - **Fast editing**: undo/redo for band and preamp changes, reset band gain, band enable/disable, and band selection shortcuts
 - **Command palette** (`Ctrl/Cmd+K`): search and jump to pages, presets, outputs, actions, and themes
 - **Keyboard shortcuts sheet** (`?`) covering navigation, EQ editing, A/B, and undo/redo
-- **Mini mode**: the same Refect equalizer in a freely resizable floating window, starting at 420×240 and adjustable down to 320×200 or up to any size. The same layout adapts dynamically — sidebar drawer, wrapped faders and controls, compact spacing at tiny sizes, scrolling for the rest; the header mini button toggles back to the full window and restores its previous size and place. On Windows and macOS it remembers the compact size/placement in-session, keeps caption keys/traffic lights in their native spots, and offers a keep-on-top toggle
+- **Mini mode**: a compact floating window with a full-bleed live 24-band dotted spectrum visualiser and an output picker, freely resizable from 320×200 up to any size. The visualiser fills the window; the output selector switches outputs or toggles auto-follow, and `Esc` returns to the full equalizer with its previous size and place. On Windows and macOS it keeps caption keys/traffic lights in their native positions and remembers its compact size/placement during the session
 - **App-drawn window controls (Windows & macOS)**: Refect draws its own title bar and controls inside the native window frame — caption keys on Windows, traffic lights on macOS, in both full and mini mode — with native drag, double-click maximize/zoom, Windows 11 Snap Layouts over the maximize key, shadows, resize borders, full screen and Mission Control/Stage Manager
 - **Preset sidebar**: collapsible color-coded groups with counts, active-preset marker, hover curve preview, search, filter/sort/density options, and a drawer below 1100 px width that reveals on left-edge hover
 - **Library**: bundled AutoEQ and Listening packs plus the optional OPRA Community catalog (12,594 headphone profiles, loaded in batches of 100), with creator/measurement details and clear installed styling
@@ -143,7 +143,7 @@ On Linux the installer places the app in `~/.local/share/refect/app`, links `ref
 | `A` / `B` | Play A / B slot while comparing |
 | `Ctrl/Cmd+Z` | Undo |
 | `Ctrl/Cmd+Shift+Z` | Redo |
-| `Esc` | Close overlay / go back |
+| `Esc` | Close overlay / go back; exits Mini mode |
 
 ## Themes and appearance
 

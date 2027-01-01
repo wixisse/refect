@@ -931,36 +931,20 @@ test("hiding a sidebar that is on its way out asks for nothing", async () => {
   expect(sent).toEqual([{ cmd: "settings", set: { sidebar_pinned: false } }]);
 });
 
-test("mini mode keeps the same equalizer layout and fits small windows", async () => {
+test("mini mode shows a mini visualiser and output picker", async () => {
   const sent: Command[] = [];
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("Late Night");
   await app.press("label:Mini mode");
-  await app.waitFor("label:Full mode");
-  expect(app.shows("label:Keep on top")).toBe(true);
-  expect(app.shows("Apps")).toBe(true);
-  expect(app.shows("Preamp")).toBe(true);
-  await app.press("label:Keep on top");
-  await app.press("label:Full mode");
-  await app.waitFor("label:Mini mode");
-  await app.press("label:Mini mode");
-  await app.waitFor("label:Full mode");
-  await app.setViewport(360, 220);
-  await app.waitFor("Late Night");
-  expect(app.shows("Apps")).toBe(true);
-  await app.setViewport(1120, 740);
-  await app.press("label:Full mode");
-  await app.waitFor("label:Mini mode");
-});
-
-test("mini mode keeps headset noise control when the headset supports it", async () => {
-  const sent: Command[] = [];
-  const app = await open("./test/Noise.tsx", { ...wide, modules: presets(sent) });
-  await app.waitFor("Late Night");
-  await app.press("label:Mini mode");
-  await app.waitFor("label:Full mode");
-  await app.press("label:Transparency");
-  await app.waitUntil(() => sent.some((command) => command.cmd === "noise-mode" && command.mode === "transparency"));
+  await app.waitFor("label:Output");
+  expect(app.shows("label:Spectrum")).toBe(true);
+  expect(app.shows("Late Night")).toBe(false);
+  expect(app.shows("Apps")).toBe(false);
+  await app.press("label:Output");
+  await app.press("Headphones");
+  await app.waitUntil(() => sent.some((command) => command.cmd === "output" && command.name === "b"));
+  await app.setViewport(320, 200);
+  await app.waitFor("label:Output");
 });
 
 test("the selected band gain resets and undoes", async () => {

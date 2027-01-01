@@ -8,7 +8,7 @@ import { stageMeters, watchStageMeters } from "./meters";
 import { Underline } from "./underline";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
-import { DotIcon, DotIconButton } from "./icons";
+import { DotIconButton } from "./icons";
 import { Dropdown } from "./menu";
 import type { DropdownItem } from "./menu";
 import { Checkup } from "./checkup";
@@ -19,7 +19,7 @@ import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
 import type { App, Band, BassSettings, DynamicsSettings, NoiseControl, NoiseMode, OutputSettings, SpatialSettings, Status } from "./session";
 import { Settings } from "./settings";
-import { drawer, deleting, mini, miniPinned, page, setMini, setMiniPinned, show } from "./window";
+import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
 
 /** The least room, in points, that the faders and the dials fit in side by side, and the curve and the apps. */
@@ -74,23 +74,8 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
           <BypassToggle name="Refect" checked={!props.status.bypass} onChange={(e) => setBypass(!e.active)} />
         </View>
         <AbControl status={props.status} />
-        <View class="h-12 flex-row items-center gap-2">
-          {mini() && platform.os !== "linux" && (
-            <View
-              role="switch"
-              accessibilityLabel={copy.keepOnTop}
-              accessibilityState={{ checked: miniPinned() }}
-              class={`size-8 shrink-0 items-center justify-center rounded-[4px] border-2 ${miniPinned() ? "border-accent bg-accent text-accent-foreground" : "border-muted-foreground bg-card text-muted-foreground"}`}
-              onPress={() => setMiniPinned(!untracked(miniPinned))}
-            >
-              <DotIcon glyph="pin" />
-            </View>
-          )}
-          <DotIconButton
-            glyph={mini() ? "restore" : "mini"}
-            label={mini() ? copy.fullMode : copy.miniMode}
-            onPress={() => setMini(!untracked(mini))}
-          />
+        <View class="h-12 justify-center">
+          <DotIconButton glyph="mini" label={copy.miniMode} onPress={() => setMini(true)} />
         </View>
       </View>
       <LevelMeter />

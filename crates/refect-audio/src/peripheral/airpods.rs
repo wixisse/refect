@@ -5,6 +5,7 @@
 //! listening-mode setting (`0x09` / `0x0D`). Capabilities are gated on the
 //! reported model number so non-ANC AirPods never show the controls.
 
+use super::device::BtInfo;
 use super::linux::L2capSocket;
 use super::{NoiseControl, NoiseMode};
 use std::io;
@@ -75,6 +76,35 @@ pub fn modes_for_model(model: &str) -> Option<Vec<NoiseMode>> {
     }
 }
 
+/// Beats model IDs advertised in the Bluetooth modalias; only ANC-capable models are listed.
+pub fn beats_modes(info: &BtInfo, fallback_name: &str) -> Option<Vec<NoiseMode>> {
+    const ANC_TRANSPARENCY: &[NoiseMode] = &[NoiseMode::Off, NoiseMode::Anc, NoiseMode::Transparency];
+    if let Some(product) = info.product_id {
+        match product {
+            0x2017 | 0x2012 | 0x2016 | 0x2011 | 0x200c | 0x202f => return Some(ANC_TRANSPARENCY.to_vec()),
+            0x2009 => return Some(vec![NoiseMode::Off, NoiseMode::Anc]),
+            _ => {}
+        }
+    }
+    let text = format!("{} {}", fallback_name, info.searchable()).to_ascii_lowercase();
+    if [
+        "beats studio pro",
+        "beats fit pro",
+        "beats studio buds",
+        "beats solo pro",
+        "powerbeats fit",
+    ]
+    .iter()
+    .any(|name| text.contains(name))
+    {
+        Some(ANC_TRANSPARENCY.to_vec())
+    } else if text.contains("beats studio3") || text.contains("beats studio 3") {
+        Some(vec![NoiseMode::Off, NoiseMode::Anc])
+    } else {
+        None
+    }
+}
+
 /// Parses the `0x1D` device information packet: name, model number, manufacturer.
 pub fn parse_metadata(packet: &[u8]) -> Option<(String, String, String)> {
     const PREFIX: [u8; 5] = [0x04, 0x00, 0x04, 0x00, 0x1d];
@@ -110,6 +140,7 @@ pub fn parse_mode_packet(packet: &[u8]) -> Option<NoiseMode> {
 pub struct Session {
     socket: L2capSocket,
     name: String,
+    family: &'static str,
     modes: Vec<NoiseMode>,
     mode: NoiseMode,
     pending: Option<(NoiseMode, Instant)>,
@@ -119,7 +150,7 @@ impl Session {
     pub fn control(&self) -> NoiseControl {
         NoiseControl {
             device: self.name.clone(),
-            family: "AirPods",
+            family: self.family,
             modes: self.modes.clone(),
             mode: self.mode,
         }
@@ -186,7 +217,8 @@ impl Session {
     }
 }
 
-pub fn connect(mac: &str, fallback_name: &str) -> Result<Session, String> {
+pub fn connect(mac: &str, fallback_name: &str, info: &BtInfo) -> Result<Session, String> {
+    let beats = beats_modes(info, fallback_name);
     let socket = L2capSocket::connect(mac, AAP_PSM, Duration::from_secs(2))?;
     socket
         .set_timeout(Duration::from_millis(250))
@@ -222,7 +254,7 @@ pub fn connect(mac: &str, fallback_name: &str) -> Result<Session, String> {
     let mut metadata: Option<(String, String)> = None;
     let mut initial_mode: Option<NoiseMode> = None;
     let dump_deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < dump_deadline && (metadata.is_none() || initial_mode.is_none()) {
+    while Instant::now() < dump_deadline && (initial_mode.is_none() || (metadata.is_none() && beats.is_none())) {
         match socket.recv(&mut buffer) {
             Ok(0) => return Err("AirPods closed the control channel".into()),
             Ok(n) => {
@@ -239,15 +271,31 @@ pub fn connect(mac: &str, fallback_name: &str) -> Result<Session, String> {
             Err(error) => return Err(format!("AirPods startup failed: {error}")),
         }
     }
-    let (name, model) = metadata.ok_or("AirPods did not report their model")?;
-    let modes = modes_for_model(&model).ok_or("These AirPods do not support noise control")?;
+    let (reported_name, metadata_modes) = match metadata {
+        Some((name, model)) => (Some(name), modes_for_model(&model)),
+        None => (None, None),
+    };
+    let looks_beats = beats.is_some() || info.searchable().contains("beats");
+    let (modes, family) = if let Some(found) = metadata_modes {
+        if looks_beats {
+            (beats.unwrap_or(found), "Beats")
+        } else {
+            (found, "AirPods")
+        }
+    } else if let Some(found) = beats {
+        (found, "Beats")
+    } else {
+        return Err("This headset does not support noise control".into());
+    };
     let mode = initial_mode.filter(|mode| modes.contains(mode)).unwrap_or(modes[0]);
     socket
         .set_nonblocking(true)
         .map_err(|e| format!("Could not keep AirPods connected: {e}"))?;
+    let name = reported_name.filter(|name| !name.is_empty()).unwrap_or_else(|| fallback_name.to_string());
     Ok(Session {
         socket,
-        name: if name.is_empty() { fallback_name.to_string() } else { name },
+        name,
+        family,
         modes,
         mode,
         pending: None,
@@ -303,6 +351,22 @@ mod tests {
         assert_eq!(modes_for_model("A3454"), Some(vec![NoiseMode::Off, NoiseMode::Anc, NoiseMode::Transparency, NoiseMode::Adaptive]));
         assert_eq!(modes_for_model("A3053"), None);
         assert_eq!(modes_for_model("unknown"), None);
+    }
+
+    #[test]
+    fn beats_capabilities_gate_on_model() {
+        let info = |product: u16| BtInfo { vendor_id: Some(0x004c), product_id: Some(product), ..BtInfo::default() };
+        assert_eq!(
+            beats_modes(&info(0x2017), "Beats Studio Pro"),
+            Some(vec![NoiseMode::Off, NoiseMode::Anc, NoiseMode::Transparency])
+        );
+        assert_eq!(beats_modes(&info(0x2009), "Beats Studio3"), Some(vec![NoiseMode::Off, NoiseMode::Anc]));
+        assert_eq!(beats_modes(&info(0x2025), "Beats Solo4"), None);
+        assert_eq!(
+            beats_modes(&BtInfo { name: "Beats Fit Pro".into(), ..BtInfo::default() }, "Beats Fit Pro"),
+            Some(vec![NoiseMode::Off, NoiseMode::Anc, NoiseMode::Transparency])
+        );
+        assert_eq!(beats_modes(&BtInfo { name: "Beats Flex".into(), ..BtInfo::default() }, "Beats Flex"), None);
     }
 
     #[test]

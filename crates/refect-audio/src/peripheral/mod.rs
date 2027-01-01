@@ -358,7 +358,7 @@ fn probe(output: &str) -> Result<Option<Active>, String> {
     let name = info.display_name();
     match classify(&info) {
         Some(Family::AirPods) => {
-            let session = airpods::connect(&mac, &name)?;
+            let session = airpods::connect(&mac, &name, &info)?;
             let state = session.control();
             if state.modes.len() <= 1 {
                 return Ok(None);

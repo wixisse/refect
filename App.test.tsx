@@ -13,6 +13,24 @@ test("the equalizer shows the preset, the output and the apps", async () => {
   const app = await open("./test/Demo.tsx", { width: 1120, height: 740 });
   await app.waitFor("Late Night");
   for (const text of ["Studio Monitors", "Music", "Browser", "16k"]) expect(app.shows(text)).toBe(true);
+  expect(app.shows("Noise control")).toBe(false);
+});
+
+test("headset noise control appears only when the selected headset supports it", async () => {
+  const sent: string[] = [];
+  const app = await open("./test/Noise.tsx", {
+    width: 1360,
+    height: 2000,
+    modules: answering((command) => sent.push(command)),
+  });
+  await app.waitFor("Late Night");
+  await app.waitFor("Noise control");
+  expect(app.shows("SONY · WH-1000XM5")).toBe(true);
+  expect(app.shows("NOISE CANCELLING")).toBe(true);
+  expect(app.shows("TRANSPARENCY")).toBe(true);
+  await app.press("label:Transparency");
+  await new Promise((done) => setTimeout(done, 120));
+  expect(sent.some((line) => JSON.parse(line).cmd === "noise-mode" && JSON.parse(line).mode === "transparency")).toBe(true);
 });
 
 test("dragging a point on the curve moves its band and says when nothing answers", async () => {

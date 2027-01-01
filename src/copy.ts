@@ -345,6 +345,13 @@ export const copy = {
   get spatialRate() { return t("copy.spatialRate"); },
   get spatialRoomMix() { return t("copy.spatialRoomMix"); },
   get spatialOrbit() { return t("copy.spatialOrbit"); },
+  get noiseControl() { return t("copy.noiseControl"); },
+  get noiseMode() { return t("copy.noiseMode"); },
+  get noiseControlHint() { return t("copy.noiseControlHint"); },
+  get noiseOff() { return t("copy.noiseOff"); },
+  get noiseAnc() { return t("copy.noiseAnc"); },
+  get noiseTransparency() { return t("copy.noiseTransparency"); },
+  get noiseAdaptive() { return t("copy.noiseAdaptive"); },
 };
 
 /** Filter types in the order the kind index `Equalizer.response` takes, with the names commands take. */

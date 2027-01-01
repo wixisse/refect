@@ -81,6 +81,7 @@ refect-cli output "Built-in Speaker"
 refect-cli output next                    # cycle hardware outputs
 refect-cli output auto on                 # switch to new headphones, return when they leave
 refect-cli output auto off
+refect-cli noise anc                      # headset noise mode: off, anc, transparency or adaptive (when supported)
 refect-cli apps                           # app streams with ids
 refect-cli app-volume 42 60               # 0..100 percent
 refect-cli app-mute 42 on                 # or without on/off to toggle
@@ -116,6 +117,7 @@ The local control channel accepts these JSON requests directly, even though `ref
 - `{"cmd":"spatial","set":{"enabled":true,"mode":"room","space":"big-hall","amount":65,"bass_cutoff":120}}` — updates any subset of spatial settings (`mode`: `crossfeed`, `wide`, `room`, `3d`, `binaural`, `upmix`, `concert`, `8d`; mode fields `crossfeed_delay_ms`, `crossfeed_tone_hz`, `wide_focus_hz`, `wide_center`, `room_decay`, `room_damping`, `room_width`, `room_diffusion`, `three_d_rate_hz`, `three_d_sway`, `three_d_air`, `three_d_elevation`, `three_d_depth`, `binaural_angle`, `binaural_depth`, `upmix_width`, `upmix_height`, `upmix_depth`, `concert_width`, `concert_height`, `concert_depth`, `orbit_pattern`, `eight_d_rate_hz`, `eight_d_depth`, `eight_d_room`) atomically; rejected changes leave all settings untouched.
 - `{"cmd":"preset-list","filter":...,"sort":...,"compact":...}` — updates sidebar preset list options. At least one field must be provided.
 - `{"cmd":"autoload","output":"<name>","off":true}` — removes the autoload link for the named output, or for the current output when `output` is omitted.
+- `{"cmd":"noise-mode","mode":"anc"}` — sets the selected output headset's noise mode (`off`, `anc`, `transparency`, `adaptive`); fails unless `status.noise_control` reports that mode as supported.
 - `{"cmd":"ping"}` — checks whether Refect is listening and returns `{"ok":true,"data":{"pong":true,"pid":<pid>}}` with the running process ID.
 - `{"cmd":"autoload","open":true}` — links the currently open preset to the current output.
 

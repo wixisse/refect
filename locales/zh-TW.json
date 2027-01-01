@@ -343,6 +343,13 @@
     "spatialOrbitSpiral": "Spiral",
     "spatialRate": "Rate",
     "spatialRoomMix": "Room mix",
-    "spatialOrbit": "8D orbit"
+    "spatialOrbit": "8D orbit",
+    "noiseControl": "Noise control",
+    "noiseMode": "Listening mode",
+    "noiseControlHint": "Switches the connected headset's own noise control. Off, noise cancelling, transparency and adaptive only appear when the headset supports them.",
+    "noiseOff": "Off",
+    "noiseAnc": "Noise cancelling",
+    "noiseTransparency": "Transparency",
+    "noiseAdaptive": "Adaptive"
   }
 }

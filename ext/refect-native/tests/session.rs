@@ -58,7 +58,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
         keys(&status),
         [
             "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bass", "bypass", "chain_lock", "creating", "dynamics", "engine", "error", "library", "linked",
-            "look", "output", "output_label", "output_stage", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
+            "look", "noise_control", "output", "output_label", "output_stage", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
         ]
     );
     assert_eq!(keys(&status["preset"]), ["bands", "current", "group", "modified", "name", "opened", "preamp"]);
@@ -682,6 +682,17 @@ fn dynamics_and_bass_settings_round_trip_and_validate() {
     assert_eq!(refuse(&mut s, json!({"cmd": "bass", "set": {"unknown": 1}})), "unknown bass setting \"unknown\"");
     let off = ask(&mut s, json!({"cmd": "bass", "set": {"mono_below_hz": 0}}));
     assert_eq!(off["bass"]["mono_below_hz"], 0.0);
+}
+
+#[test]
+fn a_noise_mode_needs_a_supported_headset() {
+    let (_folder, mut s) = session("noise");
+    let status = ask(&mut s, json!({"cmd": "status"}));
+    assert!(status["noise_control"].is_null());
+    let error = refuse(&mut s, json!({"cmd": "noise-mode", "mode": "anc"}));
+    assert!(error.contains("No supported headset"), "{error}");
+    let error = refuse(&mut s, json!({"cmd": "noise-mode", "mode": "loud"}));
+    assert!(error.contains("mode must be"), "{error}");
 }
 
 #[test]

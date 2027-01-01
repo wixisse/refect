@@ -71,6 +71,8 @@ Live control (talks to the running Refect):
   output <name|label|index>      Switch equalized playback to an output
   output next                    Cycle to the next hardware output
   output auto [on|off]           Switch to new headphones, return when they leave
+  noise <off|anc|transparency|adaptive>
+                                 Set the selected headset's noise mode (when supported)
   apps                           List application audio streams
   ab [a|b|on|off|toggle]         Run an A/B comparison of two versions of the open preset
   ab --match on|off              Match the loudness of the two A/B slots
@@ -227,6 +229,14 @@ fn status_summary(status: &Value) -> String {
             "off".into()
         };
         lines.push(format!("Spatial {line}"));
+    }
+    if let Some(noise) = status.get("noise_control").filter(|value| !value.is_null()) {
+        lines.push(format!(
+            "Noise   {} · {} ({})",
+            noise["mode"].as_str().unwrap_or("?"),
+            noise["device"].as_str().unwrap_or("?"),
+            noise["family"].as_str().unwrap_or("?")
+        ));
     }
     if let Some(error) = status["error"].as_str() {
         lines.push(format!("Error   {error}"));
@@ -1012,6 +1022,13 @@ fn main() {
                 emit(json_mode, Err("usage: refect-cli output <name|label|index|next|auto [on|off]>".into()));
             }
             rpc(json!({"cmd": "output", "name": query.trim()})).map(|s| (s.clone(), status_summary(&s)))
+        }
+        "noise" | "noise-mode" => {
+            let mode = rest.first().map(|s| s.as_str()).unwrap_or("");
+            if !matches!(mode, "off" | "anc" | "transparency" | "adaptive") {
+                emit(json_mode, Err("usage: refect-cli noise <off|anc|transparency|adaptive>".into()));
+            }
+            rpc(json!({"cmd": "noise-mode", "mode": mode})).map(|s| (s.clone(), status_summary(&s)))
         }
         "ab" => {
             let mut cmd = json!({"cmd": "ab"});

@@ -14,10 +14,10 @@ import type { DropdownItem } from "./menu";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBass, setBypass, setDynamics, setLook, setOutput, setOutputStage, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
+import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBass, setBypass, setDynamics, setLook, setNoiseMode, setOutput, setOutputStage, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import type { App, Band, BassSettings, DynamicsSettings, OutputSettings, SpatialSettings, Status } from "./session";
+import type { App, Band, BassSettings, DynamicsSettings, NoiseControl, NoiseMode, OutputSettings, SpatialSettings, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
@@ -819,11 +819,51 @@ function OutputPanel(props: { status: Status }) {
   );
 }
 
+const NOISE_LABEL: Record<NoiseMode, () => string> = {
+  off: () => copy.noiseOff,
+  anc: () => copy.noiseAnc,
+  transparency: () => copy.noiseTransparency,
+  adaptive: () => copy.noiseAdaptive,
+};
+
+/** Headset noise control, shown only while the selected output reports support. */
+function NoisePanel(props: { status: Status }) {
+  const control = (): NoiseControl => props.status.noise_control!;
+  const modes = () => control().modes;
+  const items = () => modes().map((mode) => NOISE_LABEL[mode]());
+  const current = () => Math.max(0, modes().indexOf(control().mode));
+  return (
+    <View testID="noise-control" class="gap-4">
+      <View class="flex-row flex-wrap items-center justify-between gap-4">
+        <StageTitle label={copy.noiseControl} active={control().mode !== "off"} />
+        <Text class="shrink-0 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground truncate">{control().family} · {control().device}</Text>
+      </View>
+      <View class="flex-row flex-wrap items-center gap-x-6 gap-y-3">
+        <SegmentedControl
+          label={copy.noiseMode}
+          items={items()}
+          value={current()}
+          onChange={(e) => {
+            const mode = modes()[e.index];
+            if (mode && mode !== control().mode) setNoiseMode(mode);
+          }}
+        />
+      </View>
+      <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.noiseControlHint}</Text>
+    </View>
+  );
+}
+
 /** The processing chain under the bands: every stage flat in the page, reachable by normal scrolling. */
 function ProcessingSections(props: { status: Status }) {
   watchStageMeters();
   return (
     <View class="border-y border-border">
+      {props.status.noise_control && (
+        <View class="border-b border-border py-5">
+          <NoisePanel status={props.status} />
+        </View>
+      )}
       <View class="py-5">
         <DynamicsPanel status={props.status} />
       </View>

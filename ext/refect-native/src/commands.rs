@@ -416,6 +416,14 @@ pub fn status(s: &Session) -> Value {
     });
     let shown: Vec<usize> = Group::ALL.iter().flat_map(|&group| state.listed(group, "")).collect();
     let counts: Vec<usize> = PresetFilter::ALL.iter().map(|&filter| state.filter_count(filter)).collect();
+    let noise_control = s.noise_control().map(|noise| {
+        json!({
+            "device": noise.device,
+            "family": noise.family,
+            "mode": noise.mode.key(),
+            "modes": noise.modes.iter().map(|mode| mode.key()).collect::<Vec<_>>(),
+        })
+    });
     json!({
         "engine": engine,
         "error": s.problem(),
@@ -443,6 +451,7 @@ pub fn status(s: &Session) -> Value {
         },
         "output": selected,
         "output_label": label,
+        "noise_control": noise_control,
         "preset": {
             "name": preset.name,
             "group": current.map_or("Custom", |i| state.entries()[i].group.title()),
@@ -700,6 +709,7 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
             "" => Err("a name is required to save a new preset".into()),
             given => s.state.save_as(given),
         },
+        "noise-mode" => s.set_noise_mode(text("mode")),
         "auto-output" => {
             let on = on.unwrap_or(!s.state.settings().auto_output);
             s.state.change_settings(|settings| settings.auto_output = on)?;

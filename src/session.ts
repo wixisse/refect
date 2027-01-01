@@ -89,6 +89,16 @@ export interface App {
   mute: boolean;
 }
 
+export type NoiseMode = "off" | "anc" | "transparency" | "adaptive";
+
+/** Noise control offered by the selected output's headset, when it supports any. */
+export interface NoiseControl {
+  device: string;
+  family: string;
+  mode: NoiseMode;
+  modes: NoiseMode[];
+}
+
 /** A preset in My presets, Community, or an installed AutoEQ or Listening one. */
 export interface Listed {
   index: number;
@@ -173,6 +183,8 @@ export interface Status {
   preset_list: PresetList & { shown: number[]; counts: number[] };
   /** Whether Refect plays where the system does by default. */
   auto_output: boolean;
+  /** Headset noise control, present only when the selected output supports it. */
+  noise_control?: NoiseControl | null;
   outputs: Output[];
   apps: App[];
   /** The A/B comparison while it is on. */
@@ -605,6 +617,14 @@ export function setBass(change: Partial<BassSettings>) {
     next: (set) => [{ cmd: "bass", set }, null],
   };
   send("bass", plan, change);
+}
+
+export function setNoiseMode(mode: NoiseMode) {
+  const plan: Plan<{ mode: NoiseMode }> = {
+    show: (s, change) => (s.noise_control ? { ...s, noise_control: { ...s.noise_control, mode: change.mode } } : s),
+    next: (change) => [{ cmd: "noise-mode", mode: change.mode }, null],
+  };
+  send("noise", plan, { mode });
 }
 
 export function setOutputStage(change: Partial<OutputSettings>) {

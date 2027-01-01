@@ -1,6 +1,7 @@
 //! The session: one thread owns the presets, the engine and the last look at the system's audio.
 
 use crate::commands;
+use refect_audio::peripheral::{NoiseControl, NoiseMode, PeripheralHandle};
 use refect_audio::{DeviceRole, Handle, OutputDevice, Shared, Snapshot, Status, device_role, next_output, system};
 use refect_core::appearance::{self, Surroundings};
 use refect_core::control::{Listener, Server};
@@ -62,6 +63,7 @@ struct Audio {
     /// Ends before the engine: a late look would take the default output again.
     watch: Watch,
     engine: Handle,
+    peripheral: PeripheralHandle,
 }
 
 /// What the window reads without waiting for the session.
@@ -237,6 +239,10 @@ pub struct Session {
     problems: BTreeMap<&'static str, String>,
     /// The first look at the audio after startup, which restores the saved output.
     first_look: bool,
+    /// Noise control reported by the selected output's headset, when supported.
+    noise: Option<NoiseControl>,
+    /// The output last sent to the headset worker.
+    noise_target: String,
 }
 
 impl Session {
@@ -261,6 +267,8 @@ impl Session {
             view: Arc::default(),
             problems: BTreeMap::new(),
             first_look: true,
+            noise: None,
+            noise_target: String::new(),
         };
         session.check_state();
         session
@@ -313,6 +321,40 @@ impl Session {
 
     pub(crate) fn appearance(&self) -> Value {
         appearance::data(self.state.settings(), self.omarchy.as_ref(), self.around)
+    }
+
+    /// The selected output headset's noise-control capabilities and current mode.
+    pub(crate) fn noise_control(&self) -> Option<&NoiseControl> {
+        self.noise.as_ref()
+    }
+
+    /// Follows the selected output and any mode change the headset reports.
+    fn sync_noise(&mut self) -> bool {
+        let target = self.output();
+        let Some(audio) = self.audio.as_ref() else { return false };
+        if target != self.noise_target {
+            self.noise_target = target;
+            audio.peripheral.set_target(&self.noise_target);
+        }
+        let next = audio.peripheral.state();
+        if next != self.noise {
+            self.noise = next;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Sends a noise mode change to the selected output's headset.
+    pub(crate) fn set_noise_mode(&mut self, mode: &str) -> Result<(), String> {
+        let mode = NoiseMode::parse(mode).ok_or("mode must be off, anc, transparency or adaptive")?;
+        let result = match self.audio.as_ref() {
+            Some(audio) => audio.peripheral.set_mode(mode),
+            None => Err("No supported headset is selected.".into()),
+        };
+        result?;
+        self.sync_noise();
+        Ok(())
     }
 
     fn apply(&self) {
@@ -614,6 +656,7 @@ impl Session {
         }
         let answer = commands::answer(self, command);
         self.apply();
+        self.sync_noise();
         self.publish();
         answer
     }
@@ -622,6 +665,7 @@ impl Session {
         self.check_theme();
         self.apply();
         self.check_engine();
+        self.sync_noise();
         self.publish();
         let (mut themed, mut published) = (Instant::now(), Instant::now());
         loop {
@@ -648,6 +692,7 @@ impl Session {
                 Ok(Event::Stop) | Err(RecvTimeoutError::Disconnected) => return,
             };
             changed |= self.check_engine();
+            changed |= self.sync_noise();
             if themed.elapsed() >= THEME_CHECK {
                 themed = Instant::now();
                 changed |= self.check_theme();
@@ -706,7 +751,7 @@ fn start_audio(events: Sender<Event>) -> Audio {
         }
     });
     let thread = watching.map_err(|e| stopped.send(Event::LookingStopped(e.to_string()))).ok();
-    Audio { watch: Watch { rescan: Some(rescan), thread }, engine }
+    Audio { watch: Watch { rescan: Some(rescan), thread }, engine, peripheral: PeripheralHandle::spawn() }
 }
 
 fn error(message: impl Into<String>) -> Value {

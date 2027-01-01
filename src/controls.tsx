@@ -43,7 +43,7 @@ export function AbControl(props: { status: Status }) {
   );
 }
 
-export function OutputMenu(props: { status: Status }) {
+export function OutputMenu(props: { status: Status; compact?: boolean; class?: string }) {
   // The dropdown's children outlive a single render; read the live status so
   // the follow switch flips both ways while the menu stays open.
   const current = () => status() ?? props.status;
@@ -66,19 +66,20 @@ export function OutputMenu(props: { status: Status }) {
           role="button"
           accessibilityLabel={copy.output}
           accessibilityValue={{ text: chosen() }}
-          class="h-12 max-w-[240px] flex-row items-center gap-3 rounded-md border px-3 transition duration-100 ease-out"
-          style={{
-            backgroundColor: lit() ? tint(accent(), "24") : "transparent",
-            borderColor: lit() ? tint(accent(), "80") : "transparent",
-          }}
+          class={props.compact
+            ? `h-8 min-w-0 flex-row items-center gap-1.5 rounded-[4px] border bg-card px-2 transition duration-100 ease-out ${props.class ?? ""}`
+            : `h-12 max-w-[240px] flex-row items-center gap-3 rounded-md border px-3 transition duration-100 ease-out ${props.class ?? ""}`}
+          style={props.compact
+            ? { backgroundColor: lit() ? tint(accent(), "24") : undefined, borderColor: lit() ? tint(accent(), "80") : undefined }
+            : { backgroundColor: lit() ? tint(accent(), "24") : "transparent", borderColor: lit() ? tint(accent(), "80") : "transparent" }}
           onMouseEnter={() => hovered.set(true)}
           onMouseLeave={() => hovered.set(false)}
           onFocusIn={() => focused.set(true)}
           onFocusOut={() => focused.set(false)}
         >
-          <Text class="shrink text-sm font-semibold text-foreground truncate">{chosen()}</Text>
+          <Text class={`min-w-0 shrink truncate font-semibold text-foreground ${props.compact ? "text-xs" : "text-sm"}`}>{chosen()}</Text>
           <View class={lit() ? "text-accent" : "text-muted-foreground"}>
-            <DotIcon glyph="chevronDown" />
+            <DotIcon glyph="chevronDown" small={props.compact} />
           </View>
         </View>
       }
@@ -115,7 +116,7 @@ export function OutputMenu(props: { status: Status }) {
 const LEVEL_FRAME = 50;
 
 /** The output's RMS level on ELY's gallery LedBar, with RMS and peak headroom readouts. */
-export function LevelMeter() {
+export function LevelMeter(props: { fill?: boolean; segments?: number } = {}) {
   const level = signal(0);
   const rmsDb = signal(-60);
   const headroom = signal(60);
@@ -146,8 +147,8 @@ export function LevelMeter() {
   });
   const clipping = () => headroom() < 0;
   return (
-    <View testID="level" class="w-[232px] max-w-full gap-1">
-      <LedBar label={copy.outputLevel} value={level()} readout="{value}%" segments={20} size="small" />
+    <View testID="level" class={`${props.fill ? "w-full" : "w-[232px]"} max-w-full gap-1`}>
+      <LedBar label={copy.outputLevel} value={level()} readout="{value}%" segments={props.segments ?? 20} size="small" />
       <View class="flex-row items-center justify-between gap-2">
         <Text class="font-mono text-[10px] text-muted-foreground tabular-nums">{copy.levelRms(signed(rmsDb()))}</Text>
         <Text class={clipping() ? "font-mono text-[10px] text-destructive tabular-nums" : "font-mono text-[10px] text-muted-foreground tabular-nums"}>{clipping() ? copy.levelClip(Math.abs(headroom()).toFixed(1)) : copy.levelHeadroom(headroom().toFixed(1))}</Text>

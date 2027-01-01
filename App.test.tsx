@@ -936,12 +936,26 @@ test("mini mode shows a compact set of controls and returns to the full view", a
   const app = await open("./test/Demo.tsx", { ...wide, modules: presets(sent) });
   await app.waitFor("Late Night");
   await app.press("label:Mini mode");
-  await app.waitFor("FULL MODE");
+  await app.waitFor("label:Full mode");
+  expect(app.shows("label:Keep on top")).toBe(true);
   expect(app.shows("Apps")).toBe(false);
   await app.press("label:Increase preamp");
   await app.waitUntil(() => sent.some((command) => command.cmd === "preamp"));
-  await app.press("label:FULL MODE");
+  await app.setViewport(620, 320);
+  await app.waitFor("LIVE CURVE");
+  expect(app.shows("label:Dynamics")).toBe(true);
+  await app.press("label:Full mode");
   await app.waitFor("Apps");
+});
+
+test("mini mode shows headset noise control only when the headset supports it", async () => {
+  const sent: Command[] = [];
+  const app = await open("./test/Noise.tsx", { ...wide, modules: presets(sent) });
+  await app.waitFor("Late Night");
+  await app.press("label:Mini mode");
+  await app.waitFor("label:Full mode");
+  await app.press("label:Noise control: Noise cancelling");
+  await app.waitUntil(() => sent.some((command) => command.cmd === "noise-mode" && command.mode === "transparency"));
 });
 
 test("the selected band gain resets and undoes", async () => {

@@ -9,6 +9,8 @@ import type { Listed } from "./session";
 export const shown = signal(true);
 /** Whether the window shows the compact set of controls. */
 export const mini = signal(false);
+/** Whether the compact window stays above other windows on Windows/macOS. */
+export const miniPinned = signal(true);
 const MINI_WIDTH = 420;
 const MINI_HEIGHT = 240;
 const MINI_MIN_WIDTH = 360;
@@ -22,6 +24,8 @@ const FULL_HEIGHT = 820;
 
 type Placement = { mode?: "normal" | "maximized" | "fullScreen"; bounds: { origin: { x: number; y: number }; size: { width: number; height: number } } };
 let beforeMini: Placement | null = null;
+let lastMiniSize = { width: MINI_WIDTH, height: MINI_HEIGHT };
+let lastMiniPlacement: Placement | null = null;
 
 /** Whether a compact window has been resized to its largest size, so it should become the full equalizer. */
 export function miniMaxed(size: { width: number; height: number }) {
@@ -69,7 +73,7 @@ function miniAttributes(win: WindowRef) {
     minimizable: true,
     maximizable: true,
     closable: true,
-    level: "floating",
+    level: miniPinned() ? "floating" : "normal",
     titleBar: {
       style: "hidden",
       height: customChrome ? TITLE_BAR_HEIGHT : 40,
@@ -149,12 +153,25 @@ export function syncMiniWindow(preserve?: Placement | null) {
     }
     miniAttributes(win);
     if (!beforeMini && state) beforeMini = state.placement;
-    win.setBounds({ size: { width: MINI_WIDTH, height: MINI_HEIGHT }, animated: false });
+    if (!linux && lastMiniPlacement) {
+      win.setPlacement({ ...lastMiniPlacement, mode: "normal" });
+    } else {
+      const size = linux ? { width: MINI_WIDTH, height: MINI_HEIGHT } : lastMiniSize;
+      win.setBounds({ size, animated: false });
+    }
   } else if (transition) {
     if (linux) {
       const restored = hyprMini(win, false);
       fullAttributes(win, preserve ?? (restored ? null : undefined));
     } else {
+      const state = win.state();
+      if (state && state.mode === "normal" && !miniMaxed(state.bounds.size)) {
+        lastMiniSize = {
+          width: Math.max(MINI_MIN_WIDTH, Math.min(MINI_MAX_WIDTH - 1, Math.round(state.bounds.size.width))),
+          height: Math.max(MINI_MIN_HEIGHT, Math.min(MINI_MAX_HEIGHT - 1, Math.round(state.bounds.size.height))),
+        };
+        lastMiniPlacement = state.placement;
+      }
       fullAttributes(win, preserve ?? undefined);
     }
   }
@@ -162,6 +179,15 @@ export function syncMiniWindow(preserve?: Placement | null) {
 }
 
 /** Switches the window between the full equalizer and the compact controls, keeping the full size to return to. */
+/** Toggles whether the compact window stays above other windows on Windows/macOS. */
+export function setMiniPinned(on: boolean) {
+  if (on === untracked(miniPinned)) return;
+  miniPinned.set(on);
+  if (untracked(mini) && platform.os !== "linux") {
+    untracked(() => Window.get("main"))?.set({ level: on ? "floating" : "normal" });
+  }
+}
+
 export function setMini(on: boolean, options?: { keepPlacement?: boolean }) {
   if (on === untracked(mini)) return;
   const win = untracked(() => Window.get("main"));

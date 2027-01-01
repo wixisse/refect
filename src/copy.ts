@@ -96,6 +96,7 @@ export const copy = {
   get back() { return t("copy.back"); },
   get undo() { return t("copy.undo"); },
   get miniMode() { return t("copy.miniMode"); },
+  get keepOnTop() { return t("copy.keepOnTop"); },
   get fullMode() { return t("copy.fullMode"); },
   get previousPreset() { return t("copy.previousPreset"); },
   get nextPreset() { return t("copy.nextPreset"); },

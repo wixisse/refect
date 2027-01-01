@@ -350,6 +350,7 @@
     "noiseOff": "Off",
     "noiseAnc": "Noise cancelling",
     "noiseTransparency": "Transparency",
-    "noiseAdaptive": "Adaptive"
+    "noiseAdaptive": "Adaptive",
+    "keepOnTop": "Keep on top"
   }
 }

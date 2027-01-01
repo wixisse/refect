@@ -2,7 +2,7 @@ import { signal, Text, View } from "nsh";
 import { tint } from "./look";
 
 /** A glyph drawn as a dot matrix, in the dot style of the Doto headings. */
-export type DotGlyph = "plus" | "library" | "settings" | "arrowLeft" | "arrowRight" | "chevronDown" | "chevronRight" | "menu" | "close" | "more" | "search" | "check" | "edit" | "undo" | "redo" | "trash" | "minus" | "maximize" | "restore" | "copy" | "download" | "mini" | "pin";
+export type DotGlyph = "plus" | "library" | "settings" | "arrowLeft" | "arrowRight" | "chevronDown" | "chevronRight" | "menu" | "close" | "more" | "search" | "check" | "edit" | "undo" | "redo" | "trash" | "minus" | "maximize" | "restore" | "copy" | "download" | "mini" | "pin" | "expand";
 
 const PATTERNS: Record<DotGlyph, string[]> = {
   plus: ["...#...", "...#...", "...#...", "#######", "...#...", "...#...", "...#..."],
@@ -28,6 +28,7 @@ const PATTERNS: Record<DotGlyph, string[]> = {
   download: ["...#...", "...#...", "...#...", ".#...#.", "..#.#..", "...#...", "#######"],
   mini: ["#######", "#.....#", "#.....#", "#..###.", "#..#.#.", "#..###.", "#######"],
   pin: ["...#...", "..#.#..", ".#####.", "..#.#..", "..#.#..", "...#...", "...#..."],
+  expand: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
 };
 
 export function DotIcon(props: { glyph: DotGlyph; class?: string; small?: boolean }) {

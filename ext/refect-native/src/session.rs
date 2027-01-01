@@ -440,9 +440,21 @@ impl Session {
         let changed = snapshot != self.snapshot;
         let initial = std::mem::take(&mut self.first_look);
         let saved = self.state.output().to_owned();
+        let engine = self.audio.as_ref().map(|audio| audio.engine.device()).unwrap_or_default();
+        let is_personal = |name: &str| snapshot.outputs.iter().any(|o| o.name == name && device_role(o) == DeviceRole::Personal);
+        // On Windows the engine starts by keeping a headset that was the system default as
+        // playback; a previously saved built-in speaker must not pull it back on first look.
+        let keep_engine = initial
+            && cfg!(windows)
+            && self.state.settings().auto_output
+            && is_personal(&engine)
+            && !is_personal(&saved);
+        let saved_present = !saved.is_empty() && snapshot.outputs.iter().any(|o| o.name == saved);
         let preferred = if outdated {
             None
-        } else if initial && !saved.is_empty() && snapshot.outputs.iter().any(|o| o.name == saved) {
+        } else if keep_engine {
+            Some(engine)
+        } else if initial && saved_present {
             Some(saved)
         } else if self.state.settings().auto_output && !self.snapshot.outputs.is_empty() {
             let current = self.output();

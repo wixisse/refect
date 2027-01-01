@@ -4,6 +4,7 @@ import { BypassToggle } from "ely/audio";
 import { AbControl, LevelMeter, OutputMenu } from "./controls";
 import { Button, DropdownMenu, Fader, Knob, SegmentedControl, Switch, VolumeControl } from "ely/ui";
 import { copy, KINDS } from "./copy";
+import { Underline } from "./underline";
 import { Curve } from "./curve";
 import { hertz, shortHertz, signed } from "./format";
 import { DotIconButton } from "./icons";
@@ -12,10 +13,10 @@ import type { DropdownItem } from "./menu";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setAutoPreamp, setBass, setBypass, setDynamics, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
+import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBass, setBypass, setDynamics, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import type { App, Band, DynamicsSettings, SpatialSettings, Status } from "./session";
+import type { App, Band, BassSettings, DynamicsSettings, SpatialSettings, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
@@ -324,6 +325,37 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
 const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix", "concert"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
+/** Inline stage switch with the compact ELY track and theme accent colors. */
+function StateToggle(props: { name: string; active: boolean; onChange: (on: boolean) => void; label?: string }) {
+  return (
+    <View
+      role="switch"
+      accessibilityLabel={`${props.name}: ${props.active ? copy.switchOn : copy.switchOff}`}
+      accessibilityState={{ checked: props.active }}
+      class="h-7 flex-row items-center gap-2 rounded-md px-2 -mr-1"
+      onPress={() => props.onChange(!props.active)}
+    >
+      {props.label && <Text class="text-xs font-medium text-foreground">{props.label}</Text>}
+      <View class={`relative h-6 w-12 shrink-0 rounded-full border-2 transition duration-200 ease-out ${props.active ? "border-accent bg-accent" : "border-foreground bg-card"}`}>
+        <View
+          class={`absolute left-[2px] top-[2px] size-4 rounded-full border-2 border-foreground bg-card transition duration-200 ease-out ${props.active ? "translate-x-6" : "translate-x-0"}`}
+        />
+      </View>
+      <Text class={`font-mono text-xs font-semibold uppercase tracking-wider ${props.active ? "text-accent" : "text-muted-foreground"}`}>{props.active ? copy.switchOn : copy.switchOff}</Text>
+    </View>
+  );
+}
+
+/** Theme-colored underline that fills in from the left when its stage is on. */
+function StageTitle(props: { label: string; active: boolean }) {
+  return (
+    <View class="gap-1.5">
+      <Text class="text-base font-semibold text-foreground">{props.label}</Text>
+      <Underline active={props.active} />
+    </View>
+  );
+}
+
 /** Spatial audio panel: one toggle with mode, space and tone controls. */
 function SpatialPanel(props: { status: Status }) {
   const enabled = computed(() => props.status.spatial.enabled);
@@ -356,106 +388,88 @@ function SpatialPanel(props: { status: Status }) {
   const spaceItems = computed(() => [copy.spatialStudio, copy.spatialSmallRoom, copy.spatialBigHall, copy.spatialCathedral]);
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
   const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));
+  const apply = (change: Partial<SpatialSettings>) => setSpatial(enabled() ? change : { enabled: true, ...change });
   return (
-    <View class="flex-row items-start gap-x-6">
-      <View class="w-28 shrink-0">
-        <Switch label={copy.spatial} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setSpatial({ enabled: e.value })} />
+    <View class="gap-4">
+      <View class="flex-row items-center justify-between gap-4">
+        <StageTitle label={copy.spatial} active={enabled()} />
+        <StateToggle name={copy.spatial} active={enabled()} onChange={(on) => setSpatial({ enabled: on })} />
       </View>
-      <View class="flex-1 min-w-0 gap-4">
-        {enabled() ? (
-          <>
+      <View class={`gap-4 transition duration-200 ease-out ${enabled() ? "" : "opacity-60"}`}>
             <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-              <SegmentedControl label={copy.spatialMode} items={modeItems()} value={modeIndex()} onChange={(e) => setSpatial({ mode: SPATIAL_MODES[e.index] })} />
+              <SegmentedControl label={copy.spatialMode} items={modeItems()} value={modeIndex()} onChange={(e) => apply({ mode: SPATIAL_MODES[e.index] })} />
               {(mode() === "room" || mode() === "3d" || mode() === "upmix" || mode() === "concert") && (
-                <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => setSpatial({ space: SPATIAL_SPACES[e.index] })} />
+                <SegmentedControl label={copy.spatialSpace} items={spaceItems()} value={spaceIndex()} onChange={(e) => apply({ space: SPATIAL_SPACES[e.index] })} />
               )}
             </View>
             <View class="gap-4">
               <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-                <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={200} step={1} onChange={(amount) => setSpatial({ amount })} />
-                <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={800} step={10} onChange={(bass_cutoff) => setSpatial({ bass_cutoff })} />
+                <SpatialSlider label={copy.spatialAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={200} step={1} onChange={(amount) => apply({ amount })} />
+                <SpatialSlider label={copy.spatialBassMono} readout={bassCutoff() <= 0 ? copy.switchOff : Math.round(bassCutoff()) + " Hz"} value={bassCutoff()} min={0} max={800} step={10} onChange={(bass_cutoff) => apply({ bass_cutoff })} />
               </View>
               <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
               {mode() === "crossfeed" && (
                 <>
-                  <SpatialSlider label={copy.spatialDelay} readout={crossDelay().toFixed(2) + " ms"} value={crossDelay()} min={0.05} max={2} step={0.05} onChange={(crossfeed_delay_ms) => setSpatial({ crossfeed_delay_ms })} />
-                  <SpatialSlider label={copy.spatialTone} readout={Math.round(crossTone()) + " Hz"} value={crossTone()} min={200} max={6000} step={50} onChange={(crossfeed_tone_hz) => setSpatial({ crossfeed_tone_hz })} />
+                  <SpatialSlider label={copy.spatialDelay} readout={crossDelay().toFixed(2) + " ms"} value={crossDelay()} min={0.05} max={2} step={0.05} onChange={(crossfeed_delay_ms) => apply({ crossfeed_delay_ms })} />
+                  <SpatialSlider label={copy.spatialTone} readout={Math.round(crossTone()) + " Hz"} value={crossTone()} min={200} max={6000} step={50} onChange={(crossfeed_tone_hz) => apply({ crossfeed_tone_hz })} />
                 </>
               )}
               {mode() === "wide" && (
                 <>
-                  <SpatialSlider label={copy.spatialFocus} readout={Math.round(wideFocus()) + " Hz"} value={wideFocus()} min={20} max={2000} step={10} onChange={(wide_focus_hz) => setSpatial({ wide_focus_hz })} />
-                  <SpatialSlider label={copy.spatialCenter} readout={Math.round(wideCenter()) + "%"} value={wideCenter()} min={0} max={200} step={1} onChange={(wide_center) => setSpatial({ wide_center })} />
+                  <SpatialSlider label={copy.spatialFocus} readout={Math.round(wideFocus()) + " Hz"} value={wideFocus()} min={20} max={2000} step={10} onChange={(wide_focus_hz) => apply({ wide_focus_hz })} />
+                  <SpatialSlider label={copy.spatialCenter} readout={Math.round(wideCenter()) + "%"} value={wideCenter()} min={0} max={200} step={1} onChange={(wide_center) => apply({ wide_center })} />
                 </>
               )}
               {mode() === "room" && (
                 <>
-                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
-                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
-                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={0} max={200} step={5} onChange={(room_width) => setSpatial({ room_width })} />
-                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => setSpatial({ room_diffusion })} />
+                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => apply({ room_decay })} />
+                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => apply({ room_damping })} />
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(roomWidth()) + "%"} value={roomWidth()} min={0} max={200} step={5} onChange={(room_width) => apply({ room_width })} />
+                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => apply({ room_diffusion })} />
                 </>
               )}
               {mode() === "3d" && (
                 <>
-                  <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={1.5} step={0.01} onChange={(three_d_rate_hz) => setSpatial({ three_d_rate_hz })} />
-                  <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={200} step={5} onChange={(three_d_sway) => setSpatial({ three_d_sway })} />
-                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
-                  <SpatialSlider label={copy.spatialElevation} readout={Math.round(threeElevation()) + "%"} value={threeElevation()} min={0} max={200} step={5} onChange={(three_d_elevation) => setSpatial({ three_d_elevation })} />
-                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(threeDepth()) + "%"} value={threeDepth()} min={0} max={200} step={5} onChange={(three_d_depth) => setSpatial({ three_d_depth })} />
+                  <SpatialSlider label={copy.spatialSpeed} readout={threeRate().toFixed(2) + " Hz"} value={threeRate()} min={0.02} max={1.5} step={0.01} onChange={(three_d_rate_hz) => apply({ three_d_rate_hz })} />
+                  <SpatialSlider label={copy.spatialSway} readout={Math.round(threeSway()) + "%"} value={threeSway()} min={0} max={200} step={5} onChange={(three_d_sway) => apply({ three_d_sway })} />
+                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => apply({ three_d_air })} />
+                  <SpatialSlider label={copy.spatialElevation} readout={Math.round(threeElevation()) + "%"} value={threeElevation()} min={0} max={200} step={5} onChange={(three_d_elevation) => apply({ three_d_elevation })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(threeDepth()) + "%"} value={threeDepth()} min={0} max={200} step={5} onChange={(three_d_depth) => apply({ three_d_depth })} />
                 </>
               )}
               {mode() === "binaural" && (
                 <>
-                  <SpatialSlider label={copy.spatialAngle} readout={Math.round(binauralAngle()) + "°"} value={binauralAngle()} min={15} max={90} step={1} onChange={(binaural_angle) => setSpatial({ binaural_angle })} />
-                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(binauralDepth()) + "%"} value={binauralDepth()} min={0} max={200} step={5} onChange={(binaural_depth) => setSpatial({ binaural_depth })} />
-                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => setSpatial({ three_d_air })} />
+                  <SpatialSlider label={copy.spatialAngle} readout={Math.round(binauralAngle()) + "°"} value={binauralAngle()} min={15} max={90} step={1} onChange={(binaural_angle) => apply({ binaural_angle })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(binauralDepth()) + "%"} value={binauralDepth()} min={0} max={200} step={5} onChange={(binaural_depth) => apply({ binaural_depth })} />
+                  <SpatialSlider label={copy.spatialAir} readout={Math.round(threeAir()) + "%"} value={threeAir()} min={0} max={200} step={5} onChange={(three_d_air) => apply({ three_d_air })} />
                 </>
               )}
               {mode() === "upmix" && (
                 <>
-                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(upmixWidth()) + "%"} value={upmixWidth()} min={0} max={200} step={5} onChange={(upmix_width) => setSpatial({ upmix_width })} />
-                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(upmixHeight()) + "%"} value={upmixHeight()} min={0} max={200} step={5} onChange={(upmix_height) => setSpatial({ upmix_height })} />
-                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(upmixDepth()) + "%"} value={upmixDepth()} min={0} max={200} step={5} onChange={(upmix_depth) => setSpatial({ upmix_depth })} />
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(upmixWidth()) + "%"} value={upmixWidth()} min={0} max={200} step={5} onChange={(upmix_width) => apply({ upmix_width })} />
+                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(upmixHeight()) + "%"} value={upmixHeight()} min={0} max={200} step={5} onChange={(upmix_height) => apply({ upmix_height })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(upmixDepth()) + "%"} value={upmixDepth()} min={0} max={200} step={5} onChange={(upmix_depth) => apply({ upmix_depth })} />
                 </>
               )}
               {mode() === "concert" && (
                 <>
-                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(concertWidth()) + "%"} value={concertWidth()} min={0} max={200} step={5} onChange={(concert_width) => setSpatial({ concert_width })} />
-                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(concertHeight()) + "%"} value={concertHeight()} min={0} max={200} step={5} onChange={(concert_height) => setSpatial({ concert_height })} />
-                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(concertDepth()) + "%"} value={concertDepth()} min={0} max={200} step={5} onChange={(concert_depth) => setSpatial({ concert_depth })} />
-                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => setSpatial({ room_decay })} />
-                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => setSpatial({ room_damping })} />
-                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => setSpatial({ room_diffusion })} />
+                  <SpatialSlider label={copy.spatialWidth} readout={Math.round(concertWidth()) + "%"} value={concertWidth()} min={0} max={200} step={5} onChange={(concert_width) => apply({ concert_width })} />
+                  <SpatialSlider label={copy.spatialHeight} readout={Math.round(concertHeight()) + "%"} value={concertHeight()} min={0} max={200} step={5} onChange={(concert_height) => apply({ concert_height })} />
+                  <SpatialSlider label={copy.spatialDepth} readout={Math.round(concertDepth()) + "%"} value={concertDepth()} min={0} max={200} step={5} onChange={(concert_depth) => apply({ concert_depth })} />
+                  <SpatialSlider label={copy.spatialDecay} readout={Math.round(roomDecay()) + "%"} value={roomDecay()} min={20} max={400} step={5} onChange={(room_decay) => apply({ room_decay })} />
+                  <SpatialSlider label={copy.spatialDamping} readout={Math.round(roomDamping()) + "%"} value={roomDamping()} min={0} max={100} step={5} onChange={(room_damping) => apply({ room_damping })} />
+                  <SpatialSlider label={copy.spatialDiffusion} readout={Math.round(roomDiffusion()) + "%"} value={roomDiffusion()} min={0} max={200} step={5} onChange={(room_diffusion) => apply({ room_diffusion })} />
                 </>
               )}
               </View>
             </View>
-          </>
-        ) : (
-          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.spatialHint}</Text>
-        )}
+        <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.spatialHint}</Text>
       </View>
     </View>
   );
 }
 
 const DYNAMICS_MODES: DynamicsSettings["mode"][] = ["clean", "night", "punch"];
-
-/** Equalizer summary: bypass and auto preamp without repeating the curve and bands above. */
-function EqPanel(props: { status: Status }) {
-  return (
-    <View class="flex-row items-start gap-x-6">
-      <View class="w-28 shrink-0">
-        <Switch label={copy.equalizer} on={copy.switchOn} off={copy.switchOff} checked={!props.status.bypass} onChange={(e) => setBypass(!e.value)} />
-      </View>
-      <View class="flex-1 min-w-0 flex-row flex-wrap items-start gap-x-6 gap-y-4">
-        <Switch label={copy.autoPreamp} on={copy.switchOn} off={copy.switchOff} checked={props.status.auto_preamp} onChange={(e) => setAutoPreamp(e.value)} />
-        <Text class="max-w-[460px] pt-1 text-xs leading-5 text-muted-foreground">{copy.eqProcessingHint}</Text>
-      </View>
-    </View>
-  );
-}
 
 function DynamicsPanel(props: { status: Status }) {
   const enabled = computed(() => props.status.dynamics.enabled);
@@ -464,24 +478,22 @@ function DynamicsPanel(props: { status: Status }) {
   const limiter = computed(() => props.status.dynamics.limiter);
   const items = computed(() => [copy.dynamicsClean, copy.dynamicsNight, copy.dynamicsPunch]);
   const modeIndex = computed(() => Math.max(0, DYNAMICS_MODES.indexOf(mode())));
+  const apply = (change: Partial<DynamicsSettings>) => setDynamics(enabled() ? change : { enabled: true, ...change });
   return (
-    <View class="flex-row items-start gap-x-6">
-      <View class="w-28 shrink-0">
-        <Switch label={copy.dynamics} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setDynamics({ enabled: e.value })} />
+    <View class="gap-4">
+      <View class="flex-row items-center justify-between gap-4">
+        <StageTitle label={copy.dynamics} active={enabled()} />
+        <StateToggle name={copy.dynamics} active={enabled()} onChange={(on) => setDynamics({ enabled: on })} />
       </View>
-      <View class="flex-1 min-w-0 gap-4">
-        {enabled() ? (
-          <>
-            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-              <SegmentedControl label={copy.dynamicsMode} items={items()} value={modeIndex()} onChange={(e) => setDynamics({ mode: DYNAMICS_MODES[e.index] })} />
-              <SpatialSlider label={copy.dynamicsAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={1} onChange={(amount) => setDynamics({ amount })} />
-              <Switch label={copy.limiter} on={copy.switchOn} off={copy.switchOff} checked={limiter()} onChange={(e) => setDynamics({ limiter: e.value })} />
-            </View>
-            <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.dynamicsHint}</Text>
-          </>
-        ) : (
-          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.dynamicsHint}</Text>
-        )}
+      <View class={`gap-4 transition duration-200 ease-out ${enabled() ? "" : "opacity-60"}`}>
+        <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+          <SegmentedControl label={copy.dynamicsMode} items={items()} value={modeIndex()} onChange={(e) => apply({ mode: DYNAMICS_MODES[e.index] })} />
+          <SpatialSlider label={copy.dynamicsAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={1} onChange={(amount) => apply({ amount })} />
+          <View class="pt-1.5">
+            <StateToggle name={copy.limiter} label={copy.limiter} active={limiter()} onChange={(on) => apply({ limiter: on })} />
+          </View>
+        </View>
+        <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.dynamicsHint}</Text>
       </View>
     </View>
   );
@@ -491,23 +503,19 @@ function BassPanel(props: { status: Status }) {
   const enabled = computed(() => props.status.bass.enabled);
   const boost = computed(() => props.status.bass.boost_db);
   const mono = computed(() => props.status.bass.mono_below_hz);
+  const apply = (change: Partial<BassSettings>) => setBass(enabled() ? change : { enabled: true, ...change });
   return (
-    <View class="flex-row items-start gap-x-6">
-      <View class="w-28 shrink-0">
-        <Switch label={copy.bass} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setBass({ enabled: e.value })} />
+    <View class="gap-4">
+      <View class="flex-row items-center justify-between gap-4">
+        <StageTitle label={copy.bass} active={enabled()} />
+        <StateToggle name={copy.bass} active={enabled()} onChange={(on) => setBass({ enabled: on })} />
       </View>
-      <View class="flex-1 min-w-0 gap-4">
-        {enabled() ? (
-          <>
-            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
-              <SpatialSlider label={copy.bassBoost} readout={signed(boost()) + " dB"} value={boost()} min={-12} max={12} step={1} onChange={(boost_db) => setBass({ boost_db })} />
-              <SpatialSlider label={copy.bassMono} readout={mono() <= 0 ? copy.switchOff : Math.round(mono()) + " Hz"} value={mono()} min={0} max={400} step={10} onChange={(mono_below_hz) => setBass({ mono_below_hz })} />
-            </View>
-            <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.bassHint}</Text>
-          </>
-        ) : (
-          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.bassHint}</Text>
-        )}
+      <View class={`gap-4 transition duration-200 ease-out ${enabled() ? "" : "opacity-60"}`}>
+        <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+          <SpatialSlider label={copy.bassBoost} readout={signed(boost()) + " dB"} value={boost()} min={-12} max={12} step={1} onChange={(boost_db) => apply({ boost_db })} />
+          <SpatialSlider label={copy.bassMono} readout={mono() <= 0 ? copy.switchOff : Math.round(mono()) + " Hz"} value={mono()} min={0} max={400} step={10} onChange={(mono_below_hz) => apply({ mono_below_hz })} />
+        </View>
+        <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.bassHint}</Text>
       </View>
     </View>
   );
@@ -517,16 +525,13 @@ function BassPanel(props: { status: Status }) {
 function ProcessingSections(props: { status: Status }) {
   return (
     <View class="border-y border-border">
-      <View class="py-4">
-        <EqPanel status={props.status} />
-      </View>
-      <View class="border-t border-border py-4">
+      <View class="py-5">
         <DynamicsPanel status={props.status} />
       </View>
-      <View class="border-t border-border py-4">
+      <View class="border-t border-border py-5">
         <BassPanel status={props.status} />
       </View>
-      <View class="border-t border-border py-4">
+      <View class="border-t border-border py-5">
         <SpatialPanel status={props.status} />
       </View>
     </View>
@@ -794,7 +799,7 @@ export function EqualizerScreen() {
             ) : page() === "checkup" ? (
               <Checkup status={now()} onBack={home} onSettings={() => show("settings")} />
             ) : (
-              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-8" : "pb-12 pr-12"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
+              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-16" : "pb-12 pr-20"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow() || !oneRow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
                 <View class={beside() ? "flex-1 min-h-[280px] flex-row gap-12" : "flex-1 min-h-[260px]"}>
                   <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />

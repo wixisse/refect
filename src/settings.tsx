@@ -5,6 +5,7 @@ import { availableLocales } from "nsh/i18n";
 import { Button, SegmentedControl, Switch } from "ely/ui";
 import { Session } from "refect-native";
 import { copy } from "./copy";
+import { Underline } from "./underline";
 import { DotButton, DotIcon, DotIconButton } from "./icons";
 import { css } from "./look";
 import { Dropdown } from "./menu";
@@ -77,8 +78,11 @@ const LANGUAGE_ALIASES = new Set(["no", "zh-TW", "zh-HK"]);
 
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
-    <View class={narrow() ? "gap-4" : "flex-row items-start gap-12"}>
-      <Text class={narrow() ? "text-lg font-semibold text-foreground" : "w-36 shrink-0 pt-1 text-lg font-semibold text-foreground"}>{props.title}</Text>
+    <View class={narrow() ? "group gap-4" : "group flex-row items-start gap-12"}>
+      <View class={narrow() ? "gap-2" : "w-36 shrink-0 gap-2 pt-1"}>
+        <Text class="text-lg font-semibold text-foreground">{props.title}</Text>
+        <Underline hover />
+      </View>
       <View class={narrow() ? "min-w-0 gap-6 rounded-sm border border-foreground bg-card p-6" : "min-w-0 flex-1 gap-6 rounded-sm border border-foreground bg-card p-6"}>{props.children}</View>
     </View>
   );
@@ -357,7 +361,7 @@ export function Settings(props: { status: Status; onBack: () => void }) {
         <DotButton label={copy.back} glyph="arrowLeft" variant="quiet" onPress={props.onBack} />
       </View>
       <Scroll class="flex-1" fadingEdgeLength={24}>
-        <View class="gap-10 pt-1 pb-12 pr-6">
+        <View class="gap-10 pt-1 pb-12 pr-12">
           {[lookFailures()].map(() => <AppearanceSettings look={props.status.look} status={props.status} />)}
           <Section title={copy.equalizer}>
             {[lookFailures()].map(() => <GraphSettings look={props.status.look} />)}

@@ -135,16 +135,16 @@ fn capture_rank(role: DeviceRole) -> u8 {
 /// make a built-in or other non-personal output the default and capture that instead, so the
 /// headset stays visible as Refect's output. A default that cannot mute in hardware is moved to
 /// playback as well when another output can capture.
-fn arrange_default(device: &Mutex<String>, restore: &mut Option<String>) {
-    let Ok(default) = system::default_output() else { return };
+fn arrange_default(device: &Mutex<String>, restore: &mut Option<String>) -> Result<(), String> {
+    let default = system::default_output().map_err(|e| format!("Could not read the Windows default output: {e}."))?;
     if default.is_empty() {
-        return;
+        return Ok(());
     }
-    let Ok(endpoints) = system::endpoints() else { return };
+    let endpoints = system::endpoints()?;
     if endpoints.len() < 2 {
-        return;
+        return Ok(());
     }
-    let Some(current) = endpoints.iter().find(|endpoint| endpoint.id == default) else { return };
+    let Some(current) = endpoints.iter().find(|endpoint| endpoint.id == default) else { return Ok(()) };
     let current_role = device_role(&current.output);
     let has_internal = endpoints.iter().any(|endpoint| {
         endpoint.id != default && endpoint.can_capture && device_role(&endpoint.output) == DeviceRole::Internal
@@ -155,38 +155,72 @@ fn arrange_default(device: &Mutex<String>, restore: &mut Option<String>) {
         DeviceRole::External | DeviceRole::Display | DeviceRole::Unknown => has_internal,
     } || !current.can_capture;
     if !should_swap {
-        return;
+        return Ok(());
     }
     let mut candidates: Vec<&system::Endpoint> = endpoints
         .iter()
         .filter(|endpoint| endpoint.id != default && endpoint.can_capture && device_role(&endpoint.output) != DeviceRole::Personal)
         .collect();
     candidates.sort_by_key(|endpoint| capture_rank(device_role(&endpoint.output)));
-    let Some(capture) = candidates.first() else { return };
-    match system::set_default_output(&capture.id) {
-        Ok(()) => {
-            if restore.is_none() {
-                *restore = Some(default.clone());
-                if let Err(e) = system::remember_original_default(&default) {
-                    eprintln!("refect: could not remember the original Windows output: {e}");
-                }
-            }
-            // Carry the user's level and mute from the old default to its replacement, so the
-            // swap itself does not make the sound jump.
-            system::copy_controls(&default, &capture.id);
-            let mut preferred = device.lock().unwrap_or_else(|e| e.into_inner());
-            if preferred.is_empty() || *preferred == capture.id || *preferred == default {
-                *preferred = default.clone();
-            }
-            eprintln!("refect: using {} to capture and {} to play", capture.output.label, current.output.label);
+    let Some(capture) = candidates.first() else {
+        // Do not mute the user's headset and play into a speaker when no endpoint can capture it.
+        if current_role == DeviceRole::Personal || !current.can_capture {
+            return Err(format!(
+                "Could not find a second Windows output that supports hardware muting to capture while playing into {}. Connect or enable another output.",
+                current.output.label
+            ));
         }
-        Err(e) => {
-            static WARNED: AtomicBool = AtomicBool::new(false);
-            if !WARNED.swap(true, Relaxed) {
-                eprintln!("refect: could not change the Windows default output automatically: {e}");
-            }
+        return Ok(());
+    };
+    let mut swap_error: Option<String> = None;
+    let mut swapped = false;
+    for attempt in 0..5 {
+        match system::set_default_output(&capture.id) {
+            Ok(()) => match system::default_output() {
+                Ok(id) if id == capture.id => {
+                    swapped = true;
+                    break;
+                }
+                Ok(_) => swap_error = Some("Windows kept another output as default".into()),
+                Err(e) => swap_error = Some(e.to_string()),
+            },
+            Err(e) => swap_error = Some(e.to_string()),
+        }
+        if attempt < 4 {
+            thread::sleep(Duration::from_millis(40));
         }
     }
+    if !swapped {
+        let reason = swap_error.unwrap_or_else(|| "Windows did not apply the change".into());
+        if current_role == DeviceRole::Personal || !current.can_capture {
+            return Err(format!(
+                "Could not make {} the Windows default output for capture ({reason}); left {} alone.",
+                capture.output.label, current.output.label
+            ));
+        }
+        static WARNED: AtomicBool = AtomicBool::new(false);
+        if !WARNED.swap(true, Relaxed) {
+            eprintln!("refect: could not change the Windows default output automatically: {reason}");
+        }
+        return Ok(());
+    }
+    if restore.is_none() {
+        *restore = Some(default.clone());
+        if let Err(e) = system::remember_original_default(&default) {
+            eprintln!("refect: could not remember the original Windows output: {e}");
+        }
+    }
+    // Carry the user's level and mute from the old default to its replacement, so the
+    // swap itself does not make the sound jump.
+    system::copy_controls(&default, &capture.id);
+    let mut preferred = device.lock().unwrap_or_else(|e| e.into_inner());
+    if current_role == DeviceRole::Personal || preferred.is_empty() || *preferred == capture.id || *preferred == default {
+        // A headset that was the Windows default stays the playback endpoint, even when an
+        // older saved output points at a built-in speaker.
+        *preferred = default.clone();
+    }
+    eprintln!("refect: using {} to capture and {} to play", capture.output.label, current.output.label);
+    Ok(())
 }
 
 /// Captures the default output and plays into the preferred output, or another output when it cannot be used.
@@ -194,7 +228,7 @@ fn connect(device: &Mutex<String>, restore: &mut Option<String>) -> Result<Route
     if let Err(e) = silenced::recover() {
         eprintln!("refect: {e}");
     }
-    arrange_default(device, restore);
+    arrange_default(device, restore)?;
     let snapshot = system::snapshot()?;
     if snapshot.default_sink.is_empty() {
         return Err(NO_OUTPUT.into());

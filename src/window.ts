@@ -13,8 +13,10 @@ export const mini = signal(false);
 export const miniPinned = signal(true);
 const MINI_WIDTH = 420;
 const MINI_HEIGHT = 240;
-const MINI_MIN_WIDTH = 320;
-const MINI_MIN_HEIGHT = 200;
+const MINI_MIN_WIDTH = 360;
+const MINI_MIN_HEIGHT = 220;
+const MINI_MAX_WIDTH = 860;
+const MINI_MAX_HEIGHT = 640;
 const FULL_MIN_WIDTH = 480;
 const FULL_MIN_HEIGHT = 560;
 const FULL_WIDTH = 1360;
@@ -25,6 +27,10 @@ let beforeMini: Placement | null = null;
 let lastMiniSize = { width: MINI_WIDTH, height: MINI_HEIGHT };
 let lastMiniPlacement: Placement | null = null;
 
+/** Whether a compact window has been resized to its largest size, so it should become the full equalizer. */
+export function miniMaxed(size: { width: number; height: number }) {
+  return size.width >= MINI_MAX_WIDTH || size.height >= MINI_MAX_HEIGHT;
+}
 
 function fittedFull(placement: Placement): Placement {
   const { origin, size } = placement.bounds;
@@ -159,10 +165,10 @@ export function syncMiniWindow(preserve?: Placement | null) {
       fullAttributes(win, preserve ?? (restored ? null : undefined));
     } else {
       const state = win.state();
-      if (state && state.mode === "normal") {
+      if (state && state.mode === "normal" && !miniMaxed(state.bounds.size)) {
         lastMiniSize = {
-          width: Math.max(MINI_MIN_WIDTH, Math.round(state.bounds.size.width)),
-          height: Math.max(MINI_MIN_HEIGHT, Math.round(state.bounds.size.height)),
+          width: Math.max(MINI_MIN_WIDTH, Math.min(MINI_MAX_WIDTH - 1, Math.round(state.bounds.size.width))),
+          height: Math.max(MINI_MIN_HEIGHT, Math.min(MINI_MAX_HEIGHT - 1, Math.round(state.bounds.size.height))),
         };
         lastMiniPlacement = state.placement;
       }

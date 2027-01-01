@@ -67,7 +67,7 @@ export function OutputMenu(props: { status: Status; compact?: boolean; class?: s
           accessibilityLabel={copy.output}
           accessibilityValue={{ text: chosen() }}
           class={props.compact
-            ? `h-9 min-w-0 flex-row items-center gap-2 rounded-[6px] border border-border bg-card px-3 transition duration-100 ease-out ${props.class ?? ""}`
+            ? `h-8 min-w-0 flex-row items-center gap-1.5 rounded-[4px] border bg-card px-2 transition duration-100 ease-out ${props.class ?? ""}`
             : `h-12 max-w-[240px] flex-row items-center gap-3 rounded-md border px-3 transition duration-100 ease-out ${props.class ?? ""}`}
           style={props.compact
             ? { backgroundColor: lit() ? tint(accent(), "24") : undefined, borderColor: lit() ? tint(accent(), "80") : undefined }

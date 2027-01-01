@@ -63,12 +63,11 @@ function Dial(props: { label: string; value: number; min: number; max: number; s
 /** The A/B comparison: one compact button while it is off, the two slots and a stop while it is on. */
 function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void) | null }) {
   const creating = computed(() => props.status.creating);
-  const tiny = computed(() => windowSize().width < 520 || windowSize().height < 380);
   const playing = () => (
-    <View class={props.narrow ? (tiny() ? "gap-3" : "gap-4") : "shrink-0 gap-3 items-end"}>
-      <View class={props.narrow ? "flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3" : "flex-row items-start gap-6"}>
-        <View class={props.narrow ? "min-w-0 shrink-0" : "shrink-0"}>
-          <OutputMenu status={props.status} compact={tiny()} class={tiny() ? "max-w-[180px]" : ""} />
+    <View class={props.narrow ? "gap-4" : "shrink-0 gap-3 items-end"}>
+      <View class={props.narrow ? "flex-row items-center justify-between gap-6" : "flex-row items-start gap-6"}>
+        <View class="shrink-0">
+          <OutputMenu status={props.status} />
         </View>
         <View class={props.narrow ? "w-40 shrink-0" : "shrink-0"}>
           <BypassToggle name="Refect" checked={!props.status.bypass} onChange={(e) => setBypass(!e.active)} />
@@ -82,7 +81,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
     </View>
   );
   return (
-    <View class={props.narrow ? (tiny() ? "group gap-4" : "group gap-6") : "group min-h-24 flex-row items-start gap-9"}>
+    <View class={props.narrow ? "group gap-6" : "group min-h-24 flex-row items-start gap-9"}>
       <View class={props.narrow ? "min-w-0 flex-row items-start gap-3" : "min-w-0 flex-1 flex-row items-start gap-3"}>
         {props.onSidebar && (
           <View class={props.narrow ? "h-12 justify-center" : "h-8 justify-center"}>
@@ -735,9 +734,9 @@ function DynamicsPanel(props: { status: Status }) {
   const apply = (change: Partial<DynamicsSettings>) => setDynamics(enabled() ? change : { enabled: true, ...change });
   return (
     <View class="gap-4">
-      <View class="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <View class="flex-row items-center justify-between gap-4">
         <StageTitle label={copy.dynamics} active={enabled()} />
-        <View class="shrink-0 flex-row flex-wrap items-center justify-end gap-6">
+        <View class="shrink-0 flex-row items-center gap-6">
           <ReductionMeter />
           <StateToggle name={copy.dynamics} active={enabled()} onChange={(on) => setDynamics({ enabled: on })} />
         </View>
@@ -763,7 +762,7 @@ function BassPanel(props: { status: Status }) {
   const apply = (change: Partial<BassSettings>) => setBass(enabled() ? change : { enabled: true, ...change });
   return (
     <View class="gap-4">
-      <View class="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <View class="flex-row items-center justify-between gap-4">
         <StageTitle label={copy.bass} active={enabled()} />
         <View class="shrink-0 flex-row items-center gap-6">
           <BassSpectrum />
@@ -796,7 +795,7 @@ function OutputPanel(props: { status: Status }) {
   };
   return (
     <View class="gap-4">
-      <View class="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <View class="flex-row items-center justify-between gap-4">
         <StageTitle label={copy.outputStage} active={enabled()} />
         <View class="shrink-0 flex-row items-center gap-6">
           <OutputLevelMeter />
@@ -881,15 +880,15 @@ function ProcessingSections(props: { status: Status }) {
   );
 }
 
-function Controls(props: { status: Status; oneRow: boolean; tiny: boolean; selected: number; onSelect: (index: number) => void }) {
+function Controls(props: { status: Status; oneRow: boolean; selected: number; onSelect: (index: number) => void }) {
   const bands = () => props.status.preset.bands;
   const band = () => bands()[props.selected - 1];
   const count = computed(() => bands().length);
   const preamp = () => <Dial label={copy.preamp} value={props.status.preset.preamp} min={-GAIN} max={GAIN} step={0.1} wheel={0.5} shown={signed(props.status.preset.preamp)} onChange={(v) => setPreamp(Math.round(v * 10) / 10)} />;
   return (
-    <View class={props.oneRow ? "flex-row items-end justify-between gap-9" : (props.tiny ? "gap-5" : "gap-9")}>
+    <View class={props.oneRow ? "flex-row items-end justify-between gap-9" : "gap-9"}>
       {props.oneRow && preamp()}
-      <View class={props.oneRow ? "flex-1 flex-row justify-between" : (props.tiny ? "flex-row flex-wrap justify-between gap-y-4" : "flex-row justify-between")}>
+      <View class={props.oneRow ? "flex-1 flex-row justify-between" : "flex-row justify-between"}>
         {Array.from({ length: count() }, (_, i) => (
           <BandFader band={bands()[i]} selected={props.selected === i + 1} onSelect={() => props.onSelect(i + 1)} />
         ))}
@@ -929,7 +928,7 @@ function Controls(props: { status: Status; oneRow: boolean; tiny: boolean; selec
           {canUndo() && <DotIconButton glyph="undo" label={copy.undo} onPress={() => undoEdit()} />}
           {canRedo() && <DotIconButton glyph="redo" label={copy.redo} onPress={() => redoEdit()} />}
         </View>
-        <View class={props.oneRow ? "flex-row gap-6" : (props.tiny ? "flex-row flex-wrap justify-between gap-y-4" : "flex-row justify-between")}>
+        <View class={props.oneRow ? "flex-row gap-6" : "flex-row justify-between"}>
           {!props.oneRow && preamp()}
           <Dial label={copy.frequency} value={Math.log10(band().freq)} min={LOG_LOW} max={LOG_HIGH} step={0} wheel={0.02} shown={hertz(band().freq)} onChange={(v) => editBand(props.selected, { freq: Math.round(10 ** v) })} />
           <Dial label={copy.gain} value={band().gain} min={-GAIN} max={GAIN} step={0.1} wheel={0.5} shown={signed(band().gain)} onChange={(gain) => editBand(props.selected, { gain: Math.round(gain * 10) / 10 })} />
@@ -952,7 +951,6 @@ export function EqualizerScreen() {
   const room = computed(() => windowSize().width - (docked() ? SIDEBAR : 0) - (narrow() ? 64 : 96));
   const oneRow = computed(() => room() >= ONE_ROW);
   const beside = computed(() => room() >= BESIDE);
-  const tiny = computed(() => windowSize().width < 520 || windowSize().height < 380);
   const pin = (sidebar_pinned: boolean) => {
     if (untracked(status)!.look.sidebar_pinned === sidebar_pinned) return;
     slideNext();
@@ -1135,7 +1133,7 @@ export function EqualizerScreen() {
               )}
             </Docked>
           )}
-          <View class={narrow() ? (tiny() ? "flex-1 p-3 gap-4" : "flex-1 p-8 gap-9") : `flex-1 p-12 gap-12 ${docked() ? "ml-72" : ""}`}>
+          <View class={narrow() ? "flex-1 p-8 gap-9" : `flex-1 p-12 gap-12 ${docked() ? "ml-72" : ""}`}>
             {page() === "library" ? (
               <Library status={now()} onBack={home} />
             ) : page() === "settings" ? (
@@ -1143,13 +1141,13 @@ export function EqualizerScreen() {
             ) : page() === "checkup" ? (
               <Checkup status={now()} onBack={home} onSettings={() => show("settings")} />
             ) : (
-              <Scroll class={`flex-1 ${narrow() ? (tiny() ? "-mr-3" : "-mr-8") : "-mr-12"} ${problems() !== "" ? "" : narrow() ? (tiny() ? "-mb-3" : "-mb-8") : "-mb-12"}`} contentClass={`grow ${tiny() ? "gap-5" : oneRow() ? "gap-12" : "gap-9"} ${narrow() ? (tiny() ? "pb-4 pr-7" : "pb-8 pr-16") : "pb-12 pr-20"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
+              <Scroll class={`flex-1 ${narrow() ? "-mr-8" : "-mr-12"} ${problems() !== "" ? "" : narrow() ? "-mb-8" : "-mb-12"}`} contentClass={`grow ${oneRow() ? "gap-12" : "gap-9"} ${narrow() ? "pb-8 pr-16" : "pb-12 pr-20"}`} fadingEdgeLength={{ start: 32, end: 24 }}>
                 <Header status={now()} narrow={narrow() || !oneRow()} onSidebar={docked() ? null : () => (untracked(narrow) ? drawer.set(true) : pin(true))} />
-                <View class={beside() ? "flex-1 min-h-[280px] flex-row gap-12" : `flex-1 ${tiny() ? "min-h-[180px]" : "min-h-[260px]"}`}>
+                <View class={beside() ? "flex-1 min-h-[280px] flex-row gap-12" : "flex-1 min-h-[260px]"}>
                   <Curve selected={selected()} onSelect={(index) => selected.set(index)} onReset={() => resetBandGain(selected())} />
                   {beside() && <Apps status={now()} beside />}
                 </View>
-                <Controls status={now()} oneRow={oneRow()} tiny={tiny()} selected={selected()} onSelect={(index) => selected.set(index)} />
+                <Controls status={now()} oneRow={oneRow()} selected={selected()} onSelect={(index) => selected.set(index)} />
                 {!beside() && <Apps status={now()} beside={false} />}
                 <ProcessingSections status={now()} />
               </Scroll>

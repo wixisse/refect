@@ -27,7 +27,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-Pin a release by appending `sh -s -- --version 0.4.7` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.4.7'` before the Windows command.
+Pin a release by appending `sh -s -- --version 0.4.8` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.4.8'` before the Windows command.
 
 - **Linux** installs the app under `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and adds the icon, metainfo and desktop launcher. `BIN_DIR`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override the defaults. PipeWire, `pipewire-pulse`, `pactl` and GTK 4 are required at runtime.
 - **macOS** installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications` (or `REFECT_APP_DIR`).

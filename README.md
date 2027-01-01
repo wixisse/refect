@@ -44,8 +44,6 @@ Refect 0.3 is the NSH + ELY rewrite.
 
 ## Screenshots
 
-[Watch the 28-second Refect 0.4.9 film](docs/media/refect-0.4.9.mp4) — 8D orbits, live mode plots, processing stages, preset chains and volume sync in a Bloodshot film. Music: Neon Floor (CC0, wsos.app).
-
 | Spatial audio & 8D visualisation | Processing stages & live meters |
 | --- | --- |
 | ![Spatial audio with 8D mode and live orbit visualisation](docs/images/spatial.png) | ![Dynamics, Bass, Spatial audio and Output stages with live meters](docs/images/stages.png) |

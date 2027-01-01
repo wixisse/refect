@@ -103,6 +103,7 @@ pub fn flat(name: &str) -> Preset {
             .iter()
             .map(|&freq| Band { freq, gain: 0.0, q: DEFAULT_Q, kind: BandKind::Peaking })
             .collect(),
+        chain: None,
     }
 }
 
@@ -130,6 +131,9 @@ pub fn normalize(mut preset: Preset) -> Preset {
             q: DEFAULT_Q,
             kind: BandKind::Peaking,
         });
+    }
+    if let Some(chain) = &mut preset.chain {
+        chain.sanitize();
     }
     preset
 }
@@ -529,6 +533,7 @@ mod tests {
             name: "  ".into(),
             preamp: 90.0,
             bands: vec![Band { kind: BandKind::LowShelf, freq: 5.0, gain: -80.0, q: 0.0 }],
+            chain: None,
         });
         assert_eq!(p.name, "Untitled");
         assert_eq!(p.preamp, 24.0);

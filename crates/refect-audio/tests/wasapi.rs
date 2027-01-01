@@ -281,7 +281,7 @@ fn listen() {
     system::set_app_mute(id, false).unwrap();
     assert_eq!(system::snapshot().unwrap().playback_sink, Some(engine.device()));
     wait_for("the tone", || engine.levels().in_peak > 1e-3);
-    engine.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)] });
+    engine.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)], chain: None });
     let equalized = gain(&engine);
     assert!((equalized - 6.0).abs() < 0.5, "expected 6 dB, got {equalized}");
     engine.set_bypass(true);

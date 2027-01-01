@@ -34,7 +34,7 @@ refect-cli preset "HD 600"                # select by exact or unique substring
 refect-cli rescan                         # reload preset files from disk
 refect-cli bypass on                      # compare against unprocessed sound
 refect-cli spatial on                     # enable spatial audio
-refect-cli spatial mode binaural          # crossfeed, wide, room, 3d, binaural, upmix or concert
+refect-cli spatial mode 8d               # crossfeed, wide, room, 3d, binaural, upmix, concert or 8d
 refect-cli spatial space big-hall         # studio, small-room, big-hall, cathedral (Room, 3D, Upmix, Concert)
 refect-cli spatial amount 65              # intensity 0-200
 refect-cli spatial bass 120               # Bass mono cutoff 10-800 Hz, or off
@@ -59,6 +59,10 @@ refect-cli spatial upmix-depth 100        # Upmix depth 0-200%
 refect-cli spatial concert-width 140      # Concert stage width 0-200%
 refect-cli spatial concert-height 120     # Concert height ambience 0-200%
 refect-cli spatial concert-depth 120      # Concert reflection depth 0-200%
+refect-cli spatial 8d-pattern circle     # 8D orbit: circle, figure-8 or spiral
+refect-cli spatial 8d-rate 0.125         # 8D orbit speed 0.02-1.5 Hz
+refect-cli spatial 8d-depth 100          # 8D orbit width 0-200%
+refect-cli spatial 8d-room 35            # 8D room ambience 0-100%
 refect-cli ab                             # start an A/B comparison, or toggle between the slots
 refect-cli ab a                           # put slot A up (starts the comparison, b likewise)
 refect-cli ab stop                        # end the comparison
@@ -109,7 +113,7 @@ refect-cli delete "Bass lift"
 The local control channel accepts these JSON requests directly, even though `refect-cli` has no dedicated subcommand for them:
 
 - `{"cmd":"settings","set":{...}}` — updates appearance and equalizer display fields. Changes are written only if every field in `set` is valid.
-- `{"cmd":"spatial","set":{"enabled":true,"mode":"room","space":"big-hall","amount":65,"bass_cutoff":120}}` — updates any subset of spatial settings (`mode`: `crossfeed`, `wide`, `room`, `3d`, `binaural`, `upmix`, `concert`; mode fields `crossfeed_delay_ms`, `crossfeed_tone_hz`, `wide_focus_hz`, `wide_center`, `room_decay`, `room_damping`, `room_width`, `room_diffusion`, `three_d_rate_hz`, `three_d_sway`, `three_d_air`, `three_d_elevation`, `three_d_depth`, `binaural_angle`, `binaural_depth`, `upmix_width`, `upmix_height`, `upmix_depth`, `concert_width`, `concert_height`, `concert_depth`) atomically; rejected changes leave all settings untouched.
+- `{"cmd":"spatial","set":{"enabled":true,"mode":"room","space":"big-hall","amount":65,"bass_cutoff":120}}` — updates any subset of spatial settings (`mode`: `crossfeed`, `wide`, `room`, `3d`, `binaural`, `upmix`, `concert`, `8d`; mode fields `crossfeed_delay_ms`, `crossfeed_tone_hz`, `wide_focus_hz`, `wide_center`, `room_decay`, `room_damping`, `room_width`, `room_diffusion`, `three_d_rate_hz`, `three_d_sway`, `three_d_air`, `three_d_elevation`, `three_d_depth`, `binaural_angle`, `binaural_depth`, `upmix_width`, `upmix_height`, `upmix_depth`, `concert_width`, `concert_height`, `concert_depth`, `orbit_pattern`, `eight_d_rate_hz`, `eight_d_depth`, `eight_d_room`) atomically; rejected changes leave all settings untouched.
 - `{"cmd":"preset-list","filter":...,"sort":...,"compact":...}` — updates sidebar preset list options. At least one field must be provided.
 - `{"cmd":"autoload","output":"<name>","off":true}` — removes the autoload link for the named output, or for the current output when `output` is omitted.
 - `{"cmd":"ping"}` — checks whether Refect is listening and returns `{"ok":true,"data":{"pong":true,"pid":<pid>}}` with the running process ID.

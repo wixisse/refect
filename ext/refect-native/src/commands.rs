@@ -6,7 +6,7 @@ use refect_core::presets::{BANDS, Entry, Group};
 use refect_core::settings::{PresetFilter, SCALE_RANGE, Settings};
 use refect_core::themes;
 use refect_dsp::dynamics::DynamicsMode;
-use refect_dsp::spatial::{SpatialMode, SpatialSpace};
+use refect_dsp::spatial::{OrbitPattern, SpatialMode, SpatialSpace};
 use refect_dsp::{Band, BandKind, Preset};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -65,7 +65,7 @@ fn change_look(s: &mut Session, set: &Value) -> Result<(), String> {
 /// Changes the spatial stage settings together, or none of them.
 fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
     let set = set.as_object().ok_or("spatial changes are required")?;
-    const KEYS: [&str; 26] = [
+    const KEYS: [&str; 30] = [
         "enabled", "mode", "amount", "bass_cutoff", "space",
         "crossfeed_delay_ms", "crossfeed_tone_hz", "wide_focus_hz", "wide_center",
         "room_decay", "room_damping", "room_width", "room_diffusion",
@@ -73,6 +73,7 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         "binaural_angle", "binaural_depth",
         "upmix_width", "upmix_height", "upmix_depth",
         "concert_width", "concert_height", "concert_depth",
+        "orbit_pattern", "eight_d_rate_hz", "eight_d_depth", "eight_d_room",
     ];
     for key in set.keys() {
         if !KEYS.contains(&key.as_str()) {
@@ -84,13 +85,18 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
     }
     if let Some(value) = set.get("mode") {
-        let message = "mode must be crossfeed, wide, room, 3d, binaural, upmix or concert";
+        let message = "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert or 8d";
         let key = value.as_str().ok_or(message)?;
         next.mode = SpatialMode::from_key(key).ok_or(message)?;
     }
     if let Some(value) = set.get("space") {
         let key = value.as_str().ok_or("space must be studio, small-room, big-hall or cathedral")?;
         next.space = SpatialSpace::from_key(key).ok_or("space must be studio, small-room, big-hall or cathedral")?;
+    }
+    if let Some(value) = set.get("orbit_pattern") {
+        let message = "orbit_pattern must be circle, figure-8 or spiral";
+        let key = value.as_str().ok_or(message)?;
+        next.orbit_pattern = OrbitPattern::from_key(key).ok_or(message)?;
     }
     let ranged = |key: &str, low: f32, high: f32| -> Result<Option<f32>, String> {
         match set.get(key) {
@@ -136,6 +142,9 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
         ("concert_width", 0.0, 200.0, 18),
         ("concert_height", 0.0, 200.0, 19),
         ("concert_depth", 0.0, 200.0, 20),
+        ("eight_d_rate_hz", 0.02, 1.5, 21),
+        ("eight_d_depth", 0.0, 200.0, 22),
+        ("eight_d_room", 0.0, 100.0, 23),
     ] {
         if let Some(value) = ranged(key, low, high)? {
             match field {
@@ -159,7 +168,10 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
                 17 => next.three_d_depth = value,
                 18 => next.concert_width = value,
                 19 => next.concert_height = value,
-                _ => next.concert_depth = value,
+                20 => next.concert_depth = value,
+                21 => next.eight_d_rate_hz = value,
+                22 => next.eight_d_depth = value,
+                _ => next.eight_d_room = value,
             }
         }
     }
@@ -195,6 +207,52 @@ fn change_dynamics(s: &mut Session, set: &Value) -> Result<(), String> {
     }
     next.sanitize();
     s.state.change_settings(|settings| settings.dynamics = next)
+}
+
+/// Changes the final output stage settings together, or none of them.
+fn change_output_stage(s: &mut Session, set: &Value) -> Result<(), String> {
+    let set = set.as_object().ok_or("output stage changes are required")?;
+    for key in set.keys() {
+        if !["enabled", "balance", "mono", "swap", "sub_cutoff_hz", "sub_gain_db", "limiter"].contains(&key.as_str()) {
+            return Err(format!("unknown output stage setting \"{key}\""));
+        }
+    }
+    let mut next = s.state.settings().output_stage.clone();
+    if let Some(value) = set.get("enabled") {
+        next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
+    }
+    if let Some(value) = set.get("mono") {
+        next.mono = value.as_bool().ok_or("mono must be true or false")?;
+    }
+    if let Some(value) = set.get("swap") {
+        next.swap = value.as_bool().ok_or("swap must be true or false")?;
+    }
+    if let Some(value) = set.get("limiter") {
+        next.limiter = value.as_bool().ok_or("limiter must be true or false")?;
+    }
+    if let Some(value) = set.get("balance") {
+        let balance = value.as_f64().filter(|n| n.is_finite()).ok_or("balance must be a finite number")? as f32;
+        if !(-100.0..=100.0).contains(&balance) {
+            return Err("balance must be between -100 and 100".into());
+        }
+        next.balance = balance;
+    }
+    if let Some(value) = set.get("sub_cutoff_hz") {
+        let cutoff = value.as_f64().filter(|n| n.is_finite()).ok_or("sub_cutoff_hz must be a finite number")? as f32;
+        if cutoff != 0.0 && !(40.0..=300.0).contains(&cutoff) {
+            return Err("sub_cutoff_hz must be 0 or between 40 and 300 Hz".into());
+        }
+        next.sub_cutoff_hz = cutoff;
+    }
+    if let Some(value) = set.get("sub_gain_db") {
+        let gain = value.as_f64().filter(|n| n.is_finite()).ok_or("sub_gain_db must be a finite number")? as f32;
+        if !(-12.0..=12.0).contains(&gain) {
+            return Err("sub_gain_db must be between -12 and 12".into());
+        }
+        next.sub_gain_db = gain;
+    }
+    next.sanitize();
+    s.state.change_settings(|settings| settings.output_stage = next)
 }
 
 /// Changes the bass stage settings together, or none of them.
@@ -349,6 +407,7 @@ pub fn status(s: &Session) -> Value {
             "subjective": e.group.is_subjective(),
             "file": e.file(),
             "catalog_id": e.catalog_id,
+            "chain": e.preset.chain.is_some(),
             "preamp": e.preset.preamp,
             "revision": revision(&e.preset),
             "active": current == Some(i),
@@ -364,9 +423,11 @@ pub fn status(s: &Session) -> Value {
         "bypass": state.bypass(),
         "ab": state.ab().map(|ab| json!({"slot": ab.slot, "match": ab.match_on, "trim_db": ab.trim_db})),
         "auto_preamp": settings.auto_preamp,
+        "chain_lock": settings.chain_lock,
         "spatial": settings.spatial,
         "dynamics": settings.dynamics,
         "bass": settings.bass,
+        "output_stage": settings.output_stage,
         "creating": state.is_creating(),
         "autoload": settings.autoload,
         "linked": state.is_linked(&selected),
@@ -593,8 +654,13 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
         "spatial" => change_spatial(s, &command["set"]),
         "dynamics" => change_dynamics(s, &command["set"]),
         "bass" => change_bass(s, &command["set"]),
+        "output-stage" => change_output_stage(s, &command["set"]),
         "preset-list" => change_list(s, command),
         "auto-preamp" => s.state.set_auto_preamp(on.unwrap_or(!s.state.settings().auto_preamp)),
+        "chain-lock" => {
+            let next = on.unwrap_or(!s.state.settings().chain_lock);
+            s.state.change_settings(|settings| settings.chain_lock = next)
+        }
         "autoload" if command["clear"] == true => s.state.clear_autoload(),
         "autoload" => {
             let query = text("preset");

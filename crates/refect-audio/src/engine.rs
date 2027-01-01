@@ -4,7 +4,8 @@ use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
 use refect_dsp::bass::{Bass, BassProcessor};
 use refect_dsp::dynamics::{Dynamics, DynamicsMode, DynamicsProcessor};
-use refect_dsp::spatial::{Spatial, SpatialMode, SpatialProcessor, SpatialSpace};
+use refect_dsp::output::{Output, OutputProcessor};
+use refect_dsp::spatial::{OrbitPattern, Spatial, SpatialMode, SpatialProcessor, SpatialSpace};
 use refect_dsp::{Band, BandKind, Biquad, MAX_BANDS, Preset};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -142,6 +143,10 @@ pub struct Shared {
     pub(crate) spatial_concert_width: AtomicU32,
     pub(crate) spatial_concert_height: AtomicU32,
     pub(crate) spatial_concert_depth: AtomicU32,
+    pub(crate) spatial_orbit_pattern: AtomicU8,
+    pub(crate) spatial_eight_d_rate: AtomicU32,
+    pub(crate) spatial_eight_d_depth: AtomicU32,
+    pub(crate) spatial_eight_d_room: AtomicU32,
     pub(crate) dynamics_enabled: AtomicBool,
     pub(crate) dynamics_mode: AtomicU8,
     pub(crate) dynamics_amount: AtomicU32,
@@ -149,6 +154,13 @@ pub struct Shared {
     pub(crate) bass_enabled: AtomicBool,
     pub(crate) bass_boost: AtomicU32,
     pub(crate) bass_mono: AtomicU32,
+    pub(crate) output_enabled: AtomicBool,
+    pub(crate) output_balance: AtomicU32,
+    pub(crate) output_mono: AtomicBool,
+    pub(crate) output_swap: AtomicBool,
+    pub(crate) output_sub_cutoff: AtomicU32,
+    pub(crate) output_sub_gain: AtomicU32,
+    pub(crate) output_limiter: AtomicBool,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -156,6 +168,16 @@ pub struct Shared {
     pub(crate) state: AtomicU32,
     pub(crate) error: Mutex<Option<String>>,
     pub(crate) underruns: AtomicU64,
+    /// Current dynamics gain reduction in dB.
+    pub(crate) gain_reduction: AtomicU32,
+    /// Smoothed side-to-total energy ratio of the output (0 mono .. 1 anti-phase).
+    pub(crate) stereo_width: AtomicU32,
+    /// Smoothed left-minus-right energy balance (-1 left .. 1 right).
+    pub(crate) pan_balance: AtomicU32,
+    /// Current 8D orbit position and whether the 8D mode is running.
+    pub(crate) orbit_x: AtomicU32,
+    pub(crate) orbit_z: AtomicU32,
+    pub(crate) orbit_on: AtomicBool,
     /// End-to-end diagnostics for the UI and the smoke test.
     pub(crate) in_frames: AtomicU64,
     pub(crate) in_peak: AtomicU32,
@@ -175,6 +197,7 @@ impl Shared {
         let spatial = Spatial::default();
         let dynamics = Dynamics::default();
         let bass = Bass::default();
+        let output = Output::default();
         Shared {
             version: AtomicU32::new(1),
             bypass: AtomicBool::new(false),
@@ -204,6 +227,10 @@ impl Shared {
             spatial_concert_width: AtomicU32::new(spatial.concert_width.to_bits()),
             spatial_concert_height: AtomicU32::new(spatial.concert_height.to_bits()),
             spatial_concert_depth: AtomicU32::new(spatial.concert_depth.to_bits()),
+            spatial_orbit_pattern: AtomicU8::new(spatial.orbit_pattern.as_u8()),
+            spatial_eight_d_rate: AtomicU32::new(spatial.eight_d_rate_hz.to_bits()),
+            spatial_eight_d_depth: AtomicU32::new(spatial.eight_d_depth.to_bits()),
+            spatial_eight_d_room: AtomicU32::new(spatial.eight_d_room.to_bits()),
             dynamics_enabled: AtomicBool::new(dynamics.enabled),
             dynamics_mode: AtomicU8::new(dynamics.mode.as_u8()),
             dynamics_amount: AtomicU32::new(dynamics.amount.to_bits()),
@@ -211,6 +238,13 @@ impl Shared {
             bass_enabled: AtomicBool::new(bass.enabled),
             bass_boost: AtomicU32::new(bass.boost_db.to_bits()),
             bass_mono: AtomicU32::new(bass.mono_below_hz.to_bits()),
+            output_enabled: AtomicBool::new(output.enabled),
+            output_balance: AtomicU32::new(output.balance.to_bits()),
+            output_mono: AtomicBool::new(output.mono),
+            output_swap: AtomicBool::new(output.swap),
+            output_sub_cutoff: AtomicU32::new(output.sub_cutoff_hz.to_bits()),
+            output_sub_gain: AtomicU32::new(output.sub_gain_db.to_bits()),
+            output_limiter: AtomicBool::new(output.limiter),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -218,6 +252,12 @@ impl Shared {
             state: AtomicU32::new(0),
             error: Mutex::new(None),
             underruns: AtomicU64::new(0),
+            gain_reduction: AtomicU32::new(0),
+            stereo_width: AtomicU32::new(0),
+            pan_balance: AtomicU32::new(0),
+            orbit_x: AtomicU32::new(0),
+            orbit_z: AtomicU32::new(0),
+            orbit_on: AtomicBool::new(false),
             in_frames: AtomicU64::new(0),
             in_peak: AtomicU32::new(0),
             out_peak: AtomicU32::new(0),
@@ -337,6 +377,10 @@ impl Shared {
         self.spatial_concert_width.store(spatial.concert_width.to_bits(), Relaxed);
         self.spatial_concert_height.store(spatial.concert_height.to_bits(), Relaxed);
         self.spatial_concert_depth.store(spatial.concert_depth.to_bits(), Relaxed);
+        self.spatial_orbit_pattern.store(spatial.orbit_pattern.as_u8(), Relaxed);
+        self.spatial_eight_d_rate.store(spatial.eight_d_rate_hz.to_bits(), Relaxed);
+        self.spatial_eight_d_depth.store(spatial.eight_d_depth.to_bits(), Relaxed);
+        self.spatial_eight_d_room.store(spatial.eight_d_room.to_bits(), Relaxed);
         self.version.fetch_add(1, Release);
     }
 
@@ -368,6 +412,10 @@ impl Shared {
             concert_width: f32::from_bits(self.spatial_concert_width.load(Relaxed)),
             concert_height: f32::from_bits(self.spatial_concert_height.load(Relaxed)),
             concert_depth: f32::from_bits(self.spatial_concert_depth.load(Relaxed)),
+            orbit_pattern: OrbitPattern::from_u8(self.spatial_orbit_pattern.load(Relaxed)),
+            eight_d_rate_hz: f32::from_bits(self.spatial_eight_d_rate.load(Relaxed)),
+            eight_d_depth: f32::from_bits(self.spatial_eight_d_depth.load(Relaxed)),
+            eight_d_room: f32::from_bits(self.spatial_eight_d_room.load(Relaxed)),
         };
         spatial.sanitize();
         spatial
@@ -401,6 +449,32 @@ impl Shared {
         dynamics
     }
 
+    /// Sets the final output stage; the audio thread picks it up on its next block.
+    pub fn set_output_stage(&self, output: &Output) {
+        self.output_enabled.store(output.enabled, Relaxed);
+        self.output_balance.store(output.balance.to_bits(), Relaxed);
+        self.output_mono.store(output.mono, Relaxed);
+        self.output_swap.store(output.swap, Relaxed);
+        self.output_sub_cutoff.store(output.sub_cutoff_hz.to_bits(), Relaxed);
+        self.output_sub_gain.store(output.sub_gain_db.to_bits(), Relaxed);
+        self.output_limiter.store(output.limiter, Relaxed);
+        self.version.fetch_add(1, Release);
+    }
+
+    fn output_stage_config(&self) -> Output {
+        let mut output = Output {
+            enabled: self.output_enabled.load(Relaxed),
+            balance: f32::from_bits(self.output_balance.load(Relaxed)),
+            mono: self.output_mono.load(Relaxed),
+            swap: self.output_swap.load(Relaxed),
+            sub_cutoff_hz: f32::from_bits(self.output_sub_cutoff.load(Relaxed)),
+            sub_gain_db: f32::from_bits(self.output_sub_gain.load(Relaxed)),
+            limiter: self.output_limiter.load(Relaxed),
+        };
+        output.sanitize();
+        output
+    }
+
     fn bass_config(&self) -> Bass {
         let mut bass = Bass {
             enabled: self.bass_enabled.load(Relaxed),
@@ -414,6 +488,28 @@ impl Shared {
     pub fn set_bypass(&self, bypass: bool) {
         self.bypass.store(bypass, Relaxed);
         self.version.fetch_add(1, Release);
+    }
+
+    /// Current dynamics gain reduction in dB.
+    pub fn gain_reduction(&self) -> f32 {
+        f32::from_bits(self.gain_reduction.load(Relaxed)).max(0.0)
+    }
+
+    /// Smoothed stereo side energy share in 0..1.
+    pub fn stereo_width(&self) -> f32 {
+        f32::from_bits(self.stereo_width.load(Relaxed)).clamp(0.0, 1.0)
+    }
+
+    /// Smoothed left-minus-right energy balance: -1 left, 0 centre, +1 right.
+    pub fn pan_balance(&self) -> f32 {
+        f32::from_bits(self.pan_balance.load(Relaxed)).clamp(-1.0, 1.0)
+    }
+
+    /// Current 8D orbit position, or None when another spatial mode is running.
+    pub fn orbit(&self) -> Option<(f32, f32)> {
+        self.orbit_on.load(Relaxed).then(|| {
+            (f32::from_bits(self.orbit_x.load(Relaxed)).clamp(-1.0, 1.0), f32::from_bits(self.orbit_z.load(Relaxed)).clamp(-1.0, 1.0))
+        })
     }
 
     pub fn status(&self) -> Status {
@@ -477,11 +573,15 @@ pub(crate) struct Processor {
     dynamics: DynamicsProcessor,
     bass: BassProcessor,
     spatial: SpatialProcessor,
+    output_stage: OutputProcessor,
     pub(crate) l: Vec<f32>,
     pub(crate) r: Vec<f32>,
     analyzer: Analyzer,
     /// Smoothed output power for the UI level meter, over roughly 300 ms.
     rms_power: f32,
+    /// Smoothed stereo width indicator, over roughly 300 ms.
+    width_smoothed: f32,
+    balance_smoothed: f32,
 }
 
 impl Processor {
@@ -500,10 +600,13 @@ impl Processor {
             dynamics: DynamicsProcessor::new(rate),
             bass: BassProcessor::new(rate),
             spatial: SpatialProcessor::new(rate),
+            output_stage: OutputProcessor::new(rate),
             l: vec![0.0; BLOCK],
             r: vec![0.0; BLOCK],
             analyzer: Analyzer::new(rate),
             rms_power: 0.0,
+            width_smoothed: 0.0,
+            balance_smoothed: 0.0,
         }
     }
 
@@ -532,6 +635,8 @@ impl Processor {
         }
         self.process_block();
         self.analyzer.listen(&self.l, &self.r, &self.shared.spectrum);
+        let reduction = if self.bypass { 0.0 } else { self.dynamics.reduction_db() };
+        self.shared.gain_reduction.store(reduction.to_bits(), Relaxed);
         let played = peak(&self.l, &self.r);
         self.shared.out_peak.store(played.to_bits(), Relaxed);
         if played.is_finite() && played > 0.0 {
@@ -539,11 +644,41 @@ impl Processor {
         }
         let energy: f32 = self.l.iter().chain(self.r.iter()).map(|sample| sample * sample).sum();
         let power = energy / (2.0 * self.l.len() as f32);
+        let (mut mid_energy, mut side_energy, mut left_energy, mut right_energy) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        for (left, right) in self.l.iter().zip(&self.r) {
+            let (l, r) = (*left, *right);
+            left_energy += l * l;
+            right_energy += r * r;
+            let mid = (l + r) * 0.5;
+            let side = (l - r) * 0.5;
+            mid_energy += mid * mid;
+            side_energy += side * side;
+        }
+        let stereo = mid_energy + side_energy;
+        let width = if stereo > 1e-12 { (side_energy / stereo).sqrt() } else { 0.0 };
+        let total = left_energy + right_energy;
+        let balance = if total > 1e-12 { (left_energy - right_energy) / total } else { 0.0 };
         // About 300 ms of output power, so the VU meter does not chase single audio blocks.
         let blend = (self.l.len() as f32 / (self.rate * 0.3)).clamp(0.01, 0.5);
         self.rms_power += (power - self.rms_power) * blend;
+        self.width_smoothed += (width - self.width_smoothed) * blend;
+        self.balance_smoothed += (balance - self.balance_smoothed) * blend;
         let rms = self.rms_power.max(0.0).sqrt();
         self.shared.out_rms.store(if rms.is_finite() { rms.to_bits() } else { 0 }, Relaxed);
+        self.shared
+            .stereo_width
+            .store(if self.width_smoothed.is_finite() { self.width_smoothed.clamp(0.0, 1.0).to_bits() } else { 0 }, Relaxed);
+        self.shared
+            .pan_balance
+            .store(if self.balance_smoothed.is_finite() { self.balance_smoothed.clamp(-1.0, 1.0).to_bits() } else { 0 }, Relaxed);
+        match self.spatial.orbit() {
+            Some((x, z)) => {
+                self.shared.orbit_x.store(if x.is_finite() { x.clamp(-1.0, 1.0).to_bits() } else { 0 }, Relaxed);
+                self.shared.orbit_z.store(if z.is_finite() { z.clamp(-1.0, 1.0).to_bits() } else { 0 }, Relaxed);
+                self.shared.orbit_on.store(true, Relaxed);
+            }
+            None => self.shared.orbit_on.store(false, Relaxed),
+        }
     }
 
     fn reload(&mut self) {
@@ -567,14 +702,17 @@ impl Processor {
         let mut dynamics = sh.dynamics_config();
         let mut bass = sh.bass_config();
         let mut spatial = sh.spatial_config();
+        let mut output = sh.output_stage_config();
         if self.bypass {
             dynamics.enabled = false;
             bass.enabled = false;
             spatial.enabled = false;
+            output.enabled = false;
         }
         self.dynamics.configure(self.rate, dynamics);
         self.bass.configure(self.rate, bass);
         self.spatial.configure(self.rate, spatial);
+        self.output_stage.configure(self.rate, output);
     }
 
     fn process_block(&mut self) {
@@ -603,6 +741,7 @@ impl Processor {
         self.dynamics.process(&mut self.l[..n], &mut self.r[..n]);
         self.bass.process(&mut self.l[..n], &mut self.r[..n]);
         self.spatial.process(&mut self.l[..n], &mut self.r[..n]);
+        self.output_stage.process(&mut self.l[..n], &mut self.r[..n]);
     }
 }
 
@@ -735,6 +874,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(any(windows, target_os = "linux"))]
     fn trim_drops_the_oldest_backlog_and_keeps_the_newest_audio() {
         let shared = Shared::new();
         shared.capture(&[1.0; 8], &[10.0; 8]);
@@ -750,7 +890,7 @@ mod tests {
     #[test]
     fn bypass_takes_effect_on_the_next_block() {
         let shared = Arc::new(Shared::new());
-        shared.set_preset(&Preset { name: String::new(), preamp: -6.0, bands: Vec::new() });
+        shared.set_preset(&Preset { name: String::new(), preamp: -6.0, bands: Vec::new(), chain: None });
         let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
         let block = [0.5f32; 64];
         shared.capture(&block, &block);
@@ -765,7 +905,7 @@ mod tests {
     #[test]
     fn spatial_stage_follows_shared_and_processes_after_eq() {
         let shared = Arc::new(Shared::new());
-        shared.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: Vec::new() });
+        shared.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: Vec::new(), chain: None });
         let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
         shared.capture(&[0.1f32; 64], &[-0.1f32; 64]);
         processor.play(64);
@@ -817,12 +957,17 @@ mod tests {
             concert_width: 157.0,
             concert_height: 104.0,
             concert_depth: 93.0,
+            orbit_pattern: refect_dsp::spatial::OrbitPattern::Figure8,
+            eight_d_rate_hz: 0.33,
+            eight_d_depth: 142.0,
+            eight_d_room: 58.0,
         };
         shared.set_spatial(&want);
         let got = shared.spatial_config();
         assert_eq!(got.enabled, want.enabled);
         assert_eq!(got.mode, want.mode);
         assert_eq!(got.space, want.space);
+        assert_eq!(got.orbit_pattern, want.orbit_pattern);
         for (a, b, name) in [
             (got.amount, want.amount, "amount"),
             (got.bass_cutoff, want.bass_cutoff, "bass"),
@@ -847,6 +992,9 @@ mod tests {
             (got.concert_width, want.concert_width, "concert width"),
             (got.concert_height, want.concert_height, "concert height"),
             (got.concert_depth, want.concert_depth, "concert depth"),
+            (got.eight_d_rate_hz, want.eight_d_rate_hz, "8d rate"),
+            (got.eight_d_depth, want.eight_d_depth, "8d depth"),
+            (got.eight_d_room, want.eight_d_room, "8d room"),
         ] {
             assert!((a - b).abs() < 1e-4, "{name}: {a} vs {b}");
         }
@@ -901,7 +1049,7 @@ mod tests {
 
     #[test]
     fn a_filter_that_was_off_starts_without_its_old_tail() {
-        let band = |kind| Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(100.0, 12.0, 5.0, kind)] };
+        let band = |kind| Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(100.0, 12.0, 5.0, kind)], chain: None };
         let turn_off: [fn(&Shared, &Preset); 2] = [|s, _| s.set_bypass(true), |s, silent| s.set_preset(silent)];
         for off in turn_off {
             let shared = Arc::new(Shared::new());
@@ -928,5 +1076,28 @@ mod tests {
             shared.spectrum()[10]
         };
         assert!((after_silence(256) - after_silence(2048)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn pan_balance_follows_the_louder_side_and_returns_to_centre() {
+        let shared = Arc::new(Shared::new());
+        shared.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: Vec::new(), chain: None });
+        let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
+        for _ in 0..16 {
+            shared.capture(&[0.1; 4_096], &[0.0; 4_096]);
+            processor.play(4_096);
+        }
+        assert!(shared.pan_balance() > 0.95, "a left-only signal should read left: {}", shared.pan_balance());
+        for _ in 0..16 {
+            shared.capture(&[0.1; 4_096], &[0.1; 4_096]);
+            processor.play(4_096);
+        }
+        assert!(shared.pan_balance().abs() < 0.02, "a centred signal should read centre: {}", shared.pan_balance());
+        assert!(shared.stereo_width() < 0.02, "a centred signal should read mono width: {}", shared.stereo_width());
+        for _ in 0..16 {
+            shared.capture(&[0.0; 4_096], &[0.1; 4_096]);
+            processor.play(4_096);
+        }
+        assert!(shared.pan_balance() < -0.95, "a right-only signal should read right: {}", shared.pan_balance());
     }
 }

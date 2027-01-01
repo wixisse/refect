@@ -6,7 +6,6 @@ pub mod system;
 
 use crate::devices::{DeviceRole, NO_OUTPUT, device_role, next_output, settle};
 use crate::engine::{Processor, Running, Shared, failed};
-use refect_dsp::SAMPLE_RATE;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::{Relaxed, Release};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -117,6 +116,7 @@ impl Drop for Priority {
 struct Route {
     source: Source,
     playback: Playback,
+    rate: u32,
 }
 
 /// Rank of a capture candidate when Refect has to swap endpoints.
@@ -235,28 +235,29 @@ fn connect(device: &Mutex<String>, restore: &mut Option<String>) -> Result<Route
     }
     let current = device.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let output = next_output(&snapshot, &current, false).ok_or("Connect a second audio output device to use Refect.")?;
-    let mut playback = open_playback(output)?;
-    let source = Source::open(&snapshot.default_sink)?;
+    let rate = stream::engine_rate(&snapshot.default_sink);
+    let mut playback = open_playback(output, rate)?;
+    let source = Source::open(&snapshot.default_sink, rate)?;
     playback.follow(source.controls());
-    eprintln!("refect: capturing {}, playing into {output}", snapshot.default_sink);
+    eprintln!("refect: capturing {}, playing into {output} at {rate} Hz", snapshot.default_sink);
     *device.lock().unwrap_or_else(|e| e.into_inner()) = output.to_string();
-    Ok(Route { source, playback })
+    Ok(Route { source, playback, rate })
 }
 
-fn open_chosen(output: &str, source: &Source) -> Result<Playback, String> {
+fn open_chosen(output: &str, source: &Source, rate: u32) -> Result<Playback, String> {
     if output == source.id {
         let output = system::label(output).map_err(|e| failed("playback", e))?;
         return Err(format!("Cannot use system default {output} as the Refect output."));
     }
-    let mut playback = open_playback(output)?;
+    let mut playback = open_playback(output, rate)?;
     playback.follow(source.controls());
     Ok(playback)
 }
 
 /// Plays into an output, which Refect may have left muted.
-fn open_playback(output: &str) -> Result<Playback, String> {
+fn open_playback(output: &str, rate: u32) -> Result<Playback, String> {
     // An open output is connected, so its mute can be seen and undone.
-    let mut playback = Playback::open(output).map_err(|e| failed("playback", e))?;
+    let mut playback = Playback::open(output, rate).map_err(|e| failed("playback", e))?;
     silenced::release(output).map_err(|e| failed("playback", e))?;
     playback.remember();
     Ok(playback)
@@ -281,8 +282,8 @@ fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>)
 fn run_route(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>, restore: &mut Option<String>) -> Result<(), String> {
     let _com = system::Com::enter().map_err(|e| failed("thread", e))?;
     let _priority = Priority::raise().map_err(|e| failed("priority", e))?;
-    let mut processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
     let mut route = connect(device, restore)?;
+    let mut processor = Processor::new(shared.clone(), route.rate as f32);
     let mut checked = Instant::now();
     let mut controls_at = Instant::now();
     let mut controls_warned = false;
@@ -303,7 +304,7 @@ fn run_route(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Sw
                         return Err(error);
                     }
                 };
-                let switched = open_chosen(&output, &route.source).map(|playback| {
+                let switched = open_chosen(&output, &route.source, route.rate).map(|playback| {
                     route.playback = playback;
                     *device.lock().unwrap_or_else(|e| e.into_inner()) = output;
                 });
@@ -359,6 +360,7 @@ fn reconnect(
     drop(old);
     // Nothing of the old source may play from the new route.
     shared.trim(0);
-    *processor = Processor::new(shared.clone(), SAMPLE_RATE as f32);
-    settle(40, || connect(device, restore))
+    let route = settle(40, || connect(device, restore))?;
+    *processor = Processor::new(shared.clone(), route.rate as f32);
+    Ok(route)
 }

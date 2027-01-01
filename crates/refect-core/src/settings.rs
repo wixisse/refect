@@ -3,6 +3,7 @@
 use crate::paths::write_atomic;
 use refect_dsp::bass::Bass;
 use refect_dsp::dynamics::Dynamics;
+use refect_dsp::output::Output;
 use refect_dsp::spatial::Spatial;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -82,6 +83,8 @@ pub struct Settings {
     pub dynamics: Dynamics,
     /// Bass: low-end shelf and mono fold-down.
     pub bass: Bass,
+    /// Final output stage: balance, mono, swap, sub and limiter.
+    pub output_stage: Output,
     /// Output device name to the preset it loads.
     pub autoload: BTreeMap<String, String>,
     /// Follows the system's default output.
@@ -100,6 +103,10 @@ pub struct Settings {
     pub language: String,
     /// Whether Refect suggests presets and settings for the current output.
     pub suggestions: bool,
+    /// Whether switching presets keeps the current processing chain instead of loading the preset's chain.
+    pub chain_lock: bool,
+    /// Processing chain remembered for each output device.
+    pub device_chains: BTreeMap<String, refect_dsp::chain::ProcessingChain>,
 }
 
 impl Default for Settings {
@@ -122,6 +129,8 @@ impl Default for Settings {
             spatial: Spatial::default(),
             dynamics: Dynamics::default(),
             bass: Bass::default(),
+            output_stage: Output::default(),
+            device_chains: BTreeMap::new(),
             autoload: BTreeMap::new(),
             auto_output: true,
             output: String::new(),
@@ -133,6 +142,7 @@ impl Default for Settings {
             sidebar_animation: true,
             language: "system".into(),
             suggestions: true,
+            chain_lock: false,
         }
     }
 }
@@ -152,6 +162,7 @@ impl Settings {
         settings.spatial.sanitize();
         settings.dynamics.sanitize();
         settings.bass.sanitize();
+        settings.output_stage.sanitize();
         Ok(settings)
     }
 
@@ -168,6 +179,7 @@ impl Settings {
             spatial: self.spatial,
             dynamics: self.dynamics.clone(),
             bass: self.bass.clone(),
+            output_stage: self.output_stage.clone(),
             autoload: std::mem::take(&mut self.autoload),
             auto_output: self.auto_output,
             output: std::mem::take(&mut self.output),
@@ -177,6 +189,7 @@ impl Settings {
             installed: std::mem::take(&mut self.installed),
             sidebar_pinned: self.sidebar_pinned,
             suggestions: self.suggestions,
+            chain_lock: self.chain_lock,
             ..Settings::default()
         };
     }

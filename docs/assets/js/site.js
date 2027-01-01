@@ -855,8 +855,10 @@
 
   /* ── Screenshot gallery ────────────────────────────────── */
   const shots = [
-    { src: 'assets/shots/spatial-dark.png', title: 'Spatial audio', desc: 'Spatial audio sits at the bottom of the main equalizer page: seven modes including Concert, with 3D Elevation and Depth, Room Diffusion, space sizes, Amount up to 200% and Bass mono.' },
-    { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: '3D spatial audio with its Elevation and Depth controls in the Orng light palette, alongside the seven-mode selector and the rest of the equalizer.' },
+    { src: 'assets/shots/spatial-dark.png', title: '8D spatial audio', desc: 'Spatial audio on the main equalizer page: eight modes including 8D with Circle, Figure 8 and Spiral orbits, a live orbit plot for 8D and a small flat visualization for every other mode, live stereo width, Rate, Depth, Room mix and the Output stage.' },
+    { src: 'assets/shots/spatial-light.png', title: 'Spatial audio, light', desc: 'The same 8D spatial stage and Output headroom meter in the Orng light palette, with live stereo width and the orbit plot driven by the audio engine.' },
+    { src: 'assets/shots/stages-dark.png', title: 'Dynamics, Bass & Output', desc: 'Flat processing stages with live meters: Dynamics gain-reduction history, Bass eight-band low-frequency spectrum, Spatial mode plot and stereo width, and Output segmented headroom.' },
+    { src: 'assets/shots/stages-light.png', title: 'Processing stages, light', desc: 'Dynamics, Bass, Spatial audio and Output in the Orng light palette, with live gain reduction, bass energy, spatial visualization and output headroom.' },
     { src: 'assets/shots/new-preset.png', title: 'New preset, full editor', desc: 'Naming a new preset opens the curve, faders, filter knobs and spatial row straight away. Start flat, copy the current preset, or import a file.' },
     { src: 'assets/shots/orng-light.png', title: 'Orng, light', desc: 'The full equalizer in the Orng light palette: paper surfaces, sharp corners, Doto headings, the 10-band curve, faders and knobs.' },
     { src: 'assets/shots/orng-dark.png', title: 'Orng, dark', desc: 'The same editor in ink and amber. Every surface, line and control follows the active palette.' },
@@ -940,21 +942,21 @@
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.8</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.9</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
       note: '<span>Linux x86_64 / arm64 · tar.gz + AppImage</span><span>SHA-256 verified · no sudo</span>'
     },
     macos: {
       code: [
-        '<span class="tok-c"># macOS 14.4+ — Apple Silicon or Intel</span>',
+        '<span class="tok-c"># macOS 14.2+ — Apple Silicon or Intel</span>',
         '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.8</span>'
+        '<span class="tok-cmd">curl</span> -fsSL https://wixisse.github.io/refect/install.sh | <span class="tok-k">sh -s -- --version 0.4.9</span>'
       ].join('\n'),
       raw: 'curl -fsSL https://wixisse.github.io/refect/install.sh | sh',
-      note: '<span>macOS 14.4+ · Intel / Apple Silicon · tar.gz + DMG</span><span>SHA-256 verified · no sudo</span>'
+      note: '<span>macOS 14.2+ · Intel / Apple Silicon · tar.gz + DMG</span><span>SHA-256 verified · no sudo</span>'
     },
     windows: {
       code: [
@@ -962,7 +964,7 @@
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>',
         '',
         '<span class="tok-c"># optional: pin a release</span>',
-        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.4.8\'',
+        '<span class="tok-k">$env:REFECT_VERSION</span> = \'0.4.9\'',
         '<span class="tok-cmd">irm</span> https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | <span class="tok-k">iex</span>'
       ].join('\n'),
       raw: 'irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex',

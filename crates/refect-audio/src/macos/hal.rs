@@ -2,6 +2,7 @@
 
 use objc2_core_audio::{
     AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize, AudioObjectHasProperty, AudioObjectID, AudioObjectPropertyAddress,
+    kAudioDevicePropertyDeviceIsAlive,
     AudioObjectPropertyScope, AudioObjectPropertySelector, AudioObjectSetPropertyData, kAudioHardwareBadDeviceError,
     kAudioHardwareBadObjectError, kAudioHardwareBadPropertySizeError, kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal,
 };
@@ -9,6 +10,7 @@ use objc2_core_foundation::CFString;
 use std::ffi::c_void;
 use std::fmt;
 use std::ptr::{NonNull, null};
+use std::time::Duration;
 
 /// A failed Core Audio call.
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +38,21 @@ pub(super) fn present<T>(read: Result<T, HalError>) -> Result<Option<T>, HalErro
         Err(e) if [kAudioHardwareBadObjectError, kAudioHardwareBadDeviceError].contains(&e.status) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// Waits for a newly created device to become ready before anything is attached to it.
+/// Core Audio returns before a private aggregate device is live; starting an IOProc on it
+/// too early gives silent callbacks with no error. Returns false when it never comes alive.
+pub(super) fn wait_alive(object: AudioObjectID, attempts: u32) -> Result<bool, HalError> {
+    for attempt in 0..attempts {
+        if present(get::<u32>(object, kAudioDevicePropertyDeviceIsAlive))?.is_some_and(|alive| alive != 0) {
+            return Ok(true);
+        }
+        if attempt + 1 < attempts {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    Ok(false)
 }
 
 /// Turns a status into a result; `what` is a property or a four-letter name for the call.
@@ -78,6 +95,21 @@ pub(super) fn get_at<T: Plain>(
     };
     check(selector, if status == 0 && size as usize != size_of::<T>() { kAudioHardwareBadPropertySizeError } else { status })?;
     Ok(value)
+}
+
+/// Writes an arbitrary property payload on a channel element.
+pub(super) fn set_bytes(
+    object: AudioObjectID,
+    selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope,
+    element: u32,
+    bytes: &[u8],
+) -> Result<(), HalError> {
+    let mut address = address_at(selector, scope, element);
+    let mut empty = 0u8;
+    let data = NonNull::new(bytes.as_ptr().cast_mut().cast::<c_void>()).unwrap_or_else(|| NonNull::from(&mut empty).cast());
+    let status = unsafe { AudioObjectSetPropertyData(object, NonNull::from(&mut address), 0, null(), bytes.len() as u32, data) };
+    check(selector, status)
 }
 
 /// Writes a property on a channel element.

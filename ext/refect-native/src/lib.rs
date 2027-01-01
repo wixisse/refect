@@ -43,7 +43,7 @@ pub struct Equalizer;
 impl Equalizer {
     /// The response in dB at each of `freqs`, filtered at `rate` Hz; `bands` holds frequency, gain, Q and kind index per band.
     pub fn response(preamp: f64, bands: Vec<f64>, freqs: Vec<f64>, rate: f64) -> Result<Vec<f64>, String> {
-        let preset = Preset { name: String::new(), preamp: preamp as f32, bands: read_bands(&bands)? };
+        let preset = Preset { name: String::new(), preamp: preamp as f32, bands: read_bands(&bands)?, chain: None };
         let freqs: Vec<f32> = freqs.iter().map(|&f| f as f32).collect();
         Ok(response(&preset, &freqs, rate as f32).into_iter().map(f64::from).collect())
     }
@@ -162,6 +162,30 @@ impl Session {
     /// How much room is left before the output clips, in dB; 60 before it runs or while quiet.
     pub fn headroom() -> f64 {
         running().as_ref().map_or(60.0, |running| f64::from(running.view().headroom()))
+    }
+
+    /// Current dynamics compressor gain reduction in dB.
+    pub fn gain_reduction() -> f64 {
+        running().as_ref().map_or(0.0, |running| f64::from(running.view().gain_reduction()))
+    }
+
+    /// Smoothed stereo side energy share in 0..1.
+    pub fn stereo_width() -> f64 {
+        running().as_ref().map_or(0.0, |running| f64::from(running.view().stereo_width()))
+    }
+
+    /// Smoothed left-minus-right energy balance: -1 left, 0 centre, +1 right.
+    pub fn pan_balance() -> f64 {
+        running().as_ref().map_or(0.0, |running| f64::from(running.view().pan_balance()))
+    }
+
+    /// Current 8D orbit position as (horizontal, front) in -1..1; empty outside the 8D mode.
+    pub fn orbit() -> Vec<f64> {
+        running()
+            .as_ref()
+            .and_then(|running| running.view().orbit())
+            .map(|(x, z)| vec![f64::from(x), f64::from(z)])
+            .unwrap_or_default()
     }
 
     /// Whether the desktop asks for backdrop blur behind translucent windows.

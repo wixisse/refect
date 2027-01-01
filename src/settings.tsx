@@ -11,7 +11,7 @@ import { css } from "./look";
 import { Dropdown } from "./menu";
 import type { DropdownItem } from "./menu";
 import { Search } from "./search";
-import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setLook, setSuggestions } from "./session";
+import { clear, clearAutoload, command, failuresOf, linkKey, message, reject, setAb, setAutoload, setAutoPreamp, setChainLock, setLook, setSuggestions } from "./session";
 import type { Look, Status } from "./session";
 import { narrow } from "./slide";
 import { resetDismissedSuggestions } from "./suggestions";
@@ -367,6 +367,10 @@ export function Settings(props: { status: Status; onBack: () => void }) {
             {[lookFailures()].map(() => <GraphSettings look={props.status.look} />)}
             <View class="flex-row flex-wrap items-start gap-x-8 gap-y-6 border-t border-border pt-6">
               {[preampFailures()].map(() => <Toggle label={copy.autoPreamp} on={props.status.auto_preamp} onChange={setAutoPreamp} />)}
+              <View class="max-w-[280px] gap-2">
+                <Toggle label={copy.chainLock} on={props.status.chain_lock} onChange={setChainLock} />
+                <Text class="text-xs leading-4 text-muted-foreground">{copy.chainLockHint}</Text>
+              </View>
               {props.status.ab && <Toggle label={copy.abMatch} on={props.status.ab.match} onChange={(match) => setAb({ match })} />}
             </View>
           </Section>

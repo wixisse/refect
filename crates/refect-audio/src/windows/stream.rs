@@ -12,28 +12,50 @@ use windows::Win32::Media::Audio::{
     IAudioCaptureClient, IAudioClient, IAudioClockAdjustment, IAudioRenderClient, WAVEFORMATEX,
 };
 use windows::Win32::Media::Multimedia::WAVE_FORMAT_IEEE_FLOAT;
-use windows::Win32::System::Com::CLSCTX_ALL;
+use windows::Win32::System::Com::{CLSCTX_ALL, CoTaskMemFree};
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
+use std::time::{Duration, Instant};
 use windows::core::{Error, Owned, Result as WinResult};
 
-/// Captured frames to keep queued: 30 ms, so that one late packet of 10 ms leaves no gap.
-const QUEUE: usize = 1_440;
+/// Captured audio kept queued: 30 ms, so that one late packet of 10 ms leaves no gap.
+const QUEUE_MS: usize = 30;
 /// The queue length at which the backlog is dropped, so that a stall adds no lasting delay.
-const BACKLOG: usize = 3 * QUEUE;
+const BACKLOG_MULTIPLIER: usize = 3;
 /// The fewest frames to keep in the output's buffer: 20 ms.
-const DEPTH: usize = 960;
+const DEPTH_MS: usize = 20;
 /// Output periods, 10 ms each, that audio may wait for the queue to fill.
 const START_WAITS: u32 = 5;
-/// The furthest playback may run from its nominal rate, in Hz.
-const MAX_PULL: f32 = 240.0;
+/// The furthest playback may run from its nominal rate, as a fraction.
+const MAX_PULL_RATIO: f32 = 0.005;
 
-fn open(id: &str, flags: u32) -> WinResult<IAudioClient> {
+/// The engine runs at the capture endpoint's own mix rate so shared-mode capture does not
+/// pass through Windows' sample-rate converter before Refect's own processing. Playback
+/// uses the same rate; if the playback endpoint runs at another rate Windows converts once
+/// there, instead of converting both sides of the engine.
+fn mix_rate(id: &str) -> WinResult<u32> {
+    unsafe {
+        let client: IAudioClient = system::device(id)?.Activate(CLSCTX_ALL, None)?;
+        let format = client.GetMixFormat()?;
+        if format.is_null() {
+            return Ok(SAMPLE_RATE);
+        }
+        let rate = (*format).nSamplesPerSec;
+        CoTaskMemFree(Some(format.cast()));
+        Ok(if (8_000..=96_000).contains(&rate) { rate } else { SAMPLE_RATE })
+    }
+}
+
+pub(super) fn engine_rate(id: &str) -> u32 {
+    mix_rate(id).unwrap_or(SAMPLE_RATE)
+}
+
+fn open(id: &str, flags: u32, rate: u32) -> WinResult<IAudioClient> {
     let block = (CHANNELS * size_of::<f32>()) as u16;
     let format = WAVEFORMATEX {
         wFormatTag: WAVE_FORMAT_IEEE_FLOAT as u16,
         nChannels: CHANNELS as u16,
-        nSamplesPerSec: SAMPLE_RATE,
-        nAvgBytesPerSec: SAMPLE_RATE * block as u32,
+        nSamplesPerSec: rate,
+        nAvgBytesPerSec: rate * block as u32,
         nBlockAlign: block,
         wBitsPerSample: 32,
         cbSize: 0,
@@ -64,7 +86,7 @@ pub(super) struct Source {
 }
 
 impl Source {
-    pub(super) fn open(id: &str) -> Result<Source, String> {
+    pub(super) fn open(id: &str, rate: u32) -> Result<Source, String> {
         // Its mute may be one that Refect left while the output was not connected.
         let left_muted = silenced::lists(id).map_err(|e| failed("capture", e))?;
         let source = || -> WinResult<Option<Source>> {
@@ -74,7 +96,7 @@ impl Source {
                 if volume.QueryHardwareSupport()? & ENDPOINT_HARDWARE_SUPPORT_MUTE == 0 {
                     return Ok(None);
                 }
-                let client = open(id, AUDCLNT_STREAMFLAGS_LOOPBACK)?;
+                let client = open(id, AUDCLNT_STREAMFLAGS_LOOPBACK, rate)?;
                 let capture = client.GetService()?;
                 client.Start()?;
                 let user_muted = volume.GetMute()?.as_bool() && !left_muted;
@@ -191,24 +213,27 @@ pub(super) struct Playback {
     /// The output's own level and mute, restored when Refect leaves it.
     saved: Option<(f32, bool)>,
     followed: Option<(f32, bool)>,
+    /// When the playback endpoint was last read back for outside volume changes.
+    probed: Option<Instant>,
 }
 
 impl Playback {
-    pub(super) fn open(id: &str) -> WinResult<Playback> {
+    pub(super) fn open(id: &str, rate: u32) -> WinResult<Playback> {
         unsafe {
-            let client = open(id, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_RATEADJUST)?;
+            let client = open(id, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_RATEADJUST, rate)?;
             let ready = Owned::new(CreateEventW(None, false, false, None)?);
             client.SetEventHandle(*ready)?;
             let mut period = 0;
             client.GetDevicePeriod(Some(&mut period), None)?;
             // Periods count 100 ns units; one period plays while the next is written.
-            let two_periods = 2 * (period as usize * SAMPLE_RATE as usize).div_ceil(10_000_000);
-            let depth = DEPTH.max(two_periods).min(client.GetBufferSize()? as usize);
+            let two_periods = 2 * (period as usize * rate as usize).div_ceil(10_000_000);
+            let min_depth = (rate as usize * DEPTH_MS).div_ceil(1000).max(64);
+            let depth = min_depth.max(two_periods).min(client.GetBufferSize()? as usize);
             let (render, clock) = (client.GetService()?, client.GetService()?);
             // Some outputs (notably virtual or bit-perfect endpoints) play fine without exposing
             // Windows' endpoint volume. Playback must not fail just because following its level does.
             let endpoint: Option<IAudioEndpointVolume> = system::device(id).and_then(|device| device.Activate(CLSCTX_ALL, None)).ok();
-            let playback = Playback { client, render, clock, ready, depth, queue: Queue::default(), endpoint, saved: None, followed: None };
+            let playback = Playback { client, render, clock, ready, depth, queue: Queue::new(rate), endpoint, saved: None, followed: None, probed: None };
             playback.client.Start()?;
             Ok(playback)
         }
@@ -226,7 +251,8 @@ impl Playback {
         }
     }
 
-    /// Applies the system default output's level and logical mute to the playback output.
+    /// Applies the system default output's level and logical mute to the playback output,
+    /// and re-applies them if the playback endpoint's own volume was changed elsewhere.
     pub(super) fn follow(&mut self, (level, muted): (f32, bool)) {
         let Some(endpoint) = &self.endpoint else { return };
         if self.saved.is_none() {
@@ -234,12 +260,26 @@ impl Playback {
         }
         let level = level.clamp(0.0, 1.0);
         let changed = self.followed.map_or(true, |(before, was)| (before - level).abs() > 1e-4 || was != muted);
-        if changed {
+        let due = self.probed.is_none_or(|at| at.elapsed() >= Duration::from_millis(250));
+        let drifted = if due {
+            self.probed = Some(Instant::now());
+            let actual = unsafe {
+                (
+                    endpoint.GetMasterVolumeLevelScalar().ok().map(|have| have.clamp(0.0, 1.0)),
+                    endpoint.GetMute().ok().map(|have| have.as_bool()),
+                )
+            };
+            actual.0.is_some_and(|have| (have - level).abs() > 1e-3) || actual.1.is_some_and(|have| have != muted)
+        } else {
+            false
+        };
+        if changed || drifted {
             unsafe {
                 let _ = endpoint.SetMasterVolumeLevelScalar(level, std::ptr::null());
                 let _ = endpoint.SetMute(muted, std::ptr::null());
             }
             self.followed = Some((level, muted));
+            self.probed = Some(Instant::now());
         }
     }
 
@@ -259,8 +299,8 @@ impl Playback {
             let mut gap = self.flowing() && padding == 0;
             let frames = self.depth.saturating_sub(padding);
             if frames > 0 {
-                if shared.queued() > BACKLOG {
-                    shared.trim(QUEUE);
+                if shared.queued() > self.queue.backlog() {
+                    shared.trim(self.queue.target());
                     gap = true;
                 }
                 gap |= self.queue.follow(shared.queued());
@@ -272,7 +312,7 @@ impl Playback {
             if frames == 0 {
                 return Ok(());
             }
-            self.clock.SetSampleRate(SAMPLE_RATE as f32 + self.queue.pull())?;
+            self.clock.SetSampleRate(self.queue.rate as f32 + self.queue.pull())?;
             if !self.queue.flowing() {
                 processor.rest(frames);
             } else if !processor.play(frames) {
@@ -317,8 +357,16 @@ fn observed_controls(last_level: f32, level: f32, source_unmuted: bool, user_mut
 }
 
 /// Decides when captured audio starts to play, and how fast.
-#[derive(Default)]
+#[derive(Clone, Copy, Debug)]
 struct Queue {
+    /// The stream's sample rate in Hz.
+    rate: u32,
+    /// The queue length to hold while audio flows.
+    target: usize,
+    /// The queue length at which a stall's backlog is dropped.
+    backlog: usize,
+    /// The furthest playback pull from the nominal rate, in Hz.
+    max_pull: f32,
     /// The smoothed length while audio flows.
     smooth: Option<f32>,
     /// Calls that found audio waiting to start.
@@ -328,6 +376,20 @@ struct Queue {
 }
 
 impl Queue {
+    fn new(rate: u32) -> Queue {
+        let rate = if rate >= 8_000 { rate } else { SAMPLE_RATE };
+        let target = (rate as usize * QUEUE_MS).div_ceil(1000).max(64);
+        Queue { rate, target, backlog: target * BACKLOG_MULTIPLIER, max_pull: rate as f32 * MAX_PULL_RATIO, smooth: None, waits: 0, out: None }
+    }
+
+    fn target(&self) -> usize {
+        self.target
+    }
+
+    fn backlog(&self) -> usize {
+        self.backlog
+    }
+
     fn flowing(&self) -> bool {
         self.smooth.is_some()
     }
@@ -348,7 +410,7 @@ impl Queue {
             _ if queued == 0 => None,
             Some(smooth) => Some(smooth + 0.05 * (queued as f32 - smooth)),
             // A sound shorter than the queue never fills it.
-            None if queued >= QUEUE || self.waits > START_WAITS => Some(queued as f32),
+            None if queued >= self.target || self.waits > START_WAITS => Some(queued as f32),
             None => None,
         };
         late
@@ -356,7 +418,7 @@ impl Queue {
 
     /// How far to pull the playback rate, in Hz, since the two outputs' clocks differ.
     fn pull(&self) -> f32 {
-        self.smooth.map_or(0.0, |smooth| ((smooth - QUEUE as f32) / 2.0).clamp(-MAX_PULL, MAX_PULL))
+        self.smooth.map_or(0.0, |smooth| ((smooth - self.target as f32) / 2.0).clamp(-self.max_pull, self.max_pull))
     }
 }
 
@@ -366,7 +428,7 @@ mod tests {
 
     #[test]
     fn a_sound_shorter_than_the_queue_still_plays() {
-        let mut queue = Queue::default();
+        let mut queue = Queue::new(SAMPLE_RATE);
         for _ in 0..START_WAITS {
             queue.follow(300);
             assert!(!queue.flowing());
@@ -381,12 +443,14 @@ mod tests {
 
     #[test]
     fn playback_settles_on_a_faster_or_slower_source() {
-        for source in [47_976.0, 48_024.0] {
-            let (mut queue, mut queued) = (Queue::default(), QUEUE as f32);
+        for (rate, source) in [(48_000u32, 47_976.0f32), (48_000, 48_024.0), (44_100, 44_070.0), (44_100, 44_130.0)] {
+            let mut queue = Queue::new(rate);
+            let target = queue.target() as f32;
+            let mut queued = target;
             for _ in 0..6_000 {
                 queue.follow(queued as usize);
-                queued += (source - SAMPLE_RATE as f32 - queue.pull()) / 100.0;
-                assert!(queue.flowing() && (queued - QUEUE as f32).abs() < 100.0, "{source} Hz left {queued} queued");
+                queued += (source - rate as f32 - queue.pull()) / 100.0;
+                assert!(queue.flowing() && (queued - target).abs() < 100.0, "{source} Hz left {queued} queued");
             }
         }
     }
@@ -394,8 +458,9 @@ mod tests {
     #[test]
     fn only_audio_that_continues_soon_was_late() {
         let resumed_after = |empty_calls: u32, short_block: bool| {
-            let mut queue = Queue::default();
-            assert!(!queue.follow(QUEUE), "the first sound is not late");
+            let mut queue = Queue::new(SAMPLE_RATE);
+            let target = queue.target();
+            assert!(!queue.follow(target), "the first sound is not late");
             if short_block {
                 queue.ran_out();
             }

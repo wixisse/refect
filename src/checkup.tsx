@@ -82,6 +82,8 @@ export function Checkup(props: { status: Status; onBack: () => void; onSettings:
             <Row label={copy.setupApps} value={apps()} detail={platform.os === "linux" ? copy.setupLinuxHint : platform.os === "windows" ? copy.setupWindowsHint : platform.os === "macos" ? copy.setupMacHint : ""} />
             <Row label={copy.setupTheme} value={props.status.appearance.dark ? `Dark · ${themeName()}` : `Light · ${themeName()}`} />
             <Row label={copy.setupSampleRate} value={rate() > 0 ? `${(rate() / 1000).toFixed(1)} kHz` : "—"} />
+            <Row label={copy.setupUnderruns} value={props.status.engine === "running" ? String(props.status.underruns) : "—"} warning={props.status.underruns > 0} />
+            <Row label={copy.chainLock} value={props.status.chain_lock ? copy.switchOn : copy.switchOff} />
           </View>
 
           {hints().length > 0 && (

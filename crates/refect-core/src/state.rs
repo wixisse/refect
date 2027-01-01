@@ -6,6 +6,7 @@ use crate::presets::{
 };
 use crate::paths::write_atomic;
 use crate::settings::{PresetFilter, PresetSort, Settings};
+use refect_dsp::chain::ProcessingChain;
 use refect_dsp::preset::to_easyeffects;
 use refect_dsp::{Band, BandKind, Preset, SAMPLE_RATE, loudness_db, response};
 use std::collections::BTreeMap;
@@ -361,6 +362,53 @@ impl State {
         }
     }
 
+    /// The processing chain currently active in settings.
+    pub fn chain(&self) -> ProcessingChain {
+        ProcessingChain { spatial: self.settings.spatial, dynamics: self.settings.dynamics.clone(), bass: self.settings.bass.clone(), output: self.settings.output_stage.clone() }
+    }
+
+    /// Remembers the current chain for an output and restores one stored for another output.
+    pub fn remember_device_chain(&mut self, output: &str) {
+        if output.is_empty() {
+            return;
+        }
+        let chain = self.chain();
+        if self.settings.device_chains.get(output) == Some(&chain) {
+            return;
+        }
+        let key = output.to_string();
+        let _ = self.change_settings(move |settings| {
+            settings.device_chains.insert(key, chain);
+        });
+    }
+
+    pub fn restore_device_chain(&mut self, output: &str) {
+        if self.settings.chain_lock || output.is_empty() {
+            return;
+        }
+        let chain = self.settings.device_chains.get(output).cloned();
+        self.adopt_chain(&chain);
+    }
+
+    /// Loads a preset's stored chain unless chain lock keeps the current global chain.
+    fn adopt_chain(&mut self, chain: &Option<ProcessingChain>) {
+        if self.settings.chain_lock {
+            return;
+        }
+        let Some(chain) = chain else { return };
+        let mut next = chain.clone();
+        next.sanitize();
+        if next.spatial == self.settings.spatial && next.dynamics == self.settings.dynamics && next.bass == self.settings.bass && next.output == self.settings.output_stage {
+            return;
+        }
+        let _ = self.change_settings(move |settings| {
+            settings.spatial = next.spatial;
+            settings.dynamics = next.dynamics;
+            settings.bass = next.bass;
+            settings.output_stage = next.output;
+        });
+    }
+
     /// Opens a preset with its unsaved edits, keeping those of the one being left.
     pub fn select(&mut self, i: usize) {
         if i >= self.entries.len() {
@@ -369,7 +417,10 @@ impl State {
         self.ab_active = false;
         self.leave(None);
         let draft = self.drafts.remove(&self.key(i));
-        self.open_preset(Some(i), draft.unwrap_or_else(|| self.entries[i].preset.clone()));
+        let preset = draft.unwrap_or_else(|| self.entries[i].preset.clone());
+        let chain = preset.chain.clone();
+        self.open_preset(Some(i), preset);
+        self.adopt_chain(&chain);
     }
 
     /// Drops one preset's unsaved edits.
@@ -382,8 +433,10 @@ impl State {
         if let Some(o) = self.origin.as_mut().filter(|o| o.current == Some(i)) {
             *o = Origin::new(Some(i), saved.clone());
         }
+        let chain = saved.chain.clone();
         if self.current == Some(i) {
             self.set_preset(Some(i), saved.clone());
+            self.adopt_chain(&chain);
         }
     }
 
@@ -600,8 +653,10 @@ impl State {
     /// Starts a new preset from the text of the file called `file`.
     pub fn start_import(&mut self, file: &str, text: &str) -> Result<(), String> {
         let preset = parse_import(Path::new(file), text).map_err(|e| format!("Could not import {file}: {e}"))?;
+        let chain = preset.chain.clone();
         self.start_new();
         self.open_preset(None, preset);
+        self.adopt_chain(&chain);
         Ok(())
     }
 
@@ -677,7 +732,7 @@ impl State {
                 taken.preset.name
             ));
         }
-        let preset = normalize(Preset { name: name.into(), ..self.preset.clone() });
+        let preset = normalize(Preset { name: name.into(), chain: Some(self.chain()), ..self.preset.clone() });
         let path = save_preset_in(&self.dir.join("presets"), &preset).map_err(|e| format!("Could not save preset: {e}"))?;
         self.open_saved(Entry { group: Group::Saved, preset, path: Some(path), catalog_id: None })
     }
@@ -705,7 +760,7 @@ impl State {
             self.reread().map_err(failed)?;
             return Err(gone);
         }
-        let preset = normalize(Preset { name: entry.preset.name.clone(), ..self.preset.clone() });
+        let preset = normalize(Preset { name: entry.preset.name.clone(), chain: Some(self.chain()), ..self.preset.clone() });
         write_preset(&path, &preset, entry.catalog_id.as_deref(), None).map_err(failed)?;
         let saved = Entry { preset, ..entry.clone() };
         self.open_saved(saved)

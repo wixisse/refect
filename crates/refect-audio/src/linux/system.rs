@@ -318,21 +318,81 @@ fn set_sink_mute_state(sink: &str, mute: bool) -> Result<(), String> {
     pactl(&["set-sink-mute", sink, if mute { "1" } else { "0" }]).map(|_| ())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SyncedVolume {
-    target: String,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SinkLevel {
     volume: Option<i64>,
     mute: bool,
 }
 
+fn sink_level(sink: &Value) -> SinkLevel {
+    SinkLevel {
+        volume: sink_volume_raw(sink).map(|value| value.round() as i64),
+        mute: sink["mute"].as_bool().unwrap_or(false),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SyncedVolume {
+    target: String,
+    source: SinkLevel,
+    destination: SinkLevel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SyncAction {
+    None,
+    SourceToTarget,
+    TargetToSource,
+}
+
+/// Decides which side of the virtual/hardware pair moved since the last sync. Both
+/// directions are followed, so a change made directly on the hardware (another mixer,
+/// a headset dial) also updates the default sink instead of leaving them out of step.
+/// When both moved at once the default sink wins. After a target clamps a level the
+/// stored pair is updated with what the target actually took, so it is not retried in
+/// a loop.
+fn sync_action(last: Option<&SyncedVolume>, target: &str, source: SinkLevel, destination: SinkLevel) -> SyncAction {
+    let Some(last) = last.filter(|last| last.target == target) else {
+        return if source == destination { SyncAction::None } else { SyncAction::SourceToTarget };
+    };
+    if last.source == source && last.destination == destination {
+        return SyncAction::None;
+    }
+    let source_changed = last.source != source;
+    let destination_changed = last.destination != destination;
+    if source_changed && !destination_changed {
+        SyncAction::SourceToTarget
+    } else if destination_changed && !source_changed {
+        SyncAction::TargetToSource
+    } else if source == destination {
+        SyncAction::None
+    } else {
+        SyncAction::SourceToTarget
+    }
+}
+
 static SYNCED: Mutex<Option<SyncedVolume>> = Mutex::new(None);
 
-/// Mirrors the system's default volume and mute from Refect's virtual sink to the real
-/// output it plays into. The virtual sink is the default, so volume keys and the desktop
-/// mixer change it while app streams keep their own per-app levels on the input side.
+fn apply_sink_level(sink: &str, wanted: SinkLevel, current: SinkLevel) -> Result<(), String> {
+    if let Some(volume) = wanted.volume {
+        if current.volume != Some(volume) {
+            set_sink_volume_raw(sink, volume as f64)?;
+        }
+    }
+    if current.mute != wanted.mute {
+        set_sink_mute_state(sink, wanted.mute)?;
+    }
+    Ok(())
+}
+
+/// Keeps the system's default volume and mute (Refect's virtual sink) and the real
+/// output it plays into in step. The virtual sink is the default, so volume keys and
+/// the desktop mixer change it, while app streams keep their own per-app levels.
 ///
-/// The source state is remembered so changing hardware independently or a target that
-/// clamps its maximum cannot trigger a feedback loop with the change watcher.
+/// Changes made directly on the hardware sink are brought back to the default sink,
+/// and vice versa, so the two never drift apart. The levels actually read back after
+/// a change are remembered so a sink that clamps its maximum cannot trigger a feedback
+/// loop with the change watcher.
 pub fn sync_volume(target: &str) -> Result<(), String> {
     if target.is_empty() || target == SINK_NAME {
         return Ok(());
@@ -342,24 +402,27 @@ pub fn sync_volume(target: &str) -> Result<(), String> {
         *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) = None;
         return Ok(());
     };
-    let wanted = sink_volume_raw(source);
-    let wanted_mute = source["mute"].as_bool().unwrap_or(false);
-    let state = SyncedVolume { target: target.to_string(), volume: wanted.map(|value| value.round() as i64), mute: wanted_mute };
-    {
+    let source_level = sink_level(source);
+    let destination_level = sink_level(destination);
+    let action = {
         let last = SYNCED.lock().unwrap_or_else(|e| e.into_inner());
-        if last.as_ref() == Some(&state) {
+        sync_action(last.as_ref(), target, source_level, destination_level)
+    };
+    match action {
+        SyncAction::None => {
+            *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(SyncedVolume { target: target.to_string(), source: source_level, destination: destination_level });
             return Ok(());
         }
+        SyncAction::SourceToTarget => apply_sink_level(target, source_level, destination_level)?,
+        SyncAction::TargetToSource => apply_sink_level(SINK_NAME, destination_level, source_level)?,
     }
-    if let (Some(wanted), Some(current)) = (wanted, sink_volume_raw(destination)) {
-        if wanted.round() as i64 != current.round() as i64 {
-            set_sink_volume_raw(target, wanted)?;
-        }
-    }
-    if wanted_mute != destination["mute"].as_bool().unwrap_or(false) {
-        set_sink_mute_state(target, wanted_mute)?;
-    }
-    *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) = Some(state);
+    // Read back what took effect, so a clamped hardware level is remembered.
+    let sinks = pactl_json(&["list", "sinks"])?;
+    let source_now = find_sink(&sinks, SINK_NAME).map(sink_level).unwrap_or(source_level);
+    let destination_now = find_sink(&sinks, target).map(sink_level).unwrap_or(destination_level);
+    *SYNCED.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(SyncedVolume { target: target.to_string(), source: source_now, destination: destination_now });
     Ok(())
 }
 
@@ -483,5 +546,27 @@ mod tests {
         assert_eq!(sink_volume_raw(&sink), Some(48000.0));
         assert_eq!(sink["mute"].as_bool(), Some(true));
         assert_eq!(sink_volume_raw(&serde_json::json!({})), None);
+    }
+
+    #[test]
+    fn volume_sync_follows_both_sides_and_does_not_loop_after_clamping() {
+        let level = |volume: i64, mute: bool| SinkLevel { volume: Some(volume), mute };
+        let base = SyncedVolume { target: "speakers".into(), source: level(65536, false), destination: level(65536, false) };
+        // An external change on the hardware sink comes back to the default sink.
+        assert_eq!(sync_action(Some(&base), "speakers", level(65536, false), level(32768, false)), SyncAction::TargetToSource);
+        // A volume key or desktop mixer change on the default sink goes to the hardware.
+        assert_eq!(sync_action(Some(&base), "speakers", level(32768, false), level(65536, false)), SyncAction::SourceToTarget);
+        // Nothing changed: no command.
+        assert_eq!(sync_action(Some(&base), "speakers", level(65536, false), level(65536, false)), SyncAction::None);
+        // The first look at a drifted pair trusts the system's default sink.
+        assert_eq!(sync_action(None, "speakers", level(32768, false), level(65536, false)), SyncAction::SourceToTarget);
+        // A hardware target that clamped a wanted level is remembered as its real level,
+        // so the same state is quiet on the next look instead of retrying forever.
+        let clamped = SyncedVolume { target: "speakers".into(), source: level(98304, false), destination: level(65536, false) };
+        assert_eq!(sync_action(Some(&clamped), "speakers", level(98304, false), level(65536, false)), SyncAction::None);
+        // Mute follows the same direction as volume.
+        assert_eq!(sync_action(Some(&base), "speakers", level(65536, false), level(65536, true)), SyncAction::TargetToSource);
+        // Both changed at once: the default sink is authoritative.
+        assert_eq!(sync_action(Some(&base), "speakers", level(32768, false), level(49152, false)), SyncAction::SourceToTarget);
     }
 }

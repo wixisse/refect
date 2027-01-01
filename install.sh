@@ -40,11 +40,11 @@ Refect installer for Linux and macOS
 
 Usage:
   curl -fsSL $SITE_URL/install.sh | sh
-  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.4.8
+  curl -fsSL $SITE_URL/install.sh | sh -s -- --version 0.4.9
   ./install.sh          from a Refect git checkout on Linux (builds from source)
 
 Options:
-  --version VERSION     Install a specific release (for example 0.4.8 or v0.4.8)
+  --version VERSION     Install a specific release (for example 0.4.9 or v0.4.9)
   -h, --help            Show this help
 
 Environment:
@@ -295,8 +295,8 @@ install_linux_release() {
 install_macos_release() {
   mac_ver=$(sw_vers -productVersion 2>/dev/null || true)
   [ -n "$mac_ver" ] || die "Could not read the macOS version (sw_vers failed)."
-  if ! awk -v v="$mac_ver" 'BEGIN { n=split(v,a,"."); major=a[1]+0; minor=(n>1?a[2]+0:0); exit !(major>14 || (major==14 && minor>=4)) }'; then
-    die "macOS 14.4 or newer is required (found $mac_ver)."
+  if ! awk -v v="$mac_ver" 'BEGIN { n=split(v,a,"."); major=a[1]+0; minor=(n>1?a[2]+0:0); exit !(major>14 || (major==14 && minor>=2)) }'; then
+    die "macOS 14.2 or newer is required (found $mac_ver)."
   fi
 
   if [ -n "${REFECT_APP_DIR:-}" ]; then

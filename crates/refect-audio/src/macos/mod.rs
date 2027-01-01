@@ -201,10 +201,10 @@ impl Engine<'_> {
 }
 
 fn run(shared: &Arc<Shared>, device: &Mutex<String>, switches: Receiver<Switch>) -> Result<(), String> {
-    let needed = NSOperatingSystemVersion { majorVersion: 14, minorVersion: 4, patchVersion: 0 };
+    let needed = NSOperatingSystemVersion { majorVersion: 14, minorVersion: 2, patchVersion: 0 };
     let recent = autoreleasepool(|_| NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(needed));
     let taps = Taps::find().filter(|_| recent);
-    let taps = taps.ok_or("Refect requires macOS 14.4 or later to capture system audio.")?;
+    let taps = taps.ok_or("Refect requires macOS 14.2 or later to capture system audio.")?;
     let engine = Engine { taps, shared, device, heard: Arc::default() };
     let started = engine.start(&switches).inspect_err(|_| lock(device).clear())?;
     let Some(route) = started else { return Ok(()) };

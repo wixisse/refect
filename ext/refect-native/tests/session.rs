@@ -57,8 +57,8 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
     assert_eq!(
         keys(&status),
         [
-            "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bass", "bypass", "creating", "dynamics", "engine", "error", "library", "linked",
-            "look", "output", "output_label", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
+            "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bass", "bypass", "chain_lock", "creating", "dynamics", "engine", "error", "library", "linked",
+            "look", "output", "output_label", "output_stage", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
         ]
     );
     assert_eq!(keys(&status["preset"]), ["bands", "current", "group", "modified", "name", "opened", "preamp"]);
@@ -67,7 +67,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
     assert_eq!(keys(&status["apps"][0]), ["detail", "id", "mute", "name", "routed", "sink", "volume"]);
     assert_eq!(
         keys(&status["library"][0]),
-        ["active", "catalog_id", "file", "group", "group_key", "index", "modified", "name", "preamp", "revision", "subjective"]
+        ["active", "catalog_id", "chain", "file", "group", "group_key", "index", "modified", "name", "preamp", "revision", "subjective"]
     );
     assert_eq!(status["preset_list"], json!({"filter": "all", "sort": "library", "compact": true, "shown": [0], "counts": [1, 1, 0, 0, 1, 0]}));
     assert_eq!(status["engine"], "disabled");
@@ -570,7 +570,13 @@ fn spatial_settings_round_trip_and_validate() {
     let concert = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "concert"}}));
     assert_eq!(concert["spatial"]["mode"], "concert");
     assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::Concert);
-    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural, upmix or concert");
+    let eight_d = ask(&mut s, json!({"cmd": "spatial", "set": {"mode": "8d", "orbit_pattern": "figure-8", "eight_d_rate_hz": 0.2, "eight_d_depth": 130, "eight_d_room": 45}}));
+    assert_eq!(eight_d["spatial"]["mode"], "8d");
+    assert_eq!(eight_d["spatial"]["orbit_pattern"], "figure-8");
+    assert_eq!(s.state.settings().spatial.mode, refect_dsp::spatial::SpatialMode::EightD);
+    assert_eq!(s.state.settings().spatial.orbit_pattern, refect_dsp::spatial::OrbitPattern::Figure8);
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"orbit_pattern": "line"}})), "orbit_pattern must be circle, figure-8 or spiral");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"mode": "hall"}})), "mode must be crossfeed, wide, room, 3d, binaural, upmix, concert or 8d");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"amount": 220}})), "amount must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 5}})), "bass_cutoff must be 0 or between 10 and 800 Hz");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 820}})), "bass_cutoff must be 0 or between 10 and 800 Hz");
@@ -585,7 +591,8 @@ fn spatial_settings_round_trip_and_validate() {
         "three_d_rate_hz": 0.24, "three_d_sway": 62, "three_d_air": 71, "three_d_elevation": 117, "three_d_depth": 88,
         "binaural_angle": 42, "binaural_depth": 136,
         "upmix_width": 144, "upmix_height": 77, "upmix_depth": 121,
-        "concert_width": 157, "concert_height": 104, "concert_depth": 93
+        "concert_width": 157, "concert_height": 104, "concert_depth": 93,
+        "eight_d_rate_hz": 0.33, "eight_d_depth": 142, "eight_d_room": 58
     }}));
     for (key, value) in [
         ("crossfeed_delay_ms", 0.65_f64), ("crossfeed_tone_hz", 1250.0),
@@ -595,6 +602,7 @@ fn spatial_settings_round_trip_and_validate() {
         ("binaural_angle", 42.0), ("binaural_depth", 136.0),
         ("upmix_width", 144.0), ("upmix_height", 77.0), ("upmix_depth", 121.0),
         ("concert_width", 157.0), ("concert_height", 104.0), ("concert_depth", 93.0),
+        ("eight_d_rate_hz", 0.33), ("eight_d_depth", 142.0), ("eight_d_room", 58.0),
     ] {
         let got = tuned["spatial"][key].as_f64().unwrap();
         assert!((got - value).abs() < 1e-4, "{key}: {got} vs {value}");
@@ -620,6 +628,9 @@ fn spatial_settings_round_trip_and_validate() {
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_width": 250}})), "concert_width must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_height": -1}})), "concert_height must be between 0 and 200");
     assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"concert_depth": 250}})), "concert_depth must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"eight_d_rate_hz": 2.0}})), "eight_d_rate_hz must be between 0.02 and 1.5");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"eight_d_depth": 250}})), "eight_d_depth must be between 0 and 200");
+    assert_eq!(refuse(&mut s, json!({"cmd": "spatial", "set": {"eight_d_room": 150}})), "eight_d_room must be between 0 and 100");
     assert_eq!(s.state.settings().spatial.room_decay, 145.0);
 
     // Extreme ends now work rather than being rejected.
@@ -631,7 +642,8 @@ fn spatial_settings_round_trip_and_validate() {
         "three_d_rate_hz": 1.5, "three_d_sway": 200, "three_d_air": 200, "three_d_elevation": 200, "three_d_depth": 200,
         "binaural_angle": 90, "binaural_depth": 200,
         "upmix_width": 200, "upmix_height": 200, "upmix_depth": 200,
-        "concert_width": 200, "concert_height": 200, "concert_depth": 200
+        "concert_width": 200, "concert_height": 200, "concert_depth": 200,
+        "eight_d_rate_hz": 1.5, "eight_d_depth": 200, "eight_d_room": 100
     }}));
     for (key, value) in [
         ("amount", 200.0_f64), ("bass_cutoff", 800.0),
@@ -642,6 +654,7 @@ fn spatial_settings_round_trip_and_validate() {
         ("binaural_angle", 90.0), ("binaural_depth", 200.0),
         ("upmix_width", 200.0), ("upmix_height", 200.0), ("upmix_depth", 200.0),
         ("concert_width", 200.0), ("concert_height", 200.0), ("concert_depth", 200.0),
+        ("eight_d_rate_hz", 1.5), ("eight_d_depth", 200.0), ("eight_d_room", 100.0),
     ] {
         let got = extreme["spatial"][key].as_f64().unwrap();
         assert!((got - value).abs() < 1e-4, "extreme {key}: {got} vs {value}");
@@ -669,6 +682,39 @@ fn dynamics_and_bass_settings_round_trip_and_validate() {
     assert_eq!(refuse(&mut s, json!({"cmd": "bass", "set": {"unknown": 1}})), "unknown bass setting \"unknown\"");
     let off = ask(&mut s, json!({"cmd": "bass", "set": {"mono_below_hz": 0}}));
     assert_eq!(off["bass"]["mono_below_hz"], 0.0);
+}
+
+#[test]
+fn saved_presets_carry_processing_chain_and_chain_lock_protects_it() {
+    let (_folder, mut s) = session("chain-preset");
+    ask(&mut s, json!({"cmd": "spatial", "set": {"enabled": true, "mode": "room", "amount": 80}}));
+    ask(&mut s, json!({"cmd": "dynamics", "set": {"enabled": true, "mode": "night", "amount": 70}}));
+    ask(&mut s, json!({"cmd": "bass", "set": {"enabled": true, "boost_db": 4, "mono_below_hz": 120}}));
+    ask(&mut s, json!({"cmd": "save", "name": "Venue"}));
+
+    ask(&mut s, json!({"cmd": "spatial", "set": {"enabled": false, "mode": "crossfeed"}}));
+    ask(&mut s, json!({"cmd": "dynamics", "set": {"enabled": false}}));
+    ask(&mut s, json!({"cmd": "bass", "set": {"enabled": false}}));
+
+    let reopened = ask(&mut s, json!({"cmd": "select", "name": "Venue"}));
+    assert_eq!(reopened["spatial"]["enabled"], true);
+    assert_eq!(reopened["spatial"]["mode"], "room");
+    assert_eq!(reopened["dynamics"]["mode"], "night");
+    assert_eq!(reopened["bass"]["boost_db"], 4.0);
+
+    let locked = ask(&mut s, json!({"cmd": "chain-lock", "on": true}));
+    assert_eq!(locked["chain_lock"], true);
+    ask(&mut s, json!({"cmd": "spatial", "set": {"enabled": false, "mode": "crossfeed"}}));
+    ask(&mut s, json!({"cmd": "dynamics", "set": {"enabled": false}}));
+    let kept = ask(&mut s, json!({"cmd": "select", "name": "Venue"}));
+    assert_eq!(kept["spatial"]["enabled"], false);
+    assert_eq!(kept["spatial"]["mode"], "crossfeed");
+    assert_eq!(kept["dynamics"]["enabled"], false);
+
+    ask(&mut s, json!({"cmd": "chain-lock", "on": false}));
+    let restored = ask(&mut s, json!({"cmd": "select", "name": "Venue"}));
+    assert_eq!(restored["spatial"]["mode"], "room");
+    assert_eq!(restored["dynamics"]["mode"], "night");
 }
 
 #[test]

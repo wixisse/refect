@@ -119,6 +119,11 @@ function PresetRow(props: { preset: Listed; compact: boolean; onOpen: () => void
           <Text class={props.preset.active ? "text-base font-semibold text-foreground whitespace-nowrap text-ellipsis" : "text-base text-muted-foreground group-hover:text-foreground whitespace-nowrap text-ellipsis"}>{props.preset.name}</Text>
           {!props.compact && <Text class="text-xs text-muted-foreground whitespace-nowrap tabular-nums">{preamp()}</Text>}
         </View>
+        {props.preset.chain && (
+          <View class="shrink-0 rounded border border-border px-1.5 py-0.5">
+            <Text class="font-mono text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{copy.chainBadge}</Text>
+          </View>
+        )}
         {props.preset.modified && <DotIcon glyph="edit" small class="text-accent" />}
         {props.compact && <Text class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums group-hover:hidden group-focus-within:hidden">{decibels()}</Text>}
       </View>

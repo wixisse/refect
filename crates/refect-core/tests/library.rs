@@ -15,7 +15,7 @@ fn folder(name: &str) -> PathBuf {
 #[test]
 fn saving_the_same_name_overwrites_one_file_that_loads_back() {
     let dir = folder("library-save");
-    let preset = Preset { name: "Desk Comfy".into(), preamp: -3.0, bands: vec![Band::new(90.0, 4.5, 0.8, BandKind::LowShelf)] };
+    let preset = Preset { name: "Desk Comfy".into(), preamp: -3.0, bands: vec![Band::new(90.0, 4.5, 0.8, BandKind::LowShelf)], chain: None };
     let path = save_preset_in(&dir, &preset).unwrap();
     assert_eq!(path.file_name().unwrap(), "desk-comfy.json");
     assert_eq!(save_preset_in(&dir, &preset).unwrap(), path);
@@ -30,7 +30,7 @@ fn saving_the_same_name_overwrites_one_file_that_loads_back() {
 #[test]
 fn space_before_a_preset_does_not_hide_its_catalog_id() {
     let dir = folder("library-space");
-    let preset = Preset { name: "Desk".into(), preamp: 0.0, bands: vec![Band::new(90.0, 4.5, 0.8, BandKind::Peaking)] };
+    let preset = Preset { name: "Desk".into(), preamp: 0.0, bands: vec![Band::new(90.0, 4.5, 0.8, BandKind::Peaking)], chain: None };
     let path = save_preset_in(&dir, &preset).unwrap();
     let mut value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     value["catalog_id"] = "a".into();
@@ -60,15 +60,15 @@ fn a_broken_preset_is_reported_and_the_rest_load() {
 fn a_folder_that_cannot_be_read_stops_saving() {
     let dir = folder("library-unreadable").join("presets");
     std::fs::write(&dir, "").unwrap();
-    let preset = Preset { name: "Desk".into(), preamp: 0.0, bands: Vec::new() };
+    let preset = Preset { name: "Desk".into(), preamp: 0.0, bands: Vec::new(), chain: None };
     assert!(save_preset_in(&dir, &preset).unwrap_err().starts_with("Could not read presets folder "));
 }
 
 #[test]
 fn community_downloads_carry_source_metadata_and_stay_separate_from_my_presets() {
     let dir = folder("library-community-source");
-    let mine = Preset { name: "Desk".into(), preamp: -1.0, bands: Vec::new() };
-    let community = Preset { name: "Acme".into(), preamp: -2.0, bands: Vec::new() };
+    let mine = Preset { name: "Desk".into(), preamp: -1.0, bands: Vec::new(), chain: None };
+    let community = Preset { name: "Acme".into(), preamp: -2.0, bands: Vec::new(), chain: None };
     save_preset_in(&dir, &mine).unwrap();
     let path = save_community_preset_in(&dir, &community).unwrap();
     let raw: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();

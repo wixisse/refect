@@ -67,11 +67,12 @@ pub struct DynamicsProcessor {
     config: Dynamics,
     env: f32,
     gain: f32,
+    reduction_db: f32,
 }
 
 impl DynamicsProcessor {
     pub fn new(rate: f32) -> Self {
-        DynamicsProcessor { rate: rate.max(1.0), config: Dynamics { enabled: false, ..Dynamics::default() }, env: 0.0, gain: 1.0 }
+        DynamicsProcessor { rate: rate.max(1.0), config: Dynamics { enabled: false, ..Dynamics::default() }, env: 0.0, gain: 1.0, reduction_db: 0.0 }
     }
 
     pub fn configure(&mut self, rate: f32, mut config: Dynamics) {
@@ -81,7 +82,15 @@ impl DynamicsProcessor {
             self.env = 0.0;
             self.gain = 1.0;
         }
+        if !config.enabled {
+            self.reduction_db = 0.0;
+        }
         self.config = config;
+    }
+
+    /// Current compressor gain reduction in dB (0 when off or below threshold).
+    pub fn reduction_db(&self) -> f32 {
+        if self.config.enabled { self.reduction_db.max(0.0) } else { 0.0 }
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
@@ -103,6 +112,7 @@ impl DynamicsProcessor {
         let release = (-1.0 / (self.rate * release_ms / 1000.0)).exp();
         let smooth = 1.0 - (-1.0 / (self.rate * 0.002)).exp();
         let compress = amount > 0.0;
+        let mut max_reduction_db = 0.0f32;
         for i in 0..n {
             let (mut left, mut right) = (l[i], r[i]);
             if compress {
@@ -110,6 +120,9 @@ impl DynamicsProcessor {
                 let coeff = if peak > self.env { attack } else { release };
                 self.env = coeff * self.env + (1.0 - coeff) * peak;
                 let reduction = if self.env > threshold { (threshold / self.env).powf(slope) } else { 1.0 };
+                if reduction < 0.9999 {
+                    max_reduction_db = max_reduction_db.max(-20.0 * reduction.log10());
+                }
                 let target = reduction * makeup;
                 self.gain += (target - self.gain) * smooth;
                 left *= self.gain;
@@ -121,6 +134,11 @@ impl DynamicsProcessor {
             }
             l[i] = left;
             r[i] = right;
+        }
+        if compress {
+            self.reduction_db += (max_reduction_db - self.reduction_db) * 0.35;
+        } else {
+            self.reduction_db *= 0.7;
         }
     }
 }

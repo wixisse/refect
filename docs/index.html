@@ -7,7 +7,7 @@
   <meta name="description" content="Refect is a native 10-band parametric equalizer for Linux, Windows and macOS. Shape your sound with 12,594 headphone profiles, loudness-matched A/B, automatic headphone switching and 46 named themes.">
   <meta name="theme-color" content="#f2f0eb">
   <meta property="og:title" content="Refect — Shape what you hear">
-  <meta property="og:description" content="A native 10-band parametric equalizer for Linux, Windows and macOS. 12,594 measured headphone profiles, loudness-matched A/B and 46 named themes.">
+  <meta property="og:description" content="A native 10-band parametric equalizer for Linux, Windows and macOS. 12,594 measured headphone profiles, 8D spatial audio, loudness-matched A/B and 46 named themes.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="assets/refect-icon.svg?v=4">
@@ -31,6 +31,7 @@
       <a href="#features">Features</a>
       <a href="#ely">NSH × ELY</a>
       <a href="#gallery">Gallery</a>
+      <a href="#film">Film</a>
       <a href="#install">Install</a>
       <a href="PRESETS.html">Docs</a>
     </nav>
@@ -50,6 +51,7 @@
     <a href="#features">Features</a>
     <a href="#ely">NSH × ELY gallery</a>
     <a href="#gallery">Screenshots</a>
+    <a href="#film">Film</a>
     <a href="#install">Install</a>
     <a href="PRESETS.html">Documentation</a>
     <a href="https://github.com/wixisse/refect" target="_blank" rel="noopener">GitHub</a>
@@ -61,9 +63,9 @@
       <canvas class="dotfield" id="dotfield" aria-hidden="true"></canvas>
       <div class="hero-inner">
         <div class="hero-copy">
-          <p class="version-line reveal"><span class="pulse-dot" aria-hidden="true"></span>v0.4.8 <span class="sep">/</span> Linux, Windows &amp; macOS <span class="sep">/</span> open source</p>
+          <p class="version-line reveal"><span class="pulse-dot" aria-hidden="true"></span>v0.4.9 <span class="sep">/</span> Linux, Windows &amp; macOS <span class="sep">/</span> open source</p>
           <h1 class="hero-title reveal" style="--d:60ms">Shape<br>what you<br><span class="title-accent">hear.</span></h1>
-          <p class="hero-lede reveal" style="--d:120ms">A 10-band parametric equalizer that lives on your desktop. Studio-grade controls, 12,594 measured headphone profiles, output that follows you — 31 languages and spatial audio.</p>
+          <p class="hero-lede reveal" style="--d:120ms">A 10-band parametric equalizer that lives on your desktop. Studio-grade controls, 12,594 measured headphone profiles, 8D spatial audio, dynamics, bass and output stages — 31 languages, live meters and preset chains.</p>
           <div class="hero-actions reveal" style="--d:180ms">
             <a class="btn btn-amber btn-lg" href="https://github.com/wixisse/refect/releases/latest" target="_blank" rel="noopener">
               Download Refect
@@ -134,7 +136,7 @@
     <div class="ticker" aria-hidden="true">
       <div class="ticker-track" id="ticker-track">
         <div class="ticker-group">
-          <span>10 bands</span><i></i><span>12,594 profiles</span><i></i><span>Loudness-matched A/B</span><i></i><span>Auto-switch headphones</span><i></i><span>Mini mode</span><i></i><span>46 named themes</span><i></i><span>Native Rust engine</span><i></i><span>256-frame quantum</span><i></i>
+          <span>10 bands</span><i></i><span>12,594 profiles</span><i></i><span>8D spatial audio</span><i></i><span>Dynamics &amp; bass stages</span><i></i><span>Output limiter</span><i></i><span>Preset chains</span><i></i><span>Loudness-matched A/B</span><i></i><span>Auto-switch headphones</span><i></i><span>Mini mode</span><i></i><span>46 named themes</span><i></i><span>Native Rust engine</span><i></i><span>256-frame quantum</span><i></i>
         </div>
       </div>
     </div>
@@ -275,17 +277,41 @@
         <article class="bento-card card-spatial reveal">
           <div>
             <h3>Space,<br>without leaving<br>your headphones.</h3>
-            <p>Seven modes from Crossfeed and Wide to Room, 3D, Binaural, Upmix and Concert, with 3D Elevation, Depth and Room Diffusion. Amount pushes from subtle to extreme, and Bass mono keeps the low end centered.</p>
+            <p>Eight modes from Crossfeed and Wide to Room, 3D, Binaural, Upmix and Concert to 8D — with Circle, Figure 8 and Spiral orbits, 3D Elevation, Depth and Room Diffusion. Every mode has a small flat live visualization, Amount pushes from subtle to extreme, and Bass mono keeps the low end centered.</p>
           </div>
           <div class="spatial-demo" aria-hidden="true">
             <div class="sp-head"><span><i></i>Spatial audio</span><em>On</em></div>
             <div class="sp-label">Mode</div>
-            <div class="sp-seg"><span>Crossfeed</span><span>Wide</span><span class="is-on">Room</span></div>
-            <div class="sp-label">Room size</div>
-            <div class="sp-seg"><span>Studio</span><span>Small room</span><span class="is-on">Big hall</span><span>Cathedral</span></div>
+            <div class="sp-seg"><span>Crossfeed</span><span>Wide</span><span>Room</span><span>3D</span><span>Binaural</span><span>Upmix</span><span>Concert</span><span class="is-on">8D</span></div>
+            <div class="sp-label">Pattern</div>
+            <div class="sp-seg"><span class="is-on">Circle</span><span>Figure 8</span><span>Spiral</span></div>
             <div class="sp-sliders">
-              <div><div class="sp-row"><span>Amount</span><b>65%</b></div><div class="sp-track"><i style="width:65%"></i><u style="left:65%"></u></div></div>
-              <div><div class="sp-row"><span>Bass mono</span><b>120 Hz</b></div><div class="sp-track"><i style="width:40%"></i><u style="left:40%"></u></div></div>
+              <div><div class="sp-row"><span>Amount</span><b>150%</b></div><div class="sp-track"><i style="width:75%"></i><u style="left:75%"></u></div></div>
+              <div><div class="sp-row"><span>Bass mono</span><b>120 Hz</b></div><div class="sp-track"><i style="width:15%"></i><u style="left:15%"></u></div></div>
+              <div><div class="sp-row"><span>Rate</span><b>0.25 Hz</b></div><div class="sp-track"><i style="width:17%"></i><u style="left:17%"></u></div></div>
+              <div><div class="sp-row"><span>Room mix</span><b>35%</b></div><div class="sp-track"><i style="width:35%"></i><u style="left:35%"></u></div></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Processing stages -->
+        <article class="bento-card card-stages reveal">
+          <div>
+            <h3>Clean stages.<br>Live meters.</h3>
+            <p>Dynamics with Clean, Night and Punch modes, a low-end Bass stage with mono fold-down, and a final Output stage with balance, sub crossover, swap and limiter. Each stage shows a compact flat live meter: gain-reduction history, bass spectrum, stereo width and output headroom — plus a live plot for every spatial mode.</p>
+          </div>
+          <div class="stages-demo" aria-hidden="true">
+            <div class="stage-meter">
+              <div class="sp-row"><span>Gain reduction</span><b>−1.2 dB</b></div>
+              <div class="stage-bars"><i style="height:18%"></i><i style="height:26%"></i><i style="height:42%"></i><i style="height:34%"></i><i style="height:58%"></i><i style="height:76%"></i><i style="height:64%"></i><i style="height:48%"></i><i style="height:36%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:44%"></i></div>
+            </div>
+            <div class="stage-meter">
+              <div class="sp-row"><span>Bass energy</span><b>42%</b></div>
+              <div class="stage-bars stage-spectrum"><i style="height:34%"></i><i style="height:52%"></i><i style="height:78%"></i><i style="height:64%"></i><i style="height:46%"></i><i style="height:38%"></i><i style="height:28%"></i><i style="height:18%"></i></div>
+            </div>
+            <div class="stage-meter">
+              <div class="sp-row"><span>Output level</span><b>−6.4 dB</b></div>
+              <div class="stage-segments"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i></div>
             </div>
           </div>
         </article>
@@ -470,26 +496,40 @@
       <header class="section-head reveal">
         <p class="section-tag">Inside Refect</p>
         <h2>Made of paper,<br>ink &amp; sound.</h2>
-        <p>Real captures from Refect — spatial audio, the curve editor, the library, themes and the mini window. Pick any shot to look closer.</p>
+        <p>Real captures from Refect — 8D spatial audio and its orbit plot, live Dynamics, Bass and Output stages, the curve editor, library, themes and mini window. Pick any shot to look closer.</p>
       </header>
       <div class="shot-gallery reveal">
         <div class="shot-stage">
           <button class="shot-main" id="shot-main" type="button" aria-label="Open screenshot full size">
             <span class="shot-frame">
-              <img id="shot-image" src="assets/shots/spatial-dark.png" alt="Refect with spatial audio enabled in 3D mode, Big hall size, showing Elevation and Depth controls on the main equalizer page" width="1360" height="820">
+              <img id="shot-image" src="assets/shots/spatial-dark.png" alt="Refect with 8D spatial audio enabled, showing the orbit plot, live stereo width, and Output stage headroom meter" width="1360" height="820">
             </span>
             <span class="shot-mini-tag" aria-hidden="true">Mini mode · resizable compact window</span>
             <span class="shot-zoom" aria-hidden="true">Open full size ↗</span>
           </button>
           <div class="shot-caption">
             <div>
-              <h3 id="shot-title">Spatial audio</h3>
-              <p id="shot-desc">Spatial audio on the main equalizer page: Crossfeed, Wide, Room, 3D, Binaural, Upmix and Concert modes, 3D Elevation and Depth, Room Diffusion, space sizes for Room/3D/Upmix/Concert, Amount up to 200% and Bass mono.</p>
+              <h3 id="shot-title">8D spatial audio</h3>
+              <p id="shot-desc">Spatial audio on the main equalizer page: eight modes including 8D with Circle, Figure 8 and Spiral orbits; a small live plot for every mode, live stereo width, Amount up to 200%, Bass mono, Rate, Depth, Room mix and the Output stage with segmented headroom.</p>
             </div>
-            <div class="shot-count"><span id="shot-index">01</span> / <span id="shot-total">11</span></div>
+            <div class="shot-count"><span id="shot-index">01</span> / <span id="shot-total">13</span></div>
           </div>
         </div>
         <div class="shot-thumbs" id="shot-thumbs" role="tablist" aria-label="Screenshots"></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────── FILM ───────────────────────────── -->
+    <section class="section film" id="film">
+      <header class="section-head reveal">
+        <p class="section-tag">Refect 0.4.9 film</p>
+        <h2>Watch the new<br>sound move.</h2>
+        <p>A 28-second Bloodshot film: 8D orbits, every spatial mode's live plot, Dynamics, Bass and Output with live meters, preset chains, and clean sync across Linux, Windows and macOS. Music: Neon Floor (CC0, wsos.app).</p>
+      </header>
+      <div class="film-frame reveal">
+        <video controls preload="metadata" playsinline poster="media/refect-0.4.9-poster.jpg" width="1920" height="1080">
+          <source src="media/refect-0.4.9.mp4" type="video/mp4">
+        </video>
       </div>
     </section>
 
@@ -498,7 +538,7 @@
       <div class="install-copy reveal">
         <p class="section-tag">Get Refect</p>
         <h2>Your desktop<br>never sounded<br>like this.</h2>
-        <p>One command installs the latest release on Linux, Windows or macOS 14.4+ — checksum-verified, per-user and free of admin prompts. Refect is open source. Closing the window keeps it running in the tray.</p>
+        <p>One command installs the latest release on Linux, Windows or macOS 14.2+ — checksum-verified, per-user and free of admin prompts. Refect is open source. Closing the window keeps it running in the tray.</p>
         <div class="install-actions">
           <a class="btn btn-amber btn-lg" href="https://github.com/wixisse/refect/releases/latest" target="_blank" rel="noopener">Browse releases</a>
           <a class="btn btn-outline-paper btn-lg" href="BUILDING.html">Build from source</a>

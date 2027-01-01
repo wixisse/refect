@@ -57,7 +57,7 @@ pub fn parse_autoeq(text: &str, name: &str) -> Result<Preset, String> {
     if bands.is_empty() {
         return Err("no AutoEQ filters found".into());
     }
-    Ok(Preset { name: name.into(), preamp, bands })
+    Ok(Preset { name: name.into(), preamp, bands, chain: None })
 }
 
 /// Our own JSON, or an EasyEffects preset JSON, or an AutoEQ text file.
@@ -108,7 +108,11 @@ fn parse_easyeffects_value(v: &Value, name: &str) -> Result<Preset, String> {
     if bands.is_empty() {
         return Err("no bands in EasyEffects preset".into());
     }
-    Ok(Preset { name: name.into(), preamp, bands })
+    let chain = v
+        .get("refect")
+        .and_then(|r| r.get("chain"))
+        .and_then(|c| serde_json::from_value(c.clone()).ok());
+    Ok(Preset { name: name.into(), preamp, bands, chain })
 }
 
 /// EasyEffects writes `{ "output": { "<instance>": { "left": { "band0": .. }, .. } } }`.
@@ -169,7 +173,7 @@ pub fn to_easyeffects(preset: &Preset) -> String {
         );
     }
     let right = left.clone();
-    let doc = serde_json::json!({
+    let mut doc = serde_json::json!({
         "output": {
             "equalizer#0": {
                 "bypass": false,
@@ -183,6 +187,9 @@ pub fn to_easyeffects(preset: &Preset) -> String {
             }
         }
     });
+    if let Some(chain) = &preset.chain {
+        doc["refect"] = serde_json::json!({ "chain": chain });
+    }
     serde_json::to_string_pretty(&doc).unwrap_or_default()
 }
 
@@ -255,6 +262,7 @@ Filter 10: ON PK Fc 5433 Hz Gain -1.2 dB Q 5.70
                 Band::new(1000.0, -3.0, 1.4, BandKind::Peaking),
                 Band::new(12000.0, 2.0, 0.8, BandKind::HighShelf),
             ],
+            chain: None,
         };
         let text = to_easyeffects(&p);
         let back = parse_any(&text, "roundtrip").unwrap();

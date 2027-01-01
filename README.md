@@ -2,7 +2,7 @@
 
 # Refect
 
-Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including Omarchy), Windows, and macOS 14.4+. The interface is built with **[NSH 0.11.0](https://nsh.dev)** (TSX) and **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)**; the audio engine, presets, state, and local control channel are Rust.
+Refect is a desktop 10-band parametric equalizer for Linux (PipeWire, including Omarchy), Windows, and macOS 14.2+. The interface is built with **[NSH 0.11.0](https://nsh.dev)** (TSX) and **[ELY NSH UI](https://github.com/ELY-Open-Source/ELY-NSH-Components)**; the audio engine, presets, state, and local control channel are Rust.
 
 Refect 0.3 is the NSH + ELY rewrite.
 
@@ -20,8 +20,9 @@ Refect 0.3 is the NSH + ELY rewrite.
 ## Features
 
 - **10-band parametric EQ**: live response curve, draggable band points, floating band inspector, faders and knobs, preamp, bypass, auto preamp, and volume-matched A/B comparison
-- **Spatial audio**: on the main equalizer page below the band controls — **Crossfeed** (Linkwitz-style channel blend with fractional delay, 700 Hz tone and high-end compensation; Delay 0.05–2.00 ms, Tone 200–6000 Hz), **Wide** (mid/side widening with a 12 dB/oct focus split; Focus 20–2000 Hz, Center 0–200%), **Room** (8-line Jot–Schroeder Hadamard feedback-delay reverb with diffusion, early reflections, damping and modulation; Decay 20–400%, Damping 0–100%, Width 0–200%, Diffusion 0–200%), **3D** (decorrelated diffuse side bed with space-scaled reflections, bright elevation layer and slow opposite-ear sway; Speed 0.02–1.50 Hz, Sway 0–200%, Air 0–200%, Elevation 0–200%, Depth 0–200%), **Binaural** (HRTF-style interaural delay, head shadow, pinna air tilt, front-wall reflection and bass bypass; Angle 15–90°, Depth 0–200%, Air 0–200%), **Upmix** (grounded centre, widened side, diffuse height layer and rear cross-reflections; Width, Height and Depth 0–200%) and **Concert** (hall diffusion and late tail combined with height, rear reflections and a wide stage; Width, Height, Depth, Decay, Damping, Diffusion 0–200% and Space). Every mode shares Amount 0–200% and Bass mono 0–800 Hz, with Studio/Small room/Big hall/Cathedral sizes in Room, 3D, Upmix and Concert. It follows EQ/preamp, is bypassed by the global bypass switch, and is controllable from `refect-cli spatial`
-- **Output level meter**: ELY's gallery LedBar driven by smoothed RMS output — green, accent and red LED zones with a live percent readout
+- **Spatial audio**: eight modes on the main equalizer page — **Crossfeed** (Linkwitz-style channel blend with fractional delay, 700 Hz tone and high-end compensation; Delay 0.05–2.00 ms, Tone 200–6000 Hz), **Wide** (mid/side widening with a 12 dB/oct focus split; Focus 20–2000 Hz, Center 0–200%), **Room** (8-line Jot–Schroeder Hadamard feedback-delay reverb with diffusion, early reflections, damping and modulation; Decay 20–400%, Damping 0–100%, Width 0–200%, Diffusion 0–200%), **3D** (decorrelated diffuse side bed with space-scaled reflections, bright elevation layer and slow opposite-ear sway; Speed 0.02–1.50 Hz, Sway 0–200%, Air 0–200%, Elevation 0–200%, Depth 0–200%), **Binaural** (interaural delay, head shadow, pinna air tilt, front-wall reflection and bass bypass; Angle 15–90°, Depth 0–200%, Air 0–200%), **Upmix** (grounded centre, widened side, diffuse height layer and rear cross-reflections; Width, Height and Depth 0–200%), **Concert** (hall diffusion and late tail combined with height, rear reflections and a wide stage; Width, Height, Depth, Decay, Damping, Diffusion 0–200% and Space) and **8D** (smooth Circle, Figure 8 and Spiral orbits with equal-power panning, interaural delay, head shadow, loudness compensation, an anchored Linkwitz–Riley bass split and subtle room; Rate 0.02–1.50 Hz, Depth 0–200%, Room mix 0–100%). Every mode has a small flat live visualization in its header; Room, 3D, Upmix and Concert share Studio/Small room/Big hall/Cathedral sizes; every mode shares Amount 0–200% and Bass mono 0–800 Hz. It follows EQ/preamp, respects global bypass, and is controllable from `refect-cli spatial` including `8d-pattern`, `8d-rate`, `8d-depth` and `8d-room`
+- **Dynamics, Bass and Output stages**: flat processing stages stacked below the bands — **Dynamics** with Clean, Night and Punch compression, amount, limiter and a live gain-reduction history; **Bass** with a ±12 dB low shelf and mono fold-down below a frequency plus a live 8-band low-frequency spectrum; **Output** with balance, mono, channel swap, sub crossover/level, limiter and a live segmented headroom meter. All stages save inside preset chains, with a CHAIN badge, chain lock and per-device chain memory.
+- **Live meters and visualizations**: output LedBar plus compact flat stage meters — gain-reduction history, bass spectrum, centre-out stereo width, output headroom and a small mode-specific plot for every spatial mode (8D orbit, 3D sway/elevation, binaural speaker geometry, room reflections, upmix height/rear, concert venue, wide focus and crossfeed)
 - **Fast editing**: undo/redo for band and preamp changes, reset band gain, band enable/disable, and band selection shortcuts
 - **Command palette** (`Ctrl/Cmd+K`): search and jump to pages, presets, outputs, actions, and themes
 - **Keyboard shortcuts sheet** (`?`) covering navigation, EQ editing, A/B, and undo/redo
@@ -33,7 +34,7 @@ Refect 0.3 is the NSH + ELY rewrite.
 - **Setup check**: a plain-language diagnostic page for engine state, output, preset, apps, theme, sample rate and platform-specific next steps, opened from the command palette
 - **Languages**: 31 languages with a native-name picker, automatic system-language following (including regional tags), and right-to-left layout for Arabic, Hebrew and Persian
 - **Preset workflow**: New preset opens the full editor straight away with flat, copy or import starting points; per-preset drafts, revert, save changes, save copy, delete confirmation, EasyEffects JSON export, and recent presets in the palette
-- **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink (system volume/mute keys mirrored to the output, including above 100%), Windows loopback (headset/DAC default kept as the output by moving capture to another endpoint, volume keys followed without toggling mute), macOS 14.4+ Core Audio process tap (system volume/mute mirrored to the selected output)
+- **Live audio routing**: per-app volume and mute, output selection, and automatic headphone switching — new headphones take over, unplugging returns to the previous speaker or interface, video outputs and docks are left alone, and the last output is remembered until you choose another; Linux PipeWire virtual sink (two-way system volume/mute sync between the Refect sink and playback hardware, including above 100%), Windows loopback (native endpoint mix rate up to 96 kHz so shared-mode capture avoids double resampling, headset/DAC default kept as the output by moving capture to another endpoint, playback volume drift reconciled, volume keys followed without toggling mute), macOS 14.2+ Core Audio process tap (aggregate-device alive wait, unused hardware inputs disabled, system volume/mute mirrored to the selected output with drift reconciliation)
 - **Settings**: color schemes, accent, searchable gallery of Default + 46 themes, Sans/Mono fonts, text size, language, equalizer display options, spectrum styles (Bars, Line, Mirror, Dots), output links, suggestion controls, About/updates, and system blur with translucent surfaces when the desktop enables blur
 - **Omarchy integration**: live theme following on Linux, including themes with inline comments such as Rose Meridian
 - **CLI and updates**: `refect-cli` for live control and offline preset editing; GitHub Releases update checks with SHA-256 verification and tray indicators
@@ -42,29 +43,31 @@ Refect 0.3 is the NSH + ELY rewrite.
 
 ## Screenshots
 
-| Spatial audio | Response curve |
+[Watch the 28-second Refect 0.4.9 film](docs/media/refect-0.4.9.mp4) — 8D orbits, live mode plots, processing stages, preset chains and volume sync in a Bloodshot film. Music: Neon Floor (CC0, wsos.app).
+
+| Spatial audio & 8D visualisation | Processing stages & live meters |
 | --- | --- |
-| ![Spatial audio on the main equalizer page](docs/images/spatial.png) | ![Curve and faders](docs/images/eq.png) |
+| ![Spatial audio with 8D mode and live orbit visualisation](docs/images/spatial.png) | ![Dynamics, Bass, Spatial audio and Output stages with live meters](docs/images/stages.png) |
 
-| Extra theme picker | New preset |
+| Response curve | Extra theme picker |
 | --- | --- |
-| ![Appearance and theme picker](docs/images/appearance.png) | ![New preset with the full editor open](docs/images/new-preset.png) |
+| ![Curve and faders](docs/images/eq.png) | ![Appearance and theme picker](docs/images/appearance.png) |
 
-| Preset catalog | Edited preset |
+| New preset | Preset catalog |
 | --- | --- |
-| ![Preset library](docs/images/catalog.png) | ![Edited preset draft](docs/images/edited.png) |
+| ![New preset with the full editor open](docs/images/new-preset.png) | ![Preset library](docs/images/catalog.png) |
 
-| Narrow window | Mini mode |
+| Edited preset | Narrow window |
 | --- | --- |
-| ![Narrow layout](docs/images/narrow.png) | ![Mini mode](docs/images/mini.png) |
+| ![Edited preset draft](docs/images/edited.png) | ![Narrow layout](docs/images/narrow.png) |
 
-| Command palette | Keyboard shortcuts |
+| Mini mode | Command palette |
 | --- | --- |
-| ![Command palette](docs/images/palette.png) | ![Keyboard shortcuts sheet](docs/images/shortcuts.png) |
+| ![Mini mode](docs/images/mini.png) | ![Command palette](docs/images/palette.png) |
 
-Extra themes apply across the window:
-
-![Matrix extra theme](docs/images/themes-matrix.png)
+| Keyboard shortcuts | Matrix extra theme |
+| --- | --- |
+| ![Keyboard shortcuts sheet](docs/images/shortcuts.png) | ![Matrix extra theme](docs/images/themes-matrix.png) |
 
 More screenshots are in [docs/images](docs/images/).
 
@@ -74,7 +77,7 @@ Release installs need no build tools:
 
 - Linux: PipeWire, `pipewire-pulse`, `pactl` (`pulseaudio-utils` on Debian/Ubuntu, `libpulse` on Arch), GTK 4, and the PipeWire runtime library
 - Windows: Windows 10 or 11 (x64 or ARM64) with at least two audio outputs (Refect captures through one output and plays into the other; when the Windows default is a headset, USB DAC or Bluetooth speaker, Refect keeps it as the audio output by moving capture to a second output and restores the original default on exit; a crash-left mute or switch is recovered on the next launch)
-- macOS: macOS 14.4+ (Apple Silicon or Intel) and system audio recording permission on first launch
+- macOS: macOS 14.2+ (Apple Silicon or Intel) and system audio recording permission on first launch
 
 Building from source additionally needs Rust stable 1.97+, NSH CLI 0.11.0, the `vendor/ely` submodule (`git submodule update --init --depth 1`), and on Linux the build packages `clang`, `libclang-dev`, `libpipewire-0.3-dev`, `pkg-config`, `libgtk-4-dev`, `libxkbcommon-dev`.
 
@@ -107,7 +110,7 @@ One command downloads the latest release archive, verifies its SHA-256 checksum 
 curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 ```
 
-**macOS** (14.4+, Apple Silicon or Intel; installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications`):
+**macOS** (14.2+, Apple Silicon or Intel; installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications`):
 
 ```sh
 curl -fsSL https://wixisse.github.io/refect/install.sh | sh
@@ -119,7 +122,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-To pin a release, run `... | sh -s -- --version 0.4.8` on Linux or macOS, or set `$env:REFECT_VERSION = '0.4.8'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can leave the system default output muted or swapped until Refect starts again.
+To pin a release, run `... | sh -s -- --version 0.4.9` on Linux or macOS, or set `$env:REFECT_VERSION = '0.4.9'` before the Windows command. On Windows, quit Refect from the tray before updating: a forced exit can leave the system default output muted or swapped until Refect starts again.
 
 Release downloads include `tar.gz` and AppImage builds for Linux (x86_64 and arm64), `.zip` archives with `Refect.exe` for Windows (x64 and ARM64), and `tar.gz` plus DMG images for macOS (Apple Silicon and Intel).
 

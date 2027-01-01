@@ -1,7 +1,9 @@
 //! Refect's DSP core, shared by the engines and the UI: RBJ biquads, frequency responses and preset formats.
 
 pub mod bass;
+pub mod chain;
 pub mod dynamics;
+pub mod output;
 pub mod preset;
 pub mod spatial;
 
@@ -115,6 +117,9 @@ pub struct Preset {
     pub name: String,
     pub preamp: f32,
     pub bands: Vec<Band>,
+    /// Optional spatial/dynamics/bass snapshot carried by saved presets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<chain::ProcessingChain>,
 }
 
 /// A normalised biquad (already divided by a0), direct form II transposed.
@@ -314,6 +319,7 @@ mod tests {
                 Band::new(1000.0, 6.0, 1.0, BandKind::Peaking),
                 Band::new(60.0, 4.0, 0.7, BandKind::LowShelf),
             ],
+            chain: None,
         };
         let bqs: Vec<Biquad> = preset.bands.iter().map(|b| Biquad::new(b.kind, b.freq, b.gain, b.q, SR)).collect();
         let expected = response(&preset, &[1000.0], SR)[0];
@@ -340,7 +346,7 @@ mod tests {
 
     #[test]
     fn preset_json_round_trips() {
-        let p = Preset { name: "x".into(), preamp: -3.5, bands: vec![Band::new(250.0, 2.5, 0.9, BandKind::Peaking)] };
+        let p = Preset { name: "x".into(), preamp: -3.5, bands: vec![Band::new(250.0, 2.5, 0.9, BandKind::Peaking)], chain: None };
         let text = serde_json::to_string(&p).unwrap();
         let back: Preset = serde_json::from_str(&text).unwrap();
         assert_eq!(p, back);

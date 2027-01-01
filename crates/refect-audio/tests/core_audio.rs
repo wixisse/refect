@@ -85,7 +85,7 @@ fn system_audio_is_equalized_bypassed_and_controlled_per_app() {
     let tone = || system::sync_snapshot().unwrap().apps.into_iter().find(|a| a.id == id);
     wait_for("the player", || tone().is_some());
     assert_eq!(tone().unwrap().name, "afplay");
-    engine.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)] });
+    engine.set_preset(&Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)], chain: None });
     let equalized = gain(&engine);
     assert!((equalized - 6.0).abs() < 0.5, "expected 6 dB, got {equalized}");
     engine.set_bypass(true);

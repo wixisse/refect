@@ -112,6 +112,26 @@ impl View {
         let peak_db = if peak > 1e-5 { (20.0 * peak.log10()).max(-60.0) } else { -60.0 };
         (-peak_db).clamp(-120.0, 60.0)
     }
+
+    /// Current dynamics compressor gain reduction, in dB; 0 when off or quiet.
+    pub fn gain_reduction(&self) -> f32 {
+        self.meters.get().filter(|meters| meters.status().state == 1).map_or(0.0, |meters| meters.gain_reduction())
+    }
+
+    /// Smoothed stereo side energy share, 0 mono .. 1 anti-phase; 0 while not running.
+    pub fn stereo_width(&self) -> f32 {
+        self.meters.get().filter(|meters| meters.status().state == 1).map_or(0.0, |meters| meters.stereo_width())
+    }
+
+    /// Smoothed left-minus-right energy balance, -1 left .. 0 centre .. 1 right.
+    pub fn pan_balance(&self) -> f32 {
+        self.meters.get().filter(|meters| meters.status().state == 1).map_or(0.0, |meters| meters.pan_balance())
+    }
+
+    /// Current 8D orbit position (horizontal, front), or None outside the 8D mode.
+    pub fn orbit(&self) -> Option<(f32, f32)> {
+        self.meters.get().filter(|meters| meters.status().state == 1).and_then(|meters| meters.orbit())
+    }
 }
 
 /// What decides where the playback stream should go: the output to take, the system's default, whether the stream was moved, and the outputs.
@@ -302,6 +322,7 @@ impl Session {
             audio.engine.set_spatial(&settings.spatial);
             audio.engine.set_dynamics(&settings.dynamics);
             audio.engine.set_bass(&settings.bass);
+            audio.engine.set_output_stage(&settings.output_stage);
             audio.engine.set_bypass(self.state.bypass());
         }
     }
@@ -329,6 +350,10 @@ impl Session {
     }
 
     fn play_into(&mut self, output: &str) -> Result<(), String> {
+        let previous = self.output();
+        if !previous.is_empty() && previous != output {
+            self.state.remember_device_chain(&previous);
+        }
         self.send_to(output)?;
         if self.kept && self.state.output().is_empty() {
             self.state.note_output(output);
@@ -337,6 +362,7 @@ impl Session {
             let _ = self.state.set_output(output);
         }
         let _ = self.state.remember_output(output);
+        self.state.restore_device_chain(output);
         self.apply();
         Ok(())
     }

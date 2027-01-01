@@ -76,7 +76,7 @@ fn system_audio_is_equalized_bypassed_and_controlled_per_app() {
     let snapshot = system::sync_snapshot().unwrap();
     assert_eq!(snapshot.route_error, None);
     assert!(snapshot.apps.iter().all(|a| a.sink == SINK_NAME));
-    let boost = Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)] };
+    let boost = Preset { name: String::new(), preamp: 0.0, bands: vec![Band::new(1000.0, 6.0, 1.0, BandKind::Peaking)], chain: None };
     engine.set_preset(&boost);
     let equalized = gain(&engine);
     assert!((equalized - 6.0).abs() < 0.5, "expected 6 dB, got {equalized}");

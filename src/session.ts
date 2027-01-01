@@ -35,7 +35,18 @@ export interface BassSettings {
   mono_below_hz: number;
 }
 
-export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert";
+export interface OutputSettings {
+  enabled: boolean;
+  balance: number;
+  mono: boolean;
+  swap: boolean;
+  sub_cutoff_hz: number;
+  sub_gain_db: number;
+  limiter: boolean;
+}
+
+export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert" | "8d";
+export type OrbitPattern = "circle" | "figure-8" | "spiral";
 export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
 
 export interface SpatialSettings {
@@ -65,6 +76,10 @@ export interface SpatialSettings {
   concert_width: number;
   concert_height: number;
   concert_depth: number;
+  orbit_pattern: OrbitPattern;
+  eight_d_rate_hz: number;
+  eight_d_depth: number;
+  eight_d_room: number;
 }
 
 export interface App {
@@ -86,6 +101,8 @@ export interface Listed {
   file: string | null;
   /** The catalog's id, if it came from the community. */
   catalog_id: string | null;
+  /** Whether the preset stores a processing chain. */
+  chain: boolean;
   /** Changes with the saved contents. */
   revision: string;
   preamp: number;
@@ -144,6 +161,8 @@ export interface Ab {
 export interface Status {
   engine: "starting" | "running" | "error" | "disabled";
   error: string | null;
+  /** Count of audible gaps reported by the audio engine. */
+  underruns: number;
   bypass: boolean;
   /** Whether a new preset is open that has not been saved. */
   creating: boolean;
@@ -159,12 +178,16 @@ export interface Status {
   /** The A/B comparison while it is on. */
   ab: Ab | null;
   auto_preamp: boolean;
+  /** Keep the current processing chain when switching presets. */
+  chain_lock: boolean;
   /** Stereo spatial processing. */
   spatial: SpatialSettings;
   /** Dynamics: leveling, night mode and limiter. */
   dynamics: DynamicsSettings;
   /** Bass: low-end boost and mono fold-down. */
   bass: BassSettings;
+  /** Final output stage: balance, mono, swap, sub and limiter. */
+  output_stage: OutputSettings;
   /** The preset each output opens, by the output's name. */
   autoload: Record<string, string>;
   /** Whether the output in use opens the preset that is open now. */
@@ -544,6 +567,14 @@ export function setPresetList(change: Partial<PresetList>) {
   send("preset-list", plan, change);
 }
 
+export function setChainLock(on: boolean) {
+  const plan: Plan<{ on: boolean }> = {
+    show: (s, change) => ({ ...s, chain_lock: change.on }),
+    next: (change) => [{ cmd: "chain-lock", ...change }, null],
+  };
+  send("chain-lock", plan, { on });
+}
+
 export function setAutoOutput(on: boolean) {
   const plan: Plan<{ on: boolean }> = {
     show: (s, change) => ({ ...s, auto_output: change.on }),
@@ -574,6 +605,14 @@ export function setBass(change: Partial<BassSettings>) {
     next: (set) => [{ cmd: "bass", set }, null],
   };
   send("bass", plan, change);
+}
+
+export function setOutputStage(change: Partial<OutputSettings>) {
+  const plan: Plan<Partial<OutputSettings>> = {
+    show: (s, output_stage) => ({ ...s, output_stage: { ...s.output_stage, ...output_stage } }),
+    next: (set) => [{ cmd: "output-stage", set }, null],
+  };
+  send("output-stage", plan, change);
 }
 
 export function setSuggestions(on: boolean) {

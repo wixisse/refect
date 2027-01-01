@@ -58,6 +58,11 @@ Live control (talks to the running Refect):
   spatial concert-width <0-200>  Concert stage width in percent
   spatial concert-height <0-200> Concert height ambience in percent
   spatial concert-depth <0-200>  Concert reflection depth in percent
+  spatial 8d-pattern <circle|figure-8|spiral>
+                                8D orbit path
+  spatial 8d-rate <0.02-1.5>     8D orbit speed in Hz
+  spatial 8d-depth <0-200>       8D orbit width in percent
+  spatial 8d-room <0-100>        8D room ambience in percent
   autoload [<preset>|off|clear]  Autoload a preset for the current output, turn off or clear
   band <1-10> [--freq Hz] [--gain dB] [--q Q] [--type kind]
                                  Edit one band (kinds: off bell lo-shelf hi-shelf
@@ -764,7 +769,7 @@ fn main() {
                     set.insert("enabled".into(), json!(false));
                 }
                 Some("mode") => {
-                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d|binaural|upmix|concert>")?;
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial mode <crossfeed|wide|room|3d|binaural|upmix|concert|8d>")?;
                     if SpatialMode::from_key(value).is_none() {
                         emit(json_mode, Err(format!("unknown spatial mode \"{value}\"")));
                     }
@@ -859,6 +864,22 @@ fn main() {
                 }
                 Some("concert-depth") => {
                     set.insert("concert_depth".into(), json!(bounded(rest.get(1), "concert-depth", 0.0, 200.0)?));
+                }
+                Some("8d-pattern" | "orbit") => {
+                    let value = rest.get(1).ok_or("usage: refect-cli spatial 8d-pattern <circle|figure-8|spiral>")?;
+                    if !matches!(value.as_str(), "circle" | "figure-8" | "spiral") {
+                        return Err(format!("unknown 8D pattern \"{value}\""));
+                    }
+                    set.insert("orbit_pattern".into(), json!(value));
+                }
+                Some("8d-rate" | "8d-speed") => {
+                    set.insert("eight_d_rate_hz".into(), json!(bounded(rest.get(1), "8d-rate", 0.02, 1.5)?));
+                }
+                Some("8d-depth") => {
+                    set.insert("eight_d_depth".into(), json!(bounded(rest.get(1), "8d-depth", 0.0, 200.0)?));
+                }
+                Some("8d-room") => {
+                    set.insert("eight_d_room".into(), json!(bounded(rest.get(1), "8d-room", 0.0, 100.0)?));
                 }
                 Some(other) => return Err(format!("unknown spatial option \"{other}\"")),
             }

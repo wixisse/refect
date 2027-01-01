@@ -21,10 +21,34 @@ pub enum SpatialMode {
     Binaural,
     Upmix,
     Concert,
+    #[serde(rename = "8d")]
+    EightD,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OrbitPattern {
+    #[default]
+    Circle,
+    #[serde(rename = "figure-8")]
+    Figure8,
+    Spiral,
+}
+
+impl OrbitPattern {
+    pub const ALL: [OrbitPattern; 3] = [OrbitPattern::Circle, OrbitPattern::Figure8, OrbitPattern::Spiral];
+    pub fn key(self) -> &'static str {
+        match self { OrbitPattern::Circle => "circle", OrbitPattern::Figure8 => "figure-8", OrbitPattern::Spiral => "spiral" }
+    }
+    pub fn from_key(text: &str) -> Option<OrbitPattern> {
+        Self::ALL.into_iter().find(|p| p.key().eq_ignore_ascii_case(text.trim()))
+    }
+    pub fn as_u8(self) -> u8 { match self { OrbitPattern::Circle => 0, OrbitPattern::Figure8 => 1, OrbitPattern::Spiral => 2 } }
+    pub fn from_u8(v: u8) -> OrbitPattern { Self::ALL.get(v as usize).copied().unwrap_or_default() }
 }
 
 impl SpatialMode {
-    pub const ALL: [SpatialMode; 7] = [
+    pub const ALL: [SpatialMode; 8] = [
         SpatialMode::Crossfeed,
         SpatialMode::Wide,
         SpatialMode::Room,
@@ -32,6 +56,7 @@ impl SpatialMode {
         SpatialMode::Binaural,
         SpatialMode::Upmix,
         SpatialMode::Concert,
+        SpatialMode::EightD,
     ];
 
     pub fn key(self) -> &'static str {
@@ -43,6 +68,7 @@ impl SpatialMode {
             SpatialMode::Binaural => "binaural",
             SpatialMode::Upmix => "upmix",
             SpatialMode::Concert => "concert",
+            SpatialMode::EightD => "8d",
         }
     }
 
@@ -59,6 +85,7 @@ impl SpatialMode {
             SpatialMode::Binaural => 4,
             SpatialMode::Upmix => 5,
             SpatialMode::Concert => 6,
+            SpatialMode::EightD => 7,
         }
     }
 
@@ -160,6 +187,14 @@ pub struct Spatial {
     pub concert_height: f32,
     /// Concert: depth/rear reflection amount in percent (0..200).
     pub concert_depth: f32,
+    /// 8D: movement pattern.
+    pub orbit_pattern: OrbitPattern,
+    /// 8D: orbit speed in Hz (0.02..1.5).
+    pub eight_d_rate_hz: f32,
+    /// 8D: orbit distance/pan depth in percent (0..200).
+    pub eight_d_depth: f32,
+    /// 8D: subtle room ambience amount in percent (0..100).
+    pub eight_d_room: f32,
 }
 
 impl Default for Spatial {
@@ -191,6 +226,10 @@ impl Default for Spatial {
             concert_width: 140.0,
             concert_height: 120.0,
             concert_depth: 120.0,
+            orbit_pattern: OrbitPattern::Circle,
+            eight_d_rate_hz: 0.125,
+            eight_d_depth: 100.0,
+            eight_d_room: 35.0,
         }
     }
 }
@@ -221,6 +260,9 @@ impl Spatial {
         self.concert_width = sane(self.concert_width, 140.0, 0.0, 200.0);
         self.concert_height = sane(self.concert_height, 120.0, 0.0, 200.0);
         self.concert_depth = sane(self.concert_depth, 120.0, 0.0, 200.0);
+        self.eight_d_rate_hz = sane(self.eight_d_rate_hz, 0.125, 0.02, 1.5);
+        self.eight_d_depth = sane(self.eight_d_depth, 100.0, 0.0, 200.0);
+        self.eight_d_room = sane(self.eight_d_room, 35.0, 0.0, 100.0);
     }
 }
 
@@ -263,57 +305,57 @@ fn room_config(space: SpatialSpace) -> RoomConfig {
             delay_scale: 0.36,
             allpass_scale: 0.48,
             diffusion: 0.58,
-            rt60: 0.34,
+            rt60: 0.28,
             damping_hz: 12_000.0,
             low_cut_hz: 140.0,
             input_lp_hz: 14_000.0,
             input_hp_hz: 160.0,
             mod_scale: 0.35,
             early_delays_ms: [4.5, 8.2, 12.5, 17.8],
-            early_gain: 0.20,
-            wet_scale: 1.8,
+            early_gain: 0.10,
+            wet_scale: 0.95,
         },
         SpatialSpace::SmallRoom => RoomConfig {
             delay_scale: 0.58,
             allpass_scale: 0.70,
             diffusion: 0.62,
-            rt60: 0.64,
+            rt60: 0.50,
             damping_hz: 11_000.0,
             low_cut_hz: 130.0,
             input_lp_hz: 13_000.0,
             input_hp_hz: 145.0,
             mod_scale: 0.55,
             early_delays_ms: [8.5, 15.0, 23.5, 35.0],
-            early_gain: 0.22,
-            wet_scale: 2.0,
+            early_gain: 0.11,
+            wet_scale: 1.0,
         },
         SpatialSpace::BigHall => RoomConfig {
             delay_scale: 1.0,
             allpass_scale: 0.95,
             diffusion: 0.68,
-            rt60: 1.45,
+            rt60: 1.10,
             damping_hz: 9_500.0,
             low_cut_hz: 110.0,
             input_lp_hz: 12_000.0,
             input_hp_hz: 130.0,
             mod_scale: 0.9,
             early_delays_ms: [19.0, 34.0, 53.0, 79.0],
-            early_gain: 0.20,
-            wet_scale: 2.3,
+            early_gain: 0.09,
+            wet_scale: 1.15,
         },
         SpatialSpace::Cathedral => RoomConfig {
             delay_scale: 1.5,
             allpass_scale: 1.25,
             diffusion: 0.70,
-            rt60: 2.9,
+            rt60: 2.25,
             damping_hz: 8_500.0,
             low_cut_hz: 95.0,
             input_lp_hz: 11_000.0,
             input_hp_hz: 120.0,
             mod_scale: 1.25,
             early_delays_ms: [37.0, 61.0, 94.0, 137.0],
-            early_gain: 0.16,
-            wet_scale: 2.5,
+            early_gain: 0.07,
+            wet_scale: 1.25,
         },
     }
 }
@@ -622,8 +664,8 @@ impl RoomReverb {
             let wet_r = (early_r * self.early_gain + fdn_r * self.wet_scale) * wet_gain;
             let wet_mid = (wet_l + wet_r) * 0.5;
             let wet_side = (wet_l - wet_r) * 0.5 * self.width;
-            *left = soft_clip(dry * xl + wet_mid + wet_side);
-            *right = soft_clip(dry * xr + wet_mid - wet_side);
+            *left = dry * xl + wet_mid + wet_side;
+            *right = dry * xr + wet_mid - wet_side;
         }
     }
 }
@@ -810,8 +852,8 @@ impl ThreeDStage {
             let dry_side = side * side_boost;
 
             // Keep the centre intact; widen the dry side and add the decorrelated bed.
-            *left = soft_clip(xl + dry_side + amb_l);
-            *right = soft_clip(xr - dry_side + amb_r);
+            *left = xl + dry_side + amb_l;
+            *right = xr - dry_side + amb_r;
 
             self.phase += self.orbit_inc;
             if self.phase >= TAU {
@@ -840,8 +882,10 @@ struct BinauralStage {
     echo: DelayLine,
     echo_frames: f32,
     echo_gain: f32,
-    echo_lp: f32,
-    echo_alpha: f32,
+    echo_low: f32,
+    echo_band: f32,
+    echo_low_alpha: f32,
+    echo_high_alpha: f32,
 }
 
 impl BinauralStage {
@@ -863,9 +907,11 @@ impl BinauralStage {
             air_tilt: 1.0,
             echo: DelayLine::new(frames(7.5) + 8),
             echo_frames: frames(7.5) as f32,
-            echo_gain: 0.20,
-            echo_lp: 0.0,
-            echo_alpha: one_pole_alpha(4_500.0, rate),
+            echo_gain: 0.05,
+            echo_low: 0.0,
+            echo_band: 0.0,
+            echo_low_alpha: one_pole_alpha(500.0, rate),
+            echo_high_alpha: one_pole_alpha(5_000.0, rate),
         };
         let default = Spatial::default();
         stage.configure(&default);
@@ -887,7 +933,7 @@ impl BinauralStage {
         let air = (config.three_d_air / 100.0).clamp(0.0, 2.0);
         self.air_tilt = (0.25 + 1.5 * air).clamp(0.25, 3.25);
         self.echo_frames = 0.0075 * self.rate;
-        self.echo_gain = 0.20 * (config.binaural_depth / 100.0).clamp(0.0, 2.0);
+        self.echo_gain = 0.08 * (config.binaural_depth / 100.0).clamp(0.0, 2.0);
     }
 
     fn clear(&mut self) {
@@ -898,7 +944,8 @@ impl BinauralStage {
         }
         self.air_lp = [0.0; 2];
         self.echo.clear();
-        self.echo_lp = 0.0;
+        self.echo_low = 0.0;
+        self.echo_band = 0.0;
     }
 
     fn process(&mut self, l: &mut [f32], r: &mut [f32], amount: f32) {
@@ -913,6 +960,8 @@ impl BinauralStage {
         let [mut cross_l, mut cross_r] = self.cross_lp;
         let [mut air_l, mut air_r] = self.air_lp;
         let [delay_l, delay_r] = &mut self.delay;
+        let [low_alpha, high_alpha] = [self.echo_low_alpha, self.echo_high_alpha];
+        let [mut echo_low, mut echo_band] = [self.echo_low, self.echo_band];
         for (left, right) in l.iter_mut().zip(r.iter_mut()) {
             let xl = *left;
             let xr = *right;
@@ -938,10 +987,13 @@ impl BinauralStage {
             let shaped_l = air_l + (wet_l - air_l) * tilt;
             let shaped_r = air_r + (wet_r - air_r) * tilt;
 
-            let center = (xl + xr) * 0.5;
+            // Keep the reflection on the side field only: a delayed copy of the centre
+            // would comb-filter mono content and make voices hollow.
             let echo = self.echo.read_fractional(self.echo_frames);
-            self.echo.push(center);
-            self.echo_lp += self.echo_alpha * (echo - self.echo_lp);
+            self.echo.push((xl - xr) * 0.5);
+            echo_low += low_alpha * (echo - echo_low);
+            echo_band += high_alpha * (echo - echo_band);
+            let reflection = (echo_band - echo_low) * echo_gain;
 
             // Angle also sets the virtual speaker spread directly, so every step
             // from 15° to 90° widens the stage while the head model does the rest.
@@ -950,13 +1002,14 @@ impl BinauralStage {
             let side_out = (shaped_l - shaped_r) * 0.5 * width;
             let left_hi = (1.0 - wet) * hi_l + wet * (mid_out + side_out);
             let right_hi = (1.0 - wet) * hi_r + wet * (mid_out - side_out);
-            let tail = self.echo_lp * echo_gain;
-            *left = soft_clip(bass_l + left_hi + tail);
-            *right = soft_clip(bass_r + right_hi + tail);
+            *left = bass_l + left_hi + reflection;
+            *right = bass_r + right_hi - reflection;
         }
         self.bass_lp = [bass_l, bass_r];
         self.cross_lp = [cross_l, cross_r];
         self.air_lp = [air_l, air_r];
+        self.echo_low = echo_low;
+        self.echo_band = echo_band;
     }
 }
 
@@ -1004,7 +1057,7 @@ impl UpmixStage {
             bass_alpha: one_pole_alpha(120.0, rate),
             hf_lp1: [0.0; 2],
             hf_lp2: [0.0; 2],
-            hf_alpha: one_pole_alpha(1_500.0, rate),
+            hf_alpha: one_pole_alpha(800.0, rate),
             height_pre: DelayLine::new(frames(10.0) + 8),
             height_pre_frames: frames(2.8) as f32,
             height_a: [
@@ -1036,10 +1089,13 @@ impl UpmixStage {
         self.refl_delay = delay_ms * self.rate / 1000.0;
         self.height_pre_frames = pre_ms * self.rate / 1000.0;
         self.width = (config.upmix_width / 100.0).clamp(0.0, 2.0);
-        self.height_gain = 1.45 * (config.upmix_height / 100.0).clamp(0.0, 2.0) * space_gain;
-        self.depth_gain = 0.68 * (config.upmix_depth / 100.0).clamp(0.0, 2.0) * space_gain;
+        // Keep the added height and reflection beds subtle so the centre stays clean
+        // and normal programme peaks do not run into the output limiter.
+        let space_scale = 0.75 + 0.25 * space_gain;
+        self.height_gain = 0.28 * (config.upmix_height / 100.0).clamp(0.0, 2.0) * space_scale;
+        self.depth_gain = 0.26 * (config.upmix_depth / 100.0).clamp(0.0, 2.0) * space_scale;
         self.bass_alpha = one_pole_alpha(120.0, self.rate);
-        self.hf_alpha = one_pole_alpha(1_500.0, self.rate);
+        self.hf_alpha = one_pole_alpha(800.0, self.rate);
         self.refl_alpha = one_pole_alpha(5_500.0, self.rate);
     }
 
@@ -1098,8 +1154,8 @@ impl UpmixStage {
             for ap in &mut self.height_b {
                 hb = ap.process(hb);
             }
-            // Brighter, decorrelated height content goes to opposite sides of the stage,
-            // so the centre stays flat while the image opens upward around it.
+            // Brighter, decorrelated height content is added as opposite-polarity
+            // side, so the centre stays flat while the image opens around it.
             let height = 0.6 * ha + 0.4 * hb;
 
             // Space-scaled rear/side reflections: the delayed high-band difference is
@@ -1112,15 +1168,237 @@ impl UpmixStage {
             refl_r_lp += refl_alpha * (delayed_l - refl_r_lp);
             let reflection = depth_gain * (refl_r_lp - refl_l_lp);
 
-            let out_l = bass_l + mid + side + height_gain * height + reflection;
-            let out_r = bass_r + mid - side - height_gain * height - reflection;
-            *left = soft_clip(out_l);
-            *right = soft_clip(out_r);
+            *left = bass_l + mid + side + height_gain * height + reflection;
+            *right = bass_r + mid - side - height_gain * height - reflection;
         }
         self.bass_lp = [bass_l, bass_r];
         self.hf_lp1 = [lp1_l, lp1_r];
         self.hf_lp2 = [lp2_l, lp2_r];
         self.refl_lp = [refl_l_lp, refl_r_lp];
+    }
+}
+
+
+const EIGHT_D_CROSSOVER_HZ: f32 = 110.0;
+const EIGHT_D_MAX_ITD_S: f32 = 0.000_65;
+const EIGHT_D_SHADOW_HZ: f32 = 2_600.0;
+
+/// 8D orbit: moves a stereo image around the listener with equal-power panning,
+/// a fractional interaural delay, head-shadow filtering and a light room, while
+/// a Linkwitz–Riley bass split keeps the low end dry and centred.
+struct EightDStage {
+    rate: f32,
+    pattern: OrbitPattern,
+    cos_step: f32,
+    sin_step: f32,
+    breath_cos_step: f32,
+    breath_sin_step: f32,
+    cx: f32,
+    sx: f32,
+    bcx: f32,
+    bsx: f32,
+    depth: f32,
+    depth_smooth: f32,
+    room: f32,
+    lp: [[Biquad; 2]; 2],
+    hp: [[Biquad; 2]; 2],
+    lp_z: [[f32; 2]; 4],
+    hp_z: [[f32; 2]; 4],
+    delay_l: DelayLine,
+    delay_r: DelayLine,
+    max_delay: f32,
+    shadow_state: [f32; 2],
+    shadow_alpha: f32,
+    orbit_x: f32,
+    orbit_z: f32,
+}
+
+impl EightDStage {
+    fn new(rate: f32) -> EightDStage {
+        let max_delay = EIGHT_D_MAX_ITD_S * 1.3 * rate;
+        let delay_frames = max_delay.ceil() as usize + 12;
+        let q = FRAC_1_SQRT_2;
+        let mut stage = EightDStage {
+            rate,
+            pattern: OrbitPattern::Circle,
+            cos_step: 1.0,
+            sin_step: 0.0,
+            breath_cos_step: 1.0,
+            breath_sin_step: 0.0,
+            cx: 1.0,
+            sx: 0.0,
+            bcx: 1.0,
+            bsx: 0.0,
+            depth: 1.0,
+            depth_smooth: 1.0,
+            room: 0.35,
+            lp: [[Biquad::new(BandKind::LowPass, EIGHT_D_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            hp: [[Biquad::new(BandKind::HighPass, EIGHT_D_CROSSOVER_HZ, 0.0, q, rate); 2]; 2],
+            lp_z: [[0.0; 2]; 4],
+            hp_z: [[0.0; 2]; 4],
+            delay_l: DelayLine::new(delay_frames),
+            delay_r: DelayLine::new(delay_frames),
+            max_delay,
+            shadow_state: [0.0; 2],
+            shadow_alpha: one_pole_alpha(EIGHT_D_SHADOW_HZ, rate),
+            orbit_x: 0.0,
+            orbit_z: 0.0,
+        };
+        stage.configure(&Spatial::default());
+        stage
+    }
+
+    fn configure(&mut self, config: &Spatial) {
+        self.pattern = config.orbit_pattern;
+        let step = TAU * config.eight_d_rate_hz / self.rate;
+        self.cos_step = step.cos();
+        self.sin_step = step.sin();
+        let breath = step * 0.5;
+        self.breath_cos_step = breath.cos();
+        self.breath_sin_step = breath.sin();
+        self.depth = (config.eight_d_depth / 100.0).clamp(0.0, 2.0);
+        self.room = (config.eight_d_room / 100.0).clamp(0.0, 1.0);
+    }
+
+    fn clear(&mut self) {
+        self.cx = 1.0;
+        self.sx = 0.0;
+        self.bcx = 1.0;
+        self.bsx = 0.0;
+        self.depth_smooth = self.depth;
+        self.lp_z = [[0.0; 2]; 4];
+        self.hp_z = [[0.0; 2]; 4];
+        self.delay_l.clear();
+        self.delay_r.clear();
+        self.shadow_state = [0.0; 2];
+        self.orbit_x = 0.0;
+        self.orbit_z = 0.0;
+    }
+
+    fn orbit(&self) -> (f32, f32) {
+        (self.orbit_x, self.orbit_z)
+    }
+
+    fn room_amount(&self) -> f32 {
+        self.room
+    }
+
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], amount: f32) {
+        let wet = amount.clamp(0.0, 1.0);
+        let extra = (amount - 1.0).clamp(0.0, 1.0);
+        let target_depth = self.depth * (1.0 + 0.25 * extra);
+        let blend = 1.0 - (-(l.len() as f32) / (0.02 * self.rate)).exp();
+        self.depth_smooth += (target_depth - self.depth_smooth) * blend;
+        if (target_depth - self.depth_smooth).abs() < 1e-4 {
+            self.depth_smooth = target_depth;
+        }
+        let depth = self.depth_smooth * wet;
+        let max_itd = (EIGHT_D_MAX_ITD_S * self.rate * (1.0 + 0.3 * extra)).min(self.max_delay);
+
+        let lp = self.lp;
+        let hp = self.hp;
+        let mut lp_z = self.lp_z;
+        let mut hp_z = self.hp_z;
+        let [mut shadow_l, mut shadow_r] = self.shadow_state;
+        let shadow_alpha = self.shadow_alpha;
+        let [cos_step, sin_step, breath_cos_step, breath_sin_step] = [self.cos_step, self.sin_step, self.breath_cos_step, self.breath_sin_step];
+        let mut cx = self.cx;
+        let mut sx = self.sx;
+        let mut bcx = self.bcx;
+        let mut bsx = self.bsx;
+        let pattern = self.pattern;
+        let delay_l = &mut self.delay_l;
+        let delay_r = &mut self.delay_r;
+        let mut orbit_x = self.orbit_x;
+        let mut orbit_z = self.orbit_z;
+
+        for (left, right) in l.iter_mut().zip(r.iter_mut()) {
+            let xl = *left;
+            let xr = *right;
+
+            // Fourth-order Linkwitz–Riley split: bass stays dry and untouched while
+            // the upper band moves around the head.
+            let low_l = lp[0][1].process(lp[0][0].process(xl, &mut lp_z[0]), &mut lp_z[1]);
+            let low_r = lp[1][1].process(lp[1][0].process(xr, &mut lp_z[2]), &mut lp_z[3]);
+            let high_l = hp[0][1].process(hp[0][0].process(xl, &mut hp_z[0]), &mut hp_z[1]);
+            let high_r = hp[1][1].process(hp[1][0].process(xr, &mut hp_z[2]), &mut hp_z[3]);
+
+            let (x, z) = match pattern {
+                OrbitPattern::Circle => (sx, cx),
+                OrbitPattern::Figure8 => (sx, 2.0 * sx * cx),
+                OrbitPattern::Spiral => {
+                    let radius = 0.5 + 0.5 * bcx;
+                    (sx * radius, cx * radius)
+                }
+            };
+            let pan = (x * depth).clamp(-1.0, 1.0);
+            let front = (z * depth).clamp(-1.0, 1.0);
+
+            // Equal-power pan of the centre, with the side kept as a narrowing
+            // stereo width around it so stereo mixes keep their image.
+            let mid = (high_l + high_r) * 0.5;
+            let side = (high_l - high_r) * 0.5;
+            let gain_l = (1.0 - pan).sqrt();
+            let gain_r = (1.0 + pan).sqrt();
+            let side_gain = 1.0 - 0.28 * pan.abs();
+            let base_l = mid * gain_l + side * side_gain;
+            let base_r = mid * gain_r - side * side_gain;
+
+            // Interaural delay grows on the far ear from zero at the centre, so
+            // the motion stays click-free.
+            let delay_l_frames = 2.0 + pan.max(0.0) * max_itd;
+            let delay_r_frames = 2.0 + (-pan).max(0.0) * max_itd;
+            let delayed_l = delay_l.read_fractional(delay_l_frames);
+            let delayed_r = delay_r.read_fractional(delay_r_frames);
+            delay_l.push(base_l);
+            delay_r.push(base_r);
+
+            // Head shadow on the far ear: a fixed gentle low-pass blended in by pan.
+            shadow_l += shadow_alpha * (delayed_l - shadow_l);
+            shadow_r += shadow_alpha * (delayed_r - shadow_r);
+            let shade_l = pan.max(0.0) * 0.72;
+            let shade_r = (-pan).max(0.0) * 0.72;
+            let left_hi = delayed_l * (1.0 - shade_l) + shadow_l * shade_l;
+            let right_hi = delayed_r * (1.0 - shade_r) + shadow_r * shade_r;
+
+            // A small rear level drop gives the orbit depth without hollowing the front.
+            let rear = (-front).clamp(0.0, 1.0);
+            let level = (1.0 + 0.16 * pan.abs()) * (1.0 - 0.10 * rear);
+            *left = low_l + left_hi * level;
+            *right = low_r + right_hi * level;
+
+            let next_cx = cx * cos_step - sx * sin_step;
+            let next_sx = sx * cos_step + cx * sin_step;
+            cx = next_cx;
+            sx = next_sx;
+            let next_bcx = bcx * breath_cos_step - bsx * breath_sin_step;
+            let next_bsx = bsx * breath_cos_step + bcx * breath_sin_step;
+            bcx = next_bcx;
+            bsx = next_bsx;
+            orbit_x = pan;
+            orbit_z = front;
+        }
+
+        // Keep the phasor exactly on the unit circle over long sessions.
+        let norm = (cx * cx + sx * sx).sqrt();
+        if norm > 0.0 {
+            cx /= norm;
+            sx /= norm;
+        }
+        let breath_norm = (bcx * bcx + bsx * bsx).sqrt();
+        if breath_norm > 0.0 {
+            bcx /= breath_norm;
+            bsx /= breath_norm;
+        }
+        self.cx = cx;
+        self.sx = sx;
+        self.bcx = bcx;
+        self.bsx = bsx;
+        self.lp_z = lp_z;
+        self.hp_z = hp_z;
+        self.shadow_state = [shadow_l, shadow_r];
+        self.orbit_x = orbit_x;
+        self.orbit_z = orbit_z;
     }
 }
 
@@ -1144,6 +1422,7 @@ pub struct SpatialProcessor {
     three_d: ThreeDStage,
     binaural: BinauralStage,
     upmix: UpmixStage,
+    eight_d: EightDStage,
 }
 
 impl SpatialProcessor {
@@ -1172,6 +1451,7 @@ impl SpatialProcessor {
             three_d,
             binaural: BinauralStage::new(rate),
             upmix: UpmixStage::new(rate),
+            eight_d: EightDStage::new(rate),
         }
     }
 
@@ -1191,6 +1471,7 @@ impl SpatialProcessor {
         self.three_d.clear();
         self.binaural.clear();
         self.upmix.clear();
+        self.eight_d.clear();
     }
 
     pub fn configure(&mut self, rate: f32, mut config: Spatial) {
@@ -1198,12 +1479,14 @@ impl SpatialProcessor {
         if (self.rate - rate).abs() > 0.5 {
             *self = SpatialProcessor::new(rate);
         }
-        let restart = self.config.enabled != config.enabled
-            || (config.enabled && self.config.mode != config.mode)
-            || self.config.space != config.space;
-        let bass_changed = (self.config.bass_cutoff - config.bass_cutoff).abs() > 1e-4;
-        let space_changed = self.config.space != config.space;
-        let was_enabled = self.config.enabled;
+        let previous = self.config;
+        let eight_d_mode = config.mode == SpatialMode::EightD;
+        let restart = previous.enabled != config.enabled
+            || (config.enabled && previous.mode != config.mode)
+            || previous.space != config.space
+            || (config.enabled && eight_d_mode && previous.mode == SpatialMode::EightD && previous.orbit_pattern != config.orbit_pattern);
+        let bass_changed = (previous.bass_cutoff - config.bass_cutoff).abs() > 1e-4;
+        let was_enabled = previous.enabled;
         self.config = config;
         self.crossfeed_alpha = one_pole_alpha(config.crossfeed_tone_hz, self.rate);
         self.wide_alpha = one_pole_alpha(config.wide_focus_hz, self.rate);
@@ -1211,8 +1494,17 @@ impl SpatialProcessor {
         self.crossfeed_delay_target = delay_target;
         // Concert shares the hall engine with Room but uses its own width control,
         // and shares Upmix's height/rear stage with its own width, height and depth.
+        // 8D uses the studio room as a fixed, subtle ambience bed of its own.
         let room_width = if config.mode == SpatialMode::Concert { config.concert_width } else { config.room_width };
-        if space_changed {
+        let rebuild_room = previous.space != config.space || (previous.mode == SpatialMode::EightD) != eight_d_mode;
+        if eight_d_mode {
+            let (decay, damping, width, diffusion) = (80.0, 60.0, 135.0, 120.0);
+            if rebuild_room {
+                self.room = RoomReverb::new(self.rate, SpatialSpace::Studio, decay, damping, width, diffusion);
+            } else {
+                self.room.set_params(decay, damping, width, diffusion);
+            }
+        } else if rebuild_room {
             self.room = RoomReverb::new(self.rate, config.space, config.room_decay, config.room_damping, room_width, config.room_diffusion);
         } else {
             self.room.set_params(config.room_decay, config.room_damping, room_width, config.room_diffusion);
@@ -1226,6 +1518,7 @@ impl SpatialProcessor {
             upmix_config.upmix_depth = config.concert_depth;
         }
         self.upmix.configure(&upmix_config);
+        self.eight_d.configure(&config);
         if bass_changed {
             self.bass_coeff = (config.bass_cutoff > 0.0).then(|| Biquad::new(BandKind::HighPass, config.bass_cutoff, 0.0, FRAC_1_SQRT_2, self.rate));
             if config.bass_cutoff == 0.0 || restart {
@@ -1253,6 +1546,11 @@ impl SpatialProcessor {
             *right = mid - side;
         }
         self.bass_z = z;
+    }
+
+    /// Current 8D orbit position as (horizontal, front) in -1..1 while the mode runs.
+    pub fn orbit(&self) -> Option<(f32, f32)> {
+        (self.config.enabled && self.config.mode == SpatialMode::EightD).then_some(self.eight_d.orbit())
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
@@ -1298,8 +1596,8 @@ impl SpatialProcessor {
                     let low = lp2;
                     let out_side = low + (side - low) * width;
                     let out_mid = mid * center;
-                    *left = soft_clip(out_mid + out_side);
-                    *right = soft_clip(out_mid - out_side);
+                    *left = out_mid + out_side;
+                    *right = out_mid - out_side;
                 }
                 self.wide_lp = lp;
                 self.wide_lp2 = lp2;
@@ -1324,13 +1622,13 @@ impl SpatialProcessor {
                     delay_l.push(lp[0]);
                     delay_r.push(lp[1]);
                     let cross = a * (delayed_r - delayed_l);
-                    *left = soft_clip(xl + cross);
-                    *right = soft_clip(xr - cross);
+                    *left = xl + cross;
+                    *right = xr - cross;
                 }
                 self.crossfeed_lp = lp;
             }
             SpatialMode::Room => {
-                let wet_gain = 0.9 * amount;
+                let wet_gain = 0.46 * amount;
                 self.room.process(l, r, wet_gain);
             }
             SpatialMode::ThreeD => {
@@ -1344,11 +1642,21 @@ impl SpatialProcessor {
             }
             SpatialMode::Concert => {
                 // A complete virtual venue: early/height/rear bloom from Upmix wrapped
-                // in the hall's diffusion and late tail.
-                let wet_gain = 1.0 * amount;
-                self.room.process(l, r, wet_gain);
-                self.upmix.process(l, r, amount);
+                // in the hall's diffusion and late tail, kept at matched gain.
+                self.room.process(l, r, 0.24 * amount);
+                self.upmix.process(l, r, 0.66 * amount);
             }
+            SpatialMode::EightD => {
+                self.eight_d.process(l, r, amount);
+                let room_gain = 0.34 * self.eight_d.room_amount() * amount.clamp(0.0, 1.0);
+                if room_gain > 0.0 {
+                    self.room.process(l, r, room_gain);
+                }
+            }
+        }
+        // One clean safety ceiling for every mode instead of saturating each stage.
+        for value in l.iter_mut().chain(r.iter_mut()) {
+            *value = soft_clip(*value);
         }
     }
 }
@@ -1360,10 +1668,10 @@ fn soft_clip(x: f32) -> f32 {
         return 0.0;
     }
     let a = x.abs();
-    if a <= 0.95 {
+    if a <= 0.995 {
         x
     } else {
-        x.signum() * (0.95 + 0.05 * ((a - 0.95) / 0.05).tanh())
+        x.signum() * (0.995 + 0.005 * ((a - 0.995) / 0.005).tanh())
     }
 }
 
@@ -2141,6 +2449,22 @@ mod tests {
     }
 
     #[test]
+    fn binaural_reflection_never_echoes_a_mono_centre() {
+        let mut cfg = config(SpatialMode::Binaural, 100.0, 0.0);
+        cfg.binaural_depth = 200.0;
+        cfg.three_d_air = 50.0;
+        let mut p = SpatialProcessor::new(48_000.0);
+        p.configure(48_000.0, cfg);
+        let frames = 24_000;
+        let tone: Vec<f32> = (0..frames).map(|i| 0.1 * (TAU * 1_000.0 * i as f32 / 48_000.0).sin()).collect();
+        let (mut l, mut r) = (tone.clone(), tone.clone());
+        p.process(&mut l, &mut r);
+        assert!(l[8192..].iter().zip(&r[8192..]).all(|(a, b)| (a - b).abs() < 1e-5), "mono centre should stay identical in both ears");
+        let ratio = rms(&l[8192..]) / rms(&tone[8192..]);
+        assert!((ratio - 1.0).abs() < 0.02, "mono centre should have no combing echo: {ratio}");
+    }
+
+    #[test]
     fn binaural_depth_and_air_shape_the_head_cue() {
         let echo = |depth: f32| -> f32 {
             let mut p = SpatialProcessor::new(48_000.0);
@@ -2243,7 +2567,7 @@ mod tests {
         let (small, first_small) = reflection(100.0, SpatialSpace::SmallRoom);
         let (_, first_cathedral) = reflection(100.0, SpatialSpace::Cathedral);
         assert!(rms(&no_refl[100..]) < 1e-4, "depth 0 should have no reflection tail");
-        assert!(rms(&small[100..]) > 1e-3, "depth 100 should add reflections");
+        assert!(rms(&small[100..]) > 5e-4, "depth 100 should add subtle reflections");
         assert!(first_small > 100 && first_small < first_cathedral, "larger spaces should reflect later: {first_small} vs {first_cathedral}");
     }
     #[test]
@@ -2461,7 +2785,7 @@ mod tests {
         let window = 24_000..n;
         let input_high = rms(&highpass(&left[window.clone()], 4_000.0)) + rms(&highpass(&right[window.clone()], 4_000.0));
         let input_mid: Vec<f32> = left[window.clone()].iter().zip(&right[window.clone()]).map(|(a, b)| (a + b) * 0.5).collect();
-        for mode in SpatialMode::ALL {
+        for mode in SpatialMode::ALL.into_iter().filter(|mode| *mode != SpatialMode::EightD) {
             let mut p = SpatialProcessor::new(rate);
             let mut cfg = config(mode, 85.0, 0.0);
             cfg.space = SpatialSpace::BigHall;
@@ -2515,6 +2839,139 @@ mod tests {
             assert!((ratio - 1.0).abs() < 0.02, "upmix centre changed at {hz} Hz: {ratio}");
             let side = rms(&l[n / 2..].iter().zip(&r[n / 2..]).map(|(a, b)| (a - b) * 0.5).collect::<Vec<_>>());
             assert!(side > input * 0.05, "upmix should still add height/depth around the centre at {hz} Hz: {side}");
+        }
+    }
+
+    #[test]
+    fn eight_d_orbit_moves_the_image_and_reports_its_position() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::EightD, 100.0, 0.0);
+        cfg.eight_d_rate_hz = 1.5;
+        cfg.eight_d_depth = 100.0;
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        assert!(p.orbit().is_some(), "8D should expose its orbit");
+        let frames = 48_000;
+        let mut l: Vec<f32> = (0..frames).map(|i| 0.12 * (TAU * 440.0 * i as f32 / 48_000.0).sin()).collect();
+        let mut r = l.clone();
+        let mut rights = 0.0f32;
+        let mut lefts = 0.0f32;
+        let mut checked = 0;
+        for offset in (0..frames).step_by(1_024) {
+            let end = (offset + 1_024).min(frames);
+            let (mut bl, mut br) = (l[offset..end].to_vec(), r[offset..end].to_vec());
+            p.process(&mut bl, &mut br);
+            l[offset..end].copy_from_slice(&bl);
+            r[offset..end].copy_from_slice(&br);
+            let (x, z) = p.orbit().unwrap();
+            assert!(x.is_finite() && z.is_finite() && x.abs() <= 1.0 && z.abs() <= 1.0);
+            if x.abs() > 0.6 {
+                let el: f32 = bl.iter().map(|v| v * v).sum();
+                let er: f32 = br.iter().map(|v| v * v).sum();
+                if x > 0.0 {
+                    rights += er - el;
+                } else {
+                    lefts += el - er;
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 10, "orbit should visit both sides: {checked}");
+        assert!(rights > 0.0 && lefts > 0.0, "pan should favour the side of the orbit: right {rights}, left {lefts}");
+        assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+    }
+
+    #[test]
+    fn eight_d_keeps_bass_centered_and_mono_highs_clear() {
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::EightD, 100.0, 0.0);
+        cfg.eight_d_rate_hz = 1.5;
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        let frames = 48_000;
+        let bass: Vec<f32> = (0..frames).map(|i| 0.2 * (TAU * 40.0 * i as f32 / 48_000.0).sin()).collect();
+        let (mut l, mut r) = (bass.clone(), bass.clone());
+        p.process(&mut l, &mut r);
+        let side: Vec<f32> = l[8_000..].iter().zip(&r[8_000..]).map(|(a, b)| (a - b) * 0.5).collect();
+        assert!(rms(&side) < rms(&bass[8_000..]) * 0.03, "8D must keep bass anchored: {}", rms(&side));
+        assert!(corr(&l[8_000..], &r[8_000..]) > 0.995);
+
+        // A mono high-frequency centre keeps its energy across the orbit; only stereo side
+        // content narrows as the image swings to one side.
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::EightD, 85.0, 0.0);
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        let high: Vec<f32> = (0..frames).map(|i| 0.1 * (TAU * 6_000.0 * i as f32 / 48_000.0).sin()).collect();
+        let (mut l, mut r) = (high.clone(), high.clone());
+        p.process(&mut l, &mut r);
+        let energy = |s: &[f32]| s.iter().map(|v| v * v).sum::<f32>();
+        let ratio = (energy(&l[8_000..]) + energy(&r[8_000..])) / (2.0 * energy(&high[8_000..]));
+        let db = 10.0 * ratio.log10();
+        assert!(db > -0.6, "8D dulled a mono high tone by {db:.2} dB: {ratio}");
+    }
+
+    #[test]
+    fn eight_d_patterns_are_bounded_and_zero_amount_stays_transparent() {
+        for pattern in OrbitPattern::ALL {
+            let mut p = SpatialProcessor::new(48_000.0);
+            let mut cfg = config(SpatialMode::EightD, 200.0, 0.0);
+            cfg.orbit_pattern = pattern;
+            cfg.eight_d_rate_hz = 1.5;
+            cfg.eight_d_depth = 200.0;
+            cfg.eight_d_room = 100.0;
+            p.configure(48_000.0, cfg);
+            let frames = 24_000;
+            let mut l: Vec<f32> = (0..frames).map(|i| 0.1 * (TAU * 500.0 * i as f32 / 48_000.0).sin() + 0.05 * (TAU * 1_500.0 * i as f32 / 48_000.0).sin()).collect();
+            let mut r: Vec<f32> = (0..frames).map(|i| 0.1 * (TAU * 700.0 * i as f32 / 48_000.0).sin()).collect();
+            p.process(&mut l, &mut r);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0), "{pattern:?} left the safe range");
+            assert!(p.orbit().is_some());
+        }
+
+        let mut p = SpatialProcessor::new(48_000.0);
+        let mut cfg = config(SpatialMode::EightD, 0.0, 0.0);
+        cfg.eight_d_room = 0.0;
+        p.configure(48_000.0, cfg);
+        let frames = 8_192;
+        let mut l: Vec<f32> = (0..frames).map(|i| 0.2 * (TAU * 440.0 * i as f32 / 48_000.0).sin()).collect();
+        let mut r: Vec<f32> = (0..frames).map(|i| 0.17 * (TAU * 660.0 * i as f32 / 48_000.0).cos()).collect();
+        let (input_l, input_r) = (rms(&l), rms(&r));
+        p.process(&mut l, &mut r);
+        let ratio = (rms(&l) + rms(&r)) / (input_l + input_r);
+        assert!((ratio - 1.0).abs() < 0.05, "8D at amount 0 should stay transparent: {ratio}");
+        let (x, z) = p.orbit().unwrap();
+        assert!(x.abs() < 1e-3 && z.abs() < 1e-3, "zero amount should rest at centre: {x}, {z}");
+    }
+
+    #[test]
+    fn eight_d_loudness_stays_steady_while_orbiting() {
+        let rate = 48_000.0f32;
+        let frames = 48_000 * 4;
+        let mut music_l = vec![0.0f32; frames];
+        let mut music_r = vec![0.0f32; frames];
+        let mut seed = 0x2468_ace1u32;
+        for i in 0..frames {
+            let t = i as f32 / rate;
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let side = ((seed >> 8) as f32 / 16_777_216.0 - 0.5) * 0.22;
+            let mid = 0.10 * (TAU * 220.0 * t).sin() + 0.07 * (TAU * 440.0 * t).sin() + 0.03 * (TAU * 1_760.0 * t).sin();
+            music_l[i] = mid + side;
+            music_r[i] = mid - side;
+        }
+        let input = rms(&music_l[12_000..]) + rms(&music_r[12_000..]);
+        for (amount, room) in [(100.0, 0.0), (150.0, 0.55), (200.0, 1.0)] {
+            let mut p = SpatialProcessor::new(rate);
+            let mut cfg = config(SpatialMode::EightD, amount, 0.0);
+            cfg.eight_d_rate_hz = 0.5;
+            cfg.eight_d_room = room;
+            p.configure(rate, cfg);
+            let (mut l, mut r) = (music_l.clone(), music_r.clone());
+            p.process(&mut l, &mut r);
+            let out = rms(&l[12_000..]) + rms(&r[12_000..]);
+            let db = 20.0 * (out / input).log10();
+            println!("amount {amount} room {room}: {db:.2} dB");
+            assert!(db > -1.0 && db < 1.0, "8D level moved by {db:.2} dB at amount {amount} room {room}");
         }
     }
 }

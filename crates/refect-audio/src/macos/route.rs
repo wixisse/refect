@@ -10,10 +10,12 @@ use objc2::{AnyThread, Message};
 use objc2_core_audio::{
     AudioDeviceCreateIOProcID, AudioDeviceDestroyIOProcID, AudioDeviceIOProcID, AudioDeviceStart, AudioDeviceStop,
     AudioHardwareCreateAggregateDevice, AudioHardwareDestroyAggregateDevice, AudioObjectID, CATapDescription, CATapMuteBehavior,
-    kAudioAggregateDeviceIsPrivateKey, kAudioAggregateDeviceMainSubDeviceKey, kAudioAggregateDeviceNameKey,
-    kAudioAggregateDeviceSubDeviceListKey, kAudioAggregateDeviceTapListKey, kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceIsAlive,
-    kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyStreams, kAudioHardwarePropertyTranslateUIDToDevice,
-    kAudioObjectPropertyScopeInput, kAudioObjectUnknown,
+    kAudioAggregateDeviceIsPrivateKey, kAudioAggregateDeviceIsStackedKey, kAudioAggregateDeviceMainSubDeviceKey,
+    kAudioAggregateDeviceNameKey, kAudioAggregateDeviceSubDeviceListKey, kAudioAggregateDeviceTapAutoStartKey,
+    kAudioAggregateDeviceTapListKey, kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceIsAlive,
+    kAudioDevicePropertyIOProcStreamUsage, kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyStreams,
+    kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeInput,
+    kAudioObjectUnknown,
     kAudioSubDeviceUIDKey, kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey,
 };
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp};
@@ -23,6 +25,7 @@ use std::ffi::{CStr, c_void};
 use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::time::{Duration, Instant};
 
 type CreateTap = unsafe extern "C-unwind" fn(*const CATapDescription, *mut AudioObjectID) -> i32;
 type DestroyTap = unsafe extern "C-unwind" fn(AudioObjectID) -> i32;
@@ -76,6 +79,8 @@ pub(super) struct Route {
     /// The last system-default level and mute mirrored to the playback output; either may be
     /// missing on a device without that control.
     controls: Option<(Option<f32>, Option<bool>)>,
+    /// When the playback output was last read back for outside volume changes.
+    probed: Option<Instant>,
 }
 
 fn number(value: u32) -> Retained<NSNumber> {
@@ -125,6 +130,7 @@ impl Route {
             adjusted,
             rate: 0.0,
             controls: None,
+            probed: None,
         };
         route.connect(own, &apart, gains, shared, heard).map_err(|e| failed("route", e))?;
         Ok(route)
@@ -160,6 +166,10 @@ impl Route {
             (kAudioAggregateDeviceNameKey, any(NSString::from_str("Refect"))),
             (kAudioAggregateDeviceUIDKey, any(NSString::from_str(&format!("{OWN_DEVICE}{}", NSUUID::new().UUIDString())))),
             (kAudioAggregateDeviceIsPrivateKey, any(number(1))),
+            (kAudioAggregateDeviceIsStackedKey, any(number(0))),
+            // Do not leave the aggregate idle waiting for a writer: Refect starts it so
+            // silence still produces callbacks and a silent Mac cannot look like no route.
+            (kAudioAggregateDeviceTapAutoStartKey, any(number(0))),
             (kAudioAggregateDeviceMainSubDeviceKey, uid.clone()),
             (kAudioAggregateDeviceSubDeviceListKey, any(NSArray::from_retained_slice(&[dictionary(&[(kAudioSubDeviceUIDKey, uid)])]))),
             (kAudioAggregateDeviceTapListKey, any(NSArray::from_retained_slice(&tap_list))),
@@ -167,6 +177,11 @@ impl Route {
         // NSDictionary and CFDictionary are the same object.
         let description = unsafe { &*Retained::as_ptr(&description).cast::<CFDictionary>() };
         check(u32::from_be_bytes(*b"aggr"), unsafe { AudioHardwareCreateAggregateDevice(description, NonNull::from(&mut self.device)) })?;
+        // Core Audio creates an aggregate asynchronously. Attach the IOProc only after it is
+        // alive, otherwise the callback can arrive silent with no error from any call.
+        if !hal::wait_alive(self.device, 60)? {
+            return Err("the audio aggregate device did not become ready".into());
+        }
         self.rate = hal::get(self.device, kAudioDevicePropertyNominalSampleRate)?;
         let inputs = |device| hal::list(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput).map(|streams| streams.len());
         let (expected, found) = (inputs(self.output)? + gains.len(), inputs(self.device)?);
@@ -181,7 +196,34 @@ impl Route {
         check(u32::from_be_bytes(*b"proc"), unsafe {
             AudioDeviceCreateIOProcID(self.device, Some(render), self.io.cast(), NonNull::from(&mut self.callback))
         })?;
+        // Only the tap streams are needed. A duplex output (built-in mic, USB interface) also
+        // contributes hardware input streams ahead of the taps; leave those disabled so Refect
+        // never opens a microphone and does not pay for pulling it every cycle.
+        let hardware_inputs = found.saturating_sub(self.tap_objects.len());
+        if hardware_inputs > 0 {
+            if let Err(e) = self.use_input_streams_only_taps(found, hardware_inputs) {
+                eprintln!("refect: unused device inputs stay enabled: {e}");
+            }
+        }
         Ok(())
+    }
+
+    /// Marks the aggregate's tap streams as the only inputs this IOProc uses.
+    fn use_input_streams_only_taps(&self, total: usize, hardware_inputs: usize) -> Result<(), HalError> {
+        let Some(callback) = self.callback else { return Ok(()) };
+        let callback = callback as *const () as usize;
+        // AudioHardwareIOProcStreamUsage: mIOProc pointer, mNumberStreams u32, then one
+        // u32 flag per stream. Store it in an 8-byte-aligned buffer because of the pointer.
+        let bytes_len = 12 + 4 * total;
+        let mut words = vec![0u64; bytes_len.div_ceil(8)];
+        let bytes = unsafe { std::slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u8>(), words.len() * 8) };
+        bytes[0..8].copy_from_slice(&(callback as u64).to_ne_bytes());
+        bytes[8..12].copy_from_slice(&(total as u32).to_ne_bytes());
+        for i in 0..total {
+            let on: u32 = if i >= hardware_inputs { 1 } else { 0 };
+            bytes[12 + i * 4..16 + i * 4].copy_from_slice(&on.to_ne_bytes());
+        }
+        hal::set_bytes(self.device, kAudioDevicePropertyIOProcStreamUsage, kAudioObjectPropertyScopeInput, kAudioObjectPropertyElementMain, &bytes[..bytes_len])
     }
 
     /// Creates a tap that silences its apps for as long as Refect reads them.
@@ -213,13 +255,23 @@ impl Route {
             self.controls = Some(controls);
             return;
         }
-        if self.controls == Some(controls) {
+        // Re-assert the default output's controls if the playback device was changed on its own.
+        let unfamiliar = self.controls != Some(controls);
+        let (mut level_differs, mut mute_differs) = (false, false);
+        if !unfamiliar && self.probed.is_none_or(|at| at.elapsed() >= Duration::from_millis(250)) {
+            self.probed = Some(Instant::now());
+            let have_level = system::output_volume(self.output);
+            let have_mute = system::output_mute(self.output);
+            level_differs = matches!((level, have_level), (Some(want), Some(have)) if (want - have).abs() > 0.002);
+            mute_differs = matches!((muted, have_mute), (Some(want), Some(have)) if want != have);
+        }
+        if !unfamiliar && !level_differs && !mute_differs {
             return;
         }
-        if let Some(level) = level {
+        if let (Some(level), true) = (level, unfamiliar || level_differs) {
             let _ = system::set_output_volume(self.output, level);
         }
-        if let Some(muted) = muted {
+        if let (Some(muted), true) = (muted, unfamiliar || mute_differs) {
             let _ = system::set_output_mute(self.output, muted);
         }
         self.controls = Some(controls);

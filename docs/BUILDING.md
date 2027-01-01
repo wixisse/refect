@@ -15,7 +15,7 @@ No build tools are needed. Each installer downloads the official GitHub release 
 curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 ```
 
-**macOS** (14.4+, Apple Silicon or Intel):
+**macOS** (14.2+, Apple Silicon or Intel):
 
 ```sh
 curl -fsSL https://wixisse.github.io/refect/install.sh | sh
@@ -27,7 +27,7 @@ curl -fsSL https://wixisse.github.io/refect/install.sh | sh
 irm https://raw.githubusercontent.com/wixisse/refect/main/install.ps1 | iex
 ```
 
-Pin a release by appending `sh -s -- --version 0.4.8` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.4.8'` before the Windows command.
+Pin a release by appending `sh -s -- --version 0.4.9` on Linux or macOS, or by setting `$env:REFECT_VERSION = '0.4.9'` before the Windows command.
 
 - **Linux** installs the app under `~/.local/share/refect/app`, links `refect` into `~/.local/bin`, and adds the icon, metainfo and desktop launcher. `BIN_DIR`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` override the defaults. PipeWire, `pipewire-pulse`, `pactl` and GTK 4 are required at runtime.
 - **macOS** installs `Refect.app` into `/Applications` when writable, otherwise `~/Applications` (or `REFECT_APP_DIR`).
@@ -47,7 +47,7 @@ Release assets include `tar.gz` and AppImage files for Linux (x86_64 and aarch64
   - Windows PowerShell: `$env:NSH_VERSION='v0.11.0'; irm https://nsh.dev/install.ps1 | iex`
 - Component submodule: `git submodule update --init --depth 1`
 - Linux: `pipewire-pulse` and `pactl` (`pulseaudio-utils` on Debian/Ubuntu, `libpulse` on Arch), plus build packages `clang`, `libclang-dev`, `libpipewire-0.3-dev`, `pkg-config`, `libgtk-4-dev`, `libxkbcommon-dev` (Debian/Ubuntu)
-- macOS: macOS 14.4 or later
+- macOS: macOS 14.2 or later
 - Windows: at least two audio outputs (a connected headset or DAC can be the Windows default; Refect captures through the other output so the headset stays the playback device)
 
 ### Install and run

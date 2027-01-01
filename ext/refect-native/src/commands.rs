@@ -5,6 +5,7 @@ use refect_audio::{AppStream, Snapshot};
 use refect_core::presets::{BANDS, Entry, Group};
 use refect_core::settings::{PresetFilter, SCALE_RANGE, Settings};
 use refect_core::themes;
+use refect_dsp::dynamics::DynamicsMode;
 use refect_dsp::spatial::{SpatialMode, SpatialSpace};
 use refect_dsp::{Band, BandKind, Preset};
 use serde::Deserialize;
@@ -166,6 +167,66 @@ fn change_spatial(s: &mut Session, set: &Value) -> Result<(), String> {
     s.state.change_settings(|settings| settings.spatial = next)
 }
 
+/// Changes the dynamics stage settings together, or none of them.
+fn change_dynamics(s: &mut Session, set: &Value) -> Result<(), String> {
+    let set = set.as_object().ok_or("dynamics changes are required")?;
+    for key in set.keys() {
+        if !["enabled", "mode", "amount", "limiter"].contains(&key.as_str()) {
+            return Err(format!("unknown dynamics setting \"{key}\""));
+        }
+    }
+    let mut next = s.state.settings().dynamics.clone();
+    if let Some(value) = set.get("enabled") {
+        next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
+    }
+    if let Some(value) = set.get("limiter") {
+        next.limiter = value.as_bool().ok_or("limiter must be true or false")?;
+    }
+    if let Some(value) = set.get("mode") {
+        let message = "mode must be clean, night or punch";
+        next.mode = DynamicsMode::from_key(value.as_str().ok_or(message)?).ok_or(message)?;
+    }
+    if let Some(value) = set.get("amount") {
+        let amount = value.as_f64().filter(|n| n.is_finite()).ok_or("amount must be a finite number")? as f32;
+        if !(0.0..=100.0).contains(&amount) {
+            return Err("amount must be between 0 and 100".into());
+        }
+        next.amount = amount;
+    }
+    next.sanitize();
+    s.state.change_settings(|settings| settings.dynamics = next)
+}
+
+/// Changes the bass stage settings together, or none of them.
+fn change_bass(s: &mut Session, set: &Value) -> Result<(), String> {
+    let set = set.as_object().ok_or("bass changes are required")?;
+    for key in set.keys() {
+        if !["enabled", "boost_db", "mono_below_hz"].contains(&key.as_str()) {
+            return Err(format!("unknown bass setting \"{key}\""));
+        }
+    }
+    let mut next = s.state.settings().bass.clone();
+    if let Some(value) = set.get("enabled") {
+        next.enabled = value.as_bool().ok_or("enabled must be true or false")?;
+    }
+    if let Some(value) = set.get("boost_db") {
+        let boost = value.as_f64().filter(|n| n.is_finite()).ok_or("boost_db must be a finite number")? as f32;
+        if !(-12.0..=12.0).contains(&boost) {
+            return Err("boost_db must be between -12 and 12".into());
+        }
+        next.boost_db = boost;
+    }
+    if let Some(value) = set.get("mono_below_hz") {
+        let cutoff = value.as_f64().filter(|n| n.is_finite()).ok_or("mono_below_hz must be a finite number")? as f32;
+        if cutoff != 0.0 && !(40.0..=400.0).contains(&cutoff) {
+            return Err("mono_below_hz must be 0 or between 40 and 400 Hz".into());
+        }
+        next.mono_below_hz = cutoff;
+    }
+    next.sanitize();
+    s.state.change_settings(|settings| settings.bass = next)
+}
+
 fn kind_key(kind: BandKind) -> &'static str {
     match kind {
         BandKind::Off => "off",
@@ -304,6 +365,8 @@ pub fn status(s: &Session) -> Value {
         "ab": state.ab().map(|ab| json!({"slot": ab.slot, "match": ab.match_on, "trim_db": ab.trim_db})),
         "auto_preamp": settings.auto_preamp,
         "spatial": settings.spatial,
+        "dynamics": settings.dynamics,
+        "bass": settings.bass,
         "creating": state.is_creating(),
         "autoload": settings.autoload,
         "linked": state.is_linked(&selected),
@@ -528,6 +591,8 @@ fn change(s: &mut Session, name: &str, command: &Value) -> Result<(), String> {
         }
         "settings" => change_look(s, &command["set"]),
         "spatial" => change_spatial(s, &command["set"]),
+        "dynamics" => change_dynamics(s, &command["set"]),
+        "bass" => change_bass(s, &command["set"]),
         "preset-list" => change_list(s, command),
         "auto-preamp" => s.state.set_auto_preamp(on.unwrap_or(!s.state.settings().auto_preamp)),
         "autoload" if command["clear"] == true => s.state.clear_autoload(),

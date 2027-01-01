@@ -1,6 +1,8 @@
 //! Preferences saved in `settings.json`.
 
 use crate::paths::write_atomic;
+use refect_dsp::bass::Bass;
+use refect_dsp::dynamics::Dynamics;
 use refect_dsp::spatial::Spatial;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -76,6 +78,10 @@ pub struct Settings {
     pub auto_preamp: bool,
     /// Spatial audio: stereo width, headphone crossfeed or a small room.
     pub spatial: Spatial,
+    /// Dynamics: leveling, night mode and the safety limiter.
+    pub dynamics: Dynamics,
+    /// Bass: low-end shelf and mono fold-down.
+    pub bass: Bass,
     /// Output device name to the preset it loads.
     pub autoload: BTreeMap<String, String>,
     /// Follows the system's default output.
@@ -114,6 +120,8 @@ impl Default for Settings {
             viz: VizStyle::default(),
             auto_preamp: false,
             spatial: Spatial::default(),
+            dynamics: Dynamics::default(),
+            bass: Bass::default(),
             autoload: BTreeMap::new(),
             auto_output: true,
             output: String::new(),
@@ -142,6 +150,8 @@ impl Settings {
             .map_err(|e| format!("Invalid settings in {}: {e}.", path.display()))?;
         settings.user_scale = settings.user_scale.clamp(SCALE_RANGE.0, SCALE_RANGE.1);
         settings.spatial.sanitize();
+        settings.dynamics.sanitize();
+        settings.bass.sanitize();
         Ok(settings)
     }
 
@@ -156,6 +166,8 @@ impl Settings {
         *self = Settings {
             auto_preamp: self.auto_preamp,
             spatial: self.spatial,
+            dynamics: self.dynamics.clone(),
+            bass: self.bass.clone(),
             autoload: std::mem::take(&mut self.autoload),
             auto_output: self.auto_output,
             output: std::mem::take(&mut self.output),

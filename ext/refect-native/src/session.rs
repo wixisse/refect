@@ -297,8 +297,11 @@ impl Session {
 
     fn apply(&self) {
         if let Some(audio) = &self.audio {
+            let settings = self.state.settings();
             audio.engine.set_preset(&self.state.engine_preset());
-            audio.engine.set_spatial(&self.state.settings().spatial);
+            audio.engine.set_spatial(&settings.spatial);
+            audio.engine.set_dynamics(&settings.dynamics);
+            audio.engine.set_bass(&settings.bass);
             audio.engine.set_bypass(self.state.bypass());
         }
     }

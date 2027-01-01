@@ -57,7 +57,7 @@ fn status_keeps_every_field_the_panel_and_scripts_read() {
     assert_eq!(
         keys(&status),
         [
-            "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bypass", "creating", "engine", "error", "library", "linked",
+            "ab", "appearance", "apps", "auto_output", "auto_preamp", "autoload", "bass", "bypass", "creating", "dynamics", "engine", "error", "library", "linked",
             "look", "output", "output_label", "outputs", "preset", "preset_list", "spatial", "suggestions", "underruns"
         ]
     );
@@ -648,6 +648,27 @@ fn spatial_settings_round_trip_and_validate() {
     }
     let bass_ten = ask(&mut s, json!({"cmd": "spatial", "set": {"bass_cutoff": 10}}));
     assert_eq!(bass_ten["spatial"]["bass_cutoff"], 10.0);
+}
+
+#[test]
+fn dynamics_and_bass_settings_round_trip_and_validate() {
+    let (_folder, mut s) = session("dynamics-bass");
+    let changed = ask(&mut s, json!({"cmd": "dynamics", "set": {"enabled": true, "mode": "night", "amount": 72, "limiter": false}}));
+    assert_eq!(changed["dynamics"], json!({"enabled": true, "mode": "night", "amount": 72.0, "limiter": false}));
+    assert_eq!(s.state.settings().dynamics.mode, refect_dsp::dynamics::DynamicsMode::Night);
+    assert_eq!(refuse(&mut s, json!({"cmd": "dynamics", "set": {"mode": "loud"}})), "mode must be clean, night or punch");
+    assert_eq!(refuse(&mut s, json!({"cmd": "dynamics", "set": {"amount": 120}})), "amount must be between 0 and 100");
+    assert_eq!(refuse(&mut s, json!({"cmd": "dynamics", "set": {"limiter": "yes"}})), "limiter must be true or false");
+    assert_eq!(refuse(&mut s, json!({"cmd": "dynamics", "set": {"unknown": 1}})), "unknown dynamics setting \"unknown\"");
+    assert_eq!(s.state.settings().dynamics.amount, 72.0);
+
+    let bass = ask(&mut s, json!({"cmd": "bass", "set": {"enabled": true, "boost_db": 4.5, "mono_below_hz": 140}}));
+    assert_eq!(bass["bass"], json!({"enabled": true, "boost_db": 4.5, "mono_below_hz": 140.0}));
+    assert_eq!(refuse(&mut s, json!({"cmd": "bass", "set": {"boost_db": 20}})), "boost_db must be between -12 and 12");
+    assert_eq!(refuse(&mut s, json!({"cmd": "bass", "set": {"mono_below_hz": 20}})), "mono_below_hz must be 0 or between 40 and 400 Hz");
+    assert_eq!(refuse(&mut s, json!({"cmd": "bass", "set": {"unknown": 1}})), "unknown bass setting \"unknown\"");
+    let off = ask(&mut s, json!({"cmd": "bass", "set": {"mono_below_hz": 0}}));
+    assert_eq!(off["bass"]["mono_below_hz"], 0.0);
 }
 
 #[test]

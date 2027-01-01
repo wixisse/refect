@@ -1,4 +1,4 @@
-import { computed, cleanup, effect, signal, Text, untracked, View } from "nsh";
+import { batch, computed, cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { Button, LedBar } from "ely/ui";
 import { Session } from "refect-native";
 import { copy } from "./copy";
@@ -112,7 +112,7 @@ export function OutputMenu(props: { status: Status }) {
   );
 }
 
-const LEVEL_FRAME = 100;
+const LEVEL_FRAME = 50;
 
 /** The output's RMS level on ELY's gallery LedBar, with RMS and peak headroom readouts. */
 export function LevelMeter() {
@@ -125,14 +125,17 @@ export function LevelMeter() {
     const sample = () => {
       const readRms = (Session as { rms?: () => number }).rms;
       const rms = readRms ? readRms() : 0;
-      if (Number.isFinite(rms)) {
-        const db = rms > 1e-5 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
-        rmsDb.set(db);
-        level.set(Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000);
-      }
       const readHeadroom = (Session as { headroom?: () => number }).headroom;
       const left = readHeadroom ? readHeadroom() : 60;
-      if (Number.isFinite(left)) headroom.set(left);
+      batch(() => {
+        if (Number.isFinite(rms)) {
+          const db = rms > 1e-5 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
+          const next = Math.round(Math.min(1, Math.max(0, (db + 60) / 60)) * 1000) / 1000;
+          if (db !== untracked(rmsDb)) rmsDb.set(db);
+          if (next !== untracked(level)) level.set(next);
+        }
+        if (Number.isFinite(left) && left !== untracked(headroom)) headroom.set(left);
+      });
     };
     queueMicrotask(() => live && sample());
     const meter = setInterval(sample, LEVEL_FRAME);

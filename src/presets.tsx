@@ -205,7 +205,7 @@ export function Sidebar(props: { status: Status; drawn: boolean; onBrowse: () =>
     if (!untracked(() => props.status.creating)) start("flat");
   };
   return (
-    <View class="w-72 h-full py-6 pl-6 pr-0 gap-5 bg-card">
+    <View class="w-72 h-full py-6 pl-6 pr-0 gap-5" style={{ backgroundColor: css(props.status.appearance.colors.panel) }}>
       <View class="group min-h-8 flex-row items-center gap-1 pr-6">
         <Text class="flex-1 font-dot text-xl leading-6 font-black tracking-[0.02em] text-foreground truncate">{copy.presets}</Text>
         <ListOptions list={props.status.preset_list} drawn={props.drawn} accent={props.status.appearance.colors.accent} onHide={props.onHide} />

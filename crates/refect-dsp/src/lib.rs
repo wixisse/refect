@@ -1,5 +1,7 @@
 //! Refect's DSP core, shared by the engines and the UI: RBJ biquads, frequency responses and preset formats.
 
+pub mod bass;
+pub mod dynamics;
 pub mod preset;
 pub mod spatial;
 

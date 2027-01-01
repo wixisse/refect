@@ -305,6 +305,21 @@
     "spatialCathedral": "มหาวิหาร",
     "spatialConcert": "Concert",
     "spatialElevation": "Elevation",
-    "spatialDiffusion": "Diffusion"
+    "spatialDiffusion": "Diffusion",
+    "processing": "Processing",
+    "activeBands": "%{count} bands",
+    "eqProcessingHint": "Use the curve and band controls above, or switch auto preamp on to keep headroom.",
+    "dynamics": "Dynamics",
+    "dynamicsMode": "Mode",
+    "dynamicsClean": "Clean",
+    "dynamicsNight": "Night",
+    "dynamicsPunch": "Punch",
+    "dynamicsAmount": "Amount",
+    "limiter": "Limiter",
+    "dynamicsHint": "Evens out loud and quiet passages. Night mode controls range most; Punch adds bite; the limiter guards peaks.",
+    "bass": "Bass",
+    "bassBoost": "Boost",
+    "bassMono": "Mono below",
+    "bassHint": "Adds low-end weight with a gentle shelf and keeps deep bass centered below the crossover."
   }
 }

@@ -1,4 +1,4 @@
-import { Canvas, cleanup, computed, createAnimatedValue, effect, reduceMotion, signal, token, untracked, View } from "nsh";
+import { batch, Canvas, cleanup, computed, createAnimatedValue, effect, reduceMotion, signal, token, untracked, View } from "nsh";
 import type { AnimatedValue } from "nsh";
 import { Equalizer, Session } from "refect-native";
 import { copy, KINDS } from "./copy";
@@ -12,7 +12,7 @@ const RANGE = 24;
 const BARS = 24;
 const BANDS = 10;
 const REACH = 26;
-const FRAME = 33;
+const FRAME = 16;
 /** Filters without a gain; their points stay on the zero line. */
 const GAINLESS = ["lo-pass", "hi-pass", "bandpass", "notch", "allpass"];
 const TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
@@ -82,10 +82,11 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
   const solid = createAnimatedValue(1);
   const lively = createAnimatedValue(1);
 
+  const freqs = computed(() => depths.map((_, i) => freqAt((i / (POINTS - 1)) * end())));
+
   function depthsOf(shape: Band[]) {
     const values = shape.flatMap((b) => [b.freq, b.gain, b.q, KINDS.findIndex((kind) => kind.key === b.kind_key)]);
-    const freqs = depths.map((_, i) => freqAt((i / (POINTS - 1)) * end()));
-    return Equalizer.response(0, values, freqs, rate()).map(depthOf);
+    return Equalizer.response(0, values, freqs(), rate()).map(depthOf);
   }
 
   /** What the curve is drawn from; other changes of the status leave its motion alone. */
@@ -127,21 +128,23 @@ export function Curve(props: { selected: number; onSelect: (index: number) => vo
     const meter = setInterval(() => {
       const levels = Session.spectrum();
       const trackPeaks = untracked(() => look()?.viz) === "peaks";
-      bars.forEach((bar, i) => {
-        const level = levels[i] ?? 0;
-        if (level !== shown[i]) {
-          shown[i] = level;
-          if (untracked(reduceMotion)) bar.set(level);
-          else bar.timing(level, { duration: FRAME });
-        }
-        if (trackPeaks) {
-          const held = peakHeld[i];
-          const next = level >= held ? level : Math.max(0, held - 0.02);
-          if (next !== held) {
-            peakHeld[i] = next;
-            peaks[i].set(next);
+      batch(() => {
+        bars.forEach((bar, i) => {
+          const level = levels[i] ?? 0;
+          if (level !== shown[i]) {
+            shown[i] = level;
+            if (untracked(reduceMotion)) bar.set(level);
+            else bar.timing(level, { duration: FRAME });
           }
-        }
+          if (trackPeaks) {
+            const held = peakHeld[i];
+            const next = level >= held ? level : Math.max(0, held - 0.02);
+            if (next !== held) {
+              peakHeld[i] = next;
+              peaks[i].set(next);
+            }
+          }
+        });
       });
     }, FRAME);
     cleanup(() => clearInterval(meter));

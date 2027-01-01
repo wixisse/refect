@@ -2,6 +2,8 @@
 
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
+use refect_dsp::bass::{Bass, BassProcessor};
+use refect_dsp::dynamics::{Dynamics, DynamicsMode, DynamicsProcessor};
 use refect_dsp::spatial::{Spatial, SpatialMode, SpatialProcessor, SpatialSpace};
 use refect_dsp::{Band, BandKind, Biquad, MAX_BANDS, Preset};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
@@ -140,6 +142,13 @@ pub struct Shared {
     pub(crate) spatial_concert_width: AtomicU32,
     pub(crate) spatial_concert_height: AtomicU32,
     pub(crate) spatial_concert_depth: AtomicU32,
+    pub(crate) dynamics_enabled: AtomicBool,
+    pub(crate) dynamics_mode: AtomicU8,
+    pub(crate) dynamics_amount: AtomicU32,
+    pub(crate) dynamics_limiter: AtomicBool,
+    pub(crate) bass_enabled: AtomicBool,
+    pub(crate) bass_boost: AtomicU32,
+    pub(crate) bass_mono: AtomicU32,
     pub(crate) preamp: AtomicU32,
     pub(crate) nbands: AtomicUsize,
     pub(crate) bands: [BandShared; MAX_BANDS],
@@ -164,6 +173,8 @@ pub struct Shared {
 impl Shared {
     pub(crate) fn new() -> Self {
         let spatial = Spatial::default();
+        let dynamics = Dynamics::default();
+        let bass = Bass::default();
         Shared {
             version: AtomicU32::new(1),
             bypass: AtomicBool::new(false),
@@ -193,6 +204,13 @@ impl Shared {
             spatial_concert_width: AtomicU32::new(spatial.concert_width.to_bits()),
             spatial_concert_height: AtomicU32::new(spatial.concert_height.to_bits()),
             spatial_concert_depth: AtomicU32::new(spatial.concert_depth.to_bits()),
+            dynamics_enabled: AtomicBool::new(dynamics.enabled),
+            dynamics_mode: AtomicU8::new(dynamics.mode.as_u8()),
+            dynamics_amount: AtomicU32::new(dynamics.amount.to_bits()),
+            dynamics_limiter: AtomicBool::new(dynamics.limiter),
+            bass_enabled: AtomicBool::new(bass.enabled),
+            bass_boost: AtomicU32::new(bass.boost_db.to_bits()),
+            bass_mono: AtomicU32::new(bass.mono_below_hz.to_bits()),
             preamp: AtomicU32::new(0),
             nbands: AtomicUsize::new(0),
             bands: std::array::from_fn(|_| BandShared::new()),
@@ -355,6 +373,44 @@ impl Shared {
         spatial
     }
 
+    /// Sets the dynamics stage; the audio thread picks it up on its next block.
+    pub fn set_dynamics(&self, dynamics: &Dynamics) {
+        self.dynamics_enabled.store(dynamics.enabled, Relaxed);
+        self.dynamics_mode.store(dynamics.mode.as_u8(), Relaxed);
+        self.dynamics_amount.store(dynamics.amount.to_bits(), Relaxed);
+        self.dynamics_limiter.store(dynamics.limiter, Relaxed);
+        self.version.fetch_add(1, Release);
+    }
+
+    /// Sets the bass stage; the audio thread picks it up on its next block.
+    pub fn set_bass(&self, bass: &Bass) {
+        self.bass_enabled.store(bass.enabled, Relaxed);
+        self.bass_boost.store(bass.boost_db.to_bits(), Relaxed);
+        self.bass_mono.store(bass.mono_below_hz.to_bits(), Relaxed);
+        self.version.fetch_add(1, Release);
+    }
+
+    fn dynamics_config(&self) -> Dynamics {
+        let mut dynamics = Dynamics {
+            enabled: self.dynamics_enabled.load(Relaxed),
+            mode: DynamicsMode::from_u8(self.dynamics_mode.load(Relaxed)),
+            amount: f32::from_bits(self.dynamics_amount.load(Relaxed)),
+            limiter: self.dynamics_limiter.load(Relaxed),
+        };
+        dynamics.sanitize();
+        dynamics
+    }
+
+    fn bass_config(&self) -> Bass {
+        let mut bass = Bass {
+            enabled: self.bass_enabled.load(Relaxed),
+            boost_db: f32::from_bits(self.bass_boost.load(Relaxed)),
+            mono_below_hz: f32::from_bits(self.bass_mono.load(Relaxed)),
+        };
+        bass.sanitize();
+        bass
+    }
+
     pub fn set_bypass(&self, bypass: bool) {
         self.bypass.store(bypass, Relaxed);
         self.version.fetch_add(1, Release);
@@ -418,6 +474,8 @@ pub(crate) struct Processor {
     nbands: usize,
     coeffs: [Biquad; MAX_BANDS],
     z: [[f32; 2]; MAX_BANDS * CHANNELS],
+    dynamics: DynamicsProcessor,
+    bass: BassProcessor,
     spatial: SpatialProcessor,
     pub(crate) l: Vec<f32>,
     pub(crate) r: Vec<f32>,
@@ -439,6 +497,8 @@ impl Processor {
             nbands: 0,
             coeffs: [Biquad::identity(); MAX_BANDS],
             z: [[0.0; 2]; MAX_BANDS * CHANNELS],
+            dynamics: DynamicsProcessor::new(rate),
+            bass: BassProcessor::new(rate),
             spatial: SpatialProcessor::new(rate),
             l: vec![0.0; BLOCK],
             r: vec![0.0; BLOCK],
@@ -504,10 +564,16 @@ impl Processor {
                 *z = [0.0; 2];
             }
         }
+        let mut dynamics = sh.dynamics_config();
+        let mut bass = sh.bass_config();
         let mut spatial = sh.spatial_config();
         if self.bypass {
+            dynamics.enabled = false;
+            bass.enabled = false;
             spatial.enabled = false;
         }
+        self.dynamics.configure(self.rate, dynamics);
+        self.bass.configure(self.rate, bass);
         self.spatial.configure(self.rate, spatial);
     }
 
@@ -534,16 +600,19 @@ impl Processor {
                 }
             }
         }
+        self.dynamics.process(&mut self.l[..n], &mut self.r[..n]);
+        self.bass.process(&mut self.l[..n], &mut self.r[..n]);
         self.spatial.process(&mut self.l[..n], &mut self.r[..n]);
     }
 }
 
 /// Turns the newest output into one level per bar.
 struct Analyzer {
-    rate: f32,
     fft: Arc<dyn RealToComplex<f32>>,
     /// The last `SPECTRUM_WINDOW` mono frames, written in a circle from `next`.
     history: Vec<f32>,
+    /// The FFT bin range each bar reads, fixed for the rate.
+    ranges: Vec<Option<(usize, usize)>>,
     next: usize,
     unread: usize,
     hann: Vec<f32>,
@@ -555,9 +624,18 @@ struct Analyzer {
 impl Analyzer {
     fn new(rate: f32) -> Analyzer {
         let fft = RealFftPlanner::new().plan_fft_forward(SPECTRUM_WINDOW);
+        let bins = SPECTRUM_WINDOW / 2;
+        let bin = |edge: f32| (bar_hz(edge) * SPECTRUM_WINDOW as f32 / rate).round() as usize;
+        let ranges = (0..SPECTRUM_BARS)
+            .map(|bar| {
+                let first = bin(bar as f32 - 0.5);
+                let last = bin(bar as f32 + 0.5).min(bins);
+                (first <= bins && first <= last).then_some((first, last))
+            })
+            .collect();
         Analyzer {
-            rate,
             history: vec![0.0; SPECTRUM_WINDOW],
+            ranges,
             next: 0,
             unread: 0,
             hann: (0..SPECTRUM_WINDOW)
@@ -596,14 +674,10 @@ impl Analyzer {
             .process_with_scratch(&mut self.input, &mut self.bins, &mut self.scratch)
             .expect("the buffers were made by this FFT");
         for (bar, slot) in bars.iter().enumerate() {
-            let bin = |edge: f32| (bar_hz(edge) * SPECTRUM_WINDOW as f32 / self.rate).round() as usize;
-            let first = bin(bar as f32 - 0.5);
-            let last = bin(bar as f32 + 0.5).min(SPECTRUM_WINDOW / 2);
             // A bar entirely above half the sample rate has no bins and stays dark.
-            let loudest = if first > SPECTRUM_WINDOW / 2 {
-                0.0
-            } else {
-                self.bins[first..=last].iter().map(|c| c.norm()).fold(0.0, f32::max)
+            let loudest = match self.ranges[bar] {
+                Some((first, last)) => self.bins[first..=last].iter().map(|c| c.norm()).fold(0.0, f32::max),
+                None => 0.0,
             };
             let db = 20.0 * (loudest * 4.0 / SPECTRUM_WINDOW as f32).max(1e-5).log10();
             let level = ((db + 54.0) / 54.0).clamp(0.0, 1.0);

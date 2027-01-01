@@ -12,10 +12,10 @@ import type { DropdownItem } from "./menu";
 import { Checkup } from "./checkup";
 import { Library } from "./library";
 import { DeleteDialog, endNaming, Naming, PresetActions, Sidebar } from "./presets";
-import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setBypass, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
+import { appKey, canRedo, canUndo, editBand, failuresOf, redoEdit, refused, resetBandGain, setAb, setApp, setAutoOutput, setAutoPreamp, setBass, setBypass, setDynamics, setLook, setOutput, setPreamp, setSpatial, settled, status, undoEdit } from "./session";
 import { NoticeHost } from "./notice";
 import { Palette, paletteOpen, shortcutsOpen, togglePalette, toggleShortcuts } from "./palette";
-import type { App, Band, SpatialSettings, Status } from "./session";
+import type { App, Band, DynamicsSettings, SpatialSettings, Status } from "./session";
 import { Settings } from "./settings";
 import { drawer, deleting, page, setMini, show } from "./window";
 import { Docked, Drawer, narrow, SIDEBAR, slideNext } from "./slide";
@@ -82,7 +82,7 @@ function Header(props: { status: Status; narrow: boolean; onSidebar: (() => void
     <View class={props.narrow ? "group gap-6" : "group min-h-24 flex-row items-start gap-9"}>
       <View class={props.narrow ? "min-w-0 flex-row items-start gap-3" : "min-w-0 flex-1 flex-row items-start gap-3"}>
         {props.onSidebar && (
-          <View class="h-8 justify-center">
+          <View class={props.narrow ? "h-12 justify-center" : "h-8 justify-center"}>
             <DotIconButton glyph="menu" label={copy.showSidebar} onPress={props.onSidebar} />
           </View>
         )}
@@ -324,8 +324,8 @@ function SpatialSlider(props: { label: string; readout: string; value: number; m
 const SPATIAL_MODES: SpatialSettings["mode"][] = ["crossfeed", "wide", "room", "3d", "binaural", "upmix", "concert"];
 const SPATIAL_SPACES: SpatialSettings["space"][] = ["studio", "small-room", "big-hall", "cathedral"];
 
-/** Spatial audio row in the main equalizer: one toggle, expanding into mode, space and tone controls. */
-function SpatialBar(props: { status: Status }) {
+/** Spatial audio panel: one toggle with mode, space and tone controls. */
+function SpatialPanel(props: { status: Status }) {
   const enabled = computed(() => props.status.spatial.enabled);
   const mode = computed(() => props.status.spatial.mode);
   const space = computed(() => props.status.spatial.space);
@@ -357,7 +357,7 @@ function SpatialBar(props: { status: Status }) {
   const modeIndex = computed(() => Math.max(0, SPATIAL_MODES.indexOf(mode())));
   const spaceIndex = computed(() => Math.max(0, SPATIAL_SPACES.indexOf(space())));
   return (
-    <View class="flex-row items-start gap-x-6 border-y border-border py-4">
+    <View class="flex-row items-start gap-x-6">
       <View class="w-28 shrink-0">
         <Switch label={copy.spatial} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setSpatial({ enabled: e.value })} />
       </View>
@@ -435,6 +435,99 @@ function SpatialBar(props: { status: Status }) {
         ) : (
           <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.spatialHint}</Text>
         )}
+      </View>
+    </View>
+  );
+}
+
+const DYNAMICS_MODES: DynamicsSettings["mode"][] = ["clean", "night", "punch"];
+
+/** Equalizer summary: bypass and auto preamp without repeating the curve and bands above. */
+function EqPanel(props: { status: Status }) {
+  return (
+    <View class="flex-row items-start gap-x-6">
+      <View class="w-28 shrink-0">
+        <Switch label={copy.equalizer} on={copy.switchOn} off={copy.switchOff} checked={!props.status.bypass} onChange={(e) => setBypass(!e.value)} />
+      </View>
+      <View class="flex-1 min-w-0 flex-row flex-wrap items-start gap-x-6 gap-y-4">
+        <Switch label={copy.autoPreamp} on={copy.switchOn} off={copy.switchOff} checked={props.status.auto_preamp} onChange={(e) => setAutoPreamp(e.value)} />
+        <Text class="max-w-[460px] pt-1 text-xs leading-5 text-muted-foreground">{copy.eqProcessingHint}</Text>
+      </View>
+    </View>
+  );
+}
+
+function DynamicsPanel(props: { status: Status }) {
+  const enabled = computed(() => props.status.dynamics.enabled);
+  const mode = computed(() => props.status.dynamics.mode);
+  const amount = computed(() => props.status.dynamics.amount);
+  const limiter = computed(() => props.status.dynamics.limiter);
+  const items = computed(() => [copy.dynamicsClean, copy.dynamicsNight, copy.dynamicsPunch]);
+  const modeIndex = computed(() => Math.max(0, DYNAMICS_MODES.indexOf(mode())));
+  return (
+    <View class="flex-row items-start gap-x-6">
+      <View class="w-28 shrink-0">
+        <Switch label={copy.dynamics} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setDynamics({ enabled: e.value })} />
+      </View>
+      <View class="flex-1 min-w-0 gap-4">
+        {enabled() ? (
+          <>
+            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+              <SegmentedControl label={copy.dynamicsMode} items={items()} value={modeIndex()} onChange={(e) => setDynamics({ mode: DYNAMICS_MODES[e.index] })} />
+              <SpatialSlider label={copy.dynamicsAmount} readout={Math.round(amount()) + "%"} value={amount()} min={0} max={100} step={1} onChange={(amount) => setDynamics({ amount })} />
+              <Switch label={copy.limiter} on={copy.switchOn} off={copy.switchOff} checked={limiter()} onChange={(e) => setDynamics({ limiter: e.value })} />
+            </View>
+            <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.dynamicsHint}</Text>
+          </>
+        ) : (
+          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.dynamicsHint}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function BassPanel(props: { status: Status }) {
+  const enabled = computed(() => props.status.bass.enabled);
+  const boost = computed(() => props.status.bass.boost_db);
+  const mono = computed(() => props.status.bass.mono_below_hz);
+  return (
+    <View class="flex-row items-start gap-x-6">
+      <View class="w-28 shrink-0">
+        <Switch label={copy.bass} on={copy.switchOn} off={copy.switchOff} checked={enabled()} onChange={(e) => setBass({ enabled: e.value })} />
+      </View>
+      <View class="flex-1 min-w-0 gap-4">
+        {enabled() ? (
+          <>
+            <View class="flex-row flex-wrap items-start gap-x-6 gap-y-4">
+              <SpatialSlider label={copy.bassBoost} readout={signed(boost()) + " dB"} value={boost()} min={-12} max={12} step={1} onChange={(boost_db) => setBass({ boost_db })} />
+              <SpatialSlider label={copy.bassMono} readout={mono() <= 0 ? copy.switchOff : Math.round(mono()) + " Hz"} value={mono()} min={0} max={400} step={10} onChange={(mono_below_hz) => setBass({ mono_below_hz })} />
+            </View>
+            <Text class="max-w-[560px] text-xs leading-5 text-muted-foreground">{copy.bassHint}</Text>
+          </>
+        ) : (
+          <Text class="pt-1 text-xs leading-5 text-muted-foreground">{copy.bassHint}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** The processing chain under the bands: every stage flat in the page, reachable by normal scrolling. */
+function ProcessingSections(props: { status: Status }) {
+  return (
+    <View class="border-y border-border">
+      <View class="py-4">
+        <EqPanel status={props.status} />
+      </View>
+      <View class="border-t border-border py-4">
+        <DynamicsPanel status={props.status} />
+      </View>
+      <View class="border-t border-border py-4">
+        <BassPanel status={props.status} />
+      </View>
+      <View class="border-t border-border py-4">
+        <SpatialPanel status={props.status} />
       </View>
     </View>
   );
@@ -709,7 +802,7 @@ export function EqualizerScreen() {
                 </View>
                 <Controls status={now()} oneRow={oneRow()} selected={selected()} onSelect={(index) => selected.set(index)} />
                 {!beside() && <Apps status={now()} beside={false} />}
-                <SpatialBar status={now()} />
+                <ProcessingSections status={now()} />
               </Scroll>
             )}
             {problems() !== "" && <Problems text={problems()} />}

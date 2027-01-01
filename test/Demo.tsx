@@ -38,5 +38,7 @@ actual.set({
     binaural_angle: 30, binaural_depth: 100, upmix_width: 100, upmix_height: 100, upmix_depth: 100,
     concert_width: 140, concert_height: 120, concert_depth: 120,
   },
+  dynamics: { enabled: false, mode: "clean", amount: 50, limiter: true },
+  bass: { enabled: false, boost_db: 0, mono_below_hz: 0 },
   apps: [{ id: 1, name: "Music", volume: 0.8, mute: false }, { id: 2, name: "Browser", volume: 0.45, mute: false }],
 });

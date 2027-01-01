@@ -20,6 +20,21 @@ export interface Output {
   running?: boolean;
 }
 
+export type DynamicsMode = "clean" | "night" | "punch";
+
+export interface DynamicsSettings {
+  enabled: boolean;
+  mode: DynamicsMode;
+  amount: number;
+  limiter: boolean;
+}
+
+export interface BassSettings {
+  enabled: boolean;
+  boost_db: number;
+  mono_below_hz: number;
+}
+
 export type SpatialMode = "crossfeed" | "wide" | "room" | "3d" | "binaural" | "upmix" | "concert";
 export type SpatialSpace = "studio" | "small-room" | "big-hall" | "cathedral";
 
@@ -146,6 +161,10 @@ export interface Status {
   auto_preamp: boolean;
   /** Stereo spatial processing. */
   spatial: SpatialSettings;
+  /** Dynamics: leveling, night mode and limiter. */
+  dynamics: DynamicsSettings;
+  /** Bass: low-end boost and mono fold-down. */
+  bass: BassSettings;
   /** The preset each output opens, by the output's name. */
   autoload: Record<string, string>;
   /** Whether the output in use opens the preset that is open now. */
@@ -539,6 +558,22 @@ export function setSpatial(change: Partial<SpatialSettings>) {
     next: (set) => [{ cmd: "spatial", set }, null],
   };
   send("spatial", plan, change);
+}
+
+export function setDynamics(change: Partial<DynamicsSettings>) {
+  const plan: Plan<Partial<DynamicsSettings>> = {
+    show: (s, dynamics) => ({ ...s, dynamics: { ...s.dynamics, ...dynamics } }),
+    next: (set) => [{ cmd: "dynamics", set }, null],
+  };
+  send("dynamics", plan, change);
+}
+
+export function setBass(change: Partial<BassSettings>) {
+  const plan: Plan<Partial<BassSettings>> = {
+    show: (s, bass) => ({ ...s, bass: { ...s.bass, ...bass } }),
+    next: (set) => [{ cmd: "bass", set }, null],
+  };
+  send("bass", plan, change);
 }
 
 export function setSuggestions(on: boolean) {
